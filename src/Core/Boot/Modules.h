@@ -22,6 +22,7 @@ namespace Modules
 	using Step = void (*)();
 
 	void RunGuarded(const char* name, Step step);
+	const char* RunningStage();
 
 	bool InstallGameHooks();
 

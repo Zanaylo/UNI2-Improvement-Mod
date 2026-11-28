@@ -285,3 +285,8 @@ void PlayerCardPanel::SetStatus(const char* text)
 {
 	strncpy_s(m_status, text, _TRUNCATE);
 }
+
+void PlayerCardPanel::Release()
+{
+	m_preview.Release();
+}

@@ -435,6 +435,9 @@ namespace GameOffsets
 
 	constexpr uintptr_t kPlayerSideIndex = 0x5a5940;
 
+	constexpr uintptr_t kTrainingSettingsBlock = 0x87a9c0;
+	constexpr uint32_t kTrainingSettingsVersion = 5;
+	constexpr uint32_t kTrainingSettingsBytes = 0x200;
 	constexpr uintptr_t kEnemyStatus = 0x87a9cc;
 	constexpr uint32_t kEnemyStatusController = 4;
 
@@ -708,6 +711,15 @@ namespace GameOffsets
 	constexpr uintptr_t kReversalMoves = 0x87acd4;
 	constexpr uintptr_t kReversalEnabled = 0x87ace8;
 	constexpr int kReversalSlotCount = 5;
+
+	constexpr uintptr_t kReversalDelays = 0x87acfc;
+	constexpr uintptr_t kGuardReversalMoves = 0x87ad8c;
+	constexpr uintptr_t kGuardReversalEnabled = 0x87ada0;
+	constexpr uintptr_t kGuardReversalDelays = 0x87adb4;
+	constexpr uintptr_t kReversalOwners = 0x87ade0;
+	constexpr uintptr_t kReversalMoveNames = 0x87adf4;
+	constexpr uintptr_t kGuardReversalOwners = 0x87ae88;
+	constexpr uintptr_t kGuardReversalMoveNames = 0x87ae9c;
 
 	constexpr uintptr_t kDummyActionSetting = 0x87aa2c;
 	constexpr uint32_t kDummyActionReplay = 1;

@@ -7,6 +7,7 @@ namespace BgmLibrary
 {
 	constexpr int kFirstId = 1000;
 	constexpr int kMaxTracks = 768;
+	constexpr const char* kVanillaTag = "UNI2";
 
 	struct Track
 	{
@@ -31,6 +32,7 @@ namespace BgmLibrary
 
 	int TagCount();
 	const char* TagAt(int index);
+	const char* SourceTag(int id);
 
 	bool IsLibraryId(int id);
 

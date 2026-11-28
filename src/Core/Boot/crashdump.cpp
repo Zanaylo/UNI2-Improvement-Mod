@@ -2,6 +2,7 @@
 
 #include "Core/Boot/CrashContext.h"
 #include "Core/Boot/CrashReport.h"
+#include "Core/Boot/LifecycleWatchdog.h"
 #include "Core/logger.h"
 #include "Core/utils.h"
 
@@ -272,6 +273,14 @@ LONG WINAPI UnhandledExceptionFilterProc(EXCEPTION_POINTERS* exceptionInfo)
 {
 	if (InterlockedExchange(&g_crashDumped, 1) == 0)
 		Report("unhandled", exceptionInfo);
+
+	if (LifecycleWatchdog::IsClosing())
+	{
+		LOG("Crash handler: the game was already closing, so the process ends here instead of waiting on "
+			"the Windows error report");
+		FlushLogger();
+		TerminateProcess(GetCurrentProcess(), kCodeModAbort);
+	}
 
 	if (g_previousFilter != nullptr && g_previousFilter != UnhandledExceptionFilterProc)
 		return g_previousFilter(exceptionInfo);

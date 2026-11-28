@@ -1,5 +1,7 @@
 #include "Game/Audio/MusicRefresh.h"
 
+#include "Core/logger.h"
+
 #include "Game/Audio/BgmControl.h"
 #include "Game/Audio/BgmLibrary.h"
 #include "Game/Audio/BgmRules.h"
@@ -23,6 +25,7 @@ void MusicRefresh::Reindex()
 {
 	ModFiles::Rescan();
 	ReloadLibrary();
+	LOG("MusicRefresh: the music library was reindexed, %d track(s)", BgmLibrary::Count());
 }
 
 void MusicRefresh::Rescan()

@@ -756,3 +756,8 @@ int ColorCustomizePanel::PaletteCount() const
 	const int count = StockPalettes::GetCount(m_chara);
 	return count > 0 ? count : 1;
 }
+
+void ColorCustomizePanel::Release()
+{
+	m_preview.Release();
+}

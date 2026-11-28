@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Network/GameResults.h"
+#include "Overlay/Framework/DropRouting.h"
 #include "Web/HttpRequest.h"
 
 #include <lua.hpp>
@@ -39,6 +40,8 @@ namespace LuaHost
 		std::vector<int> networkMenuOpenedCallbacks;
 		std::vector<int> playerMatchResultCallbacks;
 		std::vector<int> shutdownCallbacks;
+		std::vector<int> filesDroppedCallbacks;
+		bool acceptsDrops = false;
 		std::vector<AddonWindow> windows;
 	};
 
@@ -64,4 +67,9 @@ namespace LuaHost
 
 	void RegisterCoreBindings(lua_State* state);
 	void RegisterUiBindings(lua_State* state);
+	void RegisterMediaBindings(lua_State* state);
+
+	void AcceptDrops(Instance* owner, const DropRouting::Consumer& consumer);
+	void MediaBeginFrame(bool anyWindowOpen);
+	void MediaRelease();
 }

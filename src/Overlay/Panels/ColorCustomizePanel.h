@@ -11,6 +11,7 @@ class ColorCustomizePanel
 {
 public:
 	void Draw();
+	void Release();
 
 private:
 	struct Edit

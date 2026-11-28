@@ -20,6 +20,7 @@ const char* const kNames[TrainingItems::Item_COUNT] = {
 	"Extras",
 	"Hitbox types",
 	"Frame meter options",
+	"Training setups",
 };
 
 bool Known(TrainingItems::Item item)

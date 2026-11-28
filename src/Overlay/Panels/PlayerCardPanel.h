@@ -7,6 +7,7 @@ class PlayerCardPanel
 {
 public:
 	void Draw();
+	void Release();
 
 private:
 	void DrawPreview();

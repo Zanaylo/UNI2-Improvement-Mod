@@ -1,9 +1,15 @@
 #include "Game/Audio/SoundpackTransfer.h"
 
 #include "Core/Formats/ZipArchive.h"
+#include "Core/TextFile.h"
 #include "Core/logger.h"
 #include "Core/utils.h"
+#include "Game/Audio/BgmThemes.h"
+#include "Game/Audio/MusicCovers.h"
 #include "Game/Audio/MusicRefresh.h"
+#include "Game/Audio/SoundpackEdit.h"
+#include "Game/Audio/ThemeFile.h"
+#include "Game/Audio/UserMusic.h"
 
 #include <Windows.h>
 
@@ -36,10 +42,14 @@ char g_status[256] = "idle";
 volatile long g_busy = 0;
 volatile long g_finished = 0;
 
+constexpr char kSlotTableEntry[] = "Mods/Bgm/bgm.txt";
+
 struct Job
 {
 	std::string path;
 	bool exporting;
+	bool onePack;
+	SoundpackPack::Plan plan;
 };
 
 std::string Combine(const std::string& folder, const char* name)
@@ -110,6 +120,70 @@ bool RunExport(const std::string& path)
 	return true;
 }
 
+bool RunExportPack(const std::string& path, const SoundpackPack::Plan& plan)
+{
+	ZipArchive::Writer zip;
+
+	if (!zip.Open(path))
+	{
+		strncpy_s(g_status, zip.StatusText(), _TRUNCATE);
+		return false;
+	}
+
+	for (const SoundpackPack::ZipFile& file : plan.files)
+		zip.AddFile(file.to, file.from, false);
+
+	zip.Add(plan.themePath, reinterpret_cast<const uint8_t*>(plan.themeText.data()), plan.themeText.size(), true);
+	zip.Add("README.txt", reinterpret_cast<const uint8_t*>(kReadme), strlen(kReadme), true);
+
+	if (!zip.Close())
+	{
+		strncpy_s(g_status, zip.StatusText(), _TRUNCATE);
+		return false;
+	}
+
+	if (plan.missing.empty())
+		_snprintf_s(g_status, _TRUNCATE, "exported %d file(s) to %s", zip.Count(), path.c_str());
+	else
+		_snprintf_s(g_status, _TRUNCATE, "exported %d file(s) to %s, %d track(s) had no file and were left out",
+			zip.Count(), path.c_str(), static_cast<int>(plan.missing.size()));
+
+	LOG("SoundpackTransfer: %s", g_status);
+	return true;
+}
+
+bool CarriesSlotTable(const std::string& path)
+{
+	std::vector<std::string> names;
+	ZipArchive::List(path, names);
+
+	for (const std::string& name : names)
+	{
+		if (name.size() >= strlen(kSlotTableEntry) &&
+			_stricmp(name.c_str() + name.size() - strlen(kSlotTableEntry), kSlotTableEntry) == 0)
+		{
+			return true;
+		}
+	}
+
+	return false;
+}
+
+void MergePackLoops()
+{
+	for (int index = 0; index < BgmThemes::Count(); ++index)
+	{
+		const BgmThemes::Theme* const theme = BgmThemes::Get(index);
+		const ThemeFile::Theme file = ThemeFile::Parse(TextFile::ReadAll(BgmThemes::IniPath(theme->id)));
+
+		for (const ThemeFile::Loop& loop : file.loops)
+		{
+			if (UserMusic::LoopPoint(loop.ref) <= 0.0)
+				UserMusic::SetLoopPoint(loop.ref, loop.seconds);
+		}
+	}
+}
+
 bool RunImport(const std::string& path)
 {
 	int files = 0;
@@ -128,7 +202,11 @@ bool RunImport(const std::string& path)
 
 	InterlockedExchange(&g_finished, 1);
 
-	sprintf_s(g_status, "%s. Restart the game so it reads the new bgm.txt", detail);
+	if (CarriesSlotTable(path))
+		sprintf_s(g_status, "%s. Restart the game so it reads the new bgm.txt", detail);
+	else
+		sprintf_s(g_status, "%s", detail);
+
 	LOG("SoundpackTransfer: %s", g_status);
 	return true;
 }
@@ -137,7 +215,9 @@ DWORD WINAPI Worker(void* parameter)
 {
 	Job* job = static_cast<Job*>(parameter);
 
-	if (job->exporting)
+	if (job->onePack)
+		RunExportPack(job->path, job->plan);
+	else if (job->exporting)
 		RunExport(job->path);
 	else
 		RunImport(job->path);
@@ -147,7 +227,7 @@ DWORD WINAPI Worker(void* parameter)
 	return 0;
 }
 
-bool Start(const char* path, bool exporting)
+bool Start(const char* path, bool exporting, const SoundpackPack::Plan* plan = nullptr)
 {
 	if (path == nullptr || path[0] == 0)
 		return false;
@@ -158,6 +238,10 @@ bool Start(const char* path, bool exporting)
 	Job* job = new Job();
 	job->path = path;
 	job->exporting = exporting;
+	job->onePack = plan != nullptr;
+
+	if (plan != nullptr)
+		job->plan = *plan;
 
 	strncpy_s(g_status, exporting ? "exporting..." : "importing...", _TRUNCATE);
 
@@ -182,6 +266,17 @@ bool SoundpackTransfer::Export(const char* zipPath)
 	return Start(zipPath, true);
 }
 
+bool SoundpackTransfer::ExportPack(const char* themeId, const char* zipPath)
+{
+	const std::string ini = BgmThemes::IniPath(themeId);
+	const std::string cover = MusicCovers::Find(CoverPaths::Kind::Soundpack, themeId);
+
+	const SoundpackPack::Plan plan = SoundpackPack::Build(ThemeFile::Parse(TextFile::ReadAll(ini)), themeId,
+		SoundpackEdit::TracksOf(themeId), cover);
+
+	return Start(zipPath, true, &plan);
+}
+
 bool SoundpackTransfer::Import(const char* zipPath)
 {
 	return Start(zipPath, false);
@@ -192,6 +287,8 @@ void SoundpackTransfer::Update()
 	if (InterlockedCompareExchange(&g_finished, 0, 1) != 1)
 		return;
 
+	BgmThemes::Reload();
+	MergePackLoops();
 	MusicRefresh::Rescan();
 }
 

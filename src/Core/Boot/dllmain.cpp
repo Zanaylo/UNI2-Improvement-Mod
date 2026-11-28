@@ -7,6 +7,7 @@
 #include "Core/Harness/Harness.h"
 #include "Core/Boot/FullscreenOptimizations.h"
 #include "Core/Boot/Standby.h"
+#include "Core/Boot/LifecycleWatchdog.h"
 #include "Core/Config/ConfigBoot.h"
 #include "Core/Config/Features.h"
 #include "Core/Config/interfaces.h"
@@ -296,6 +297,7 @@ DWORD WINAPI InitThread(LPVOID)
 	ConfigBoot::Prepare();
 	OpenLogger();
 	InstallCrashHandler();
+	LifecycleWatchdog::Start();
 
 	BootTrace("%s %s%s starting, loaded as %s from %s, built %s %s", UNI2_IM_NAME, UNI2_IM_VERSION,
 		UNI2_IM_BUILD_TAG, D3D9Proxy::LoadedAs(), GetModDirectory().c_str(), __DATE__, __TIME__);

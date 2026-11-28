@@ -89,7 +89,6 @@ Add your music	Adicionar suas músicas	Agregar tu música
 Adding a stage	Adicionar um cenário	Agregar un escenario
 Adds 'Watch Match in Progress' to the room menu while a match you can watch is running; your game fast-forwards to the players. The first player needs mod 0.7.5 or newer with this on too. Game default: you can only watch from the start.	Adiciona 'Watch Match in Progress' ao menu da sala quando houver uma partida em andamento para assistir; seu jogo avança até alcançar os jogadores. O primeiro jogador também precisa do mod 0.7.5 ou mais novo com isso ligado. Padrão do jogo: só dá para assistir desde o começo.	Agrega 'Watch Match in Progress' al menú de la sala cuando hay una partida en curso para ver; tu juego avanza hasta alcanzar a los jugadores. El primer jugador también necesita el mod 0.7.5 o más nuevo con esto activado. Predeterminado del juego: solo se puede ver desde el principio.
 Adds GGPO's messages: syncing, lost packets, disconnects. Only needed for detailed reports. Stops at 8 MB.	Inclui as mensagens do GGPO: sincronização, pacotes perdidos e desconexões. Só é necessário para relatórios detalhados. Para em 8 MB.	Incluye los mensajes de GGPO: sincronización, paquetes perdidos y desconexiones. Solo hace falta para reportes detallados. Se detiene en 8 MB.
-Adds a Pack column to the list below. Tick the tracks you want, pick the screen each one plays on, then save.	Adiciona uma coluna Pack à lista abaixo. Marque as músicas que quiser, escolha a tela em que cada uma toca e salve.	Agrega una columna Pack a la lista de abajo. Marca los temas que quieras, elige la pantalla donde suena cada uno y guarda.
 Adds a line with the last hit's blockstun or hitstun, the gap before it, the flash length and the damage.	Mostra uma linha com o blockstun ou hitstun do último golpe, o gap antes dele, a duração do flash e o dano.	Muestra una línea con el blockstun o hitstun del último golpe, el gap antes de él, la duración del flash y el daño.
 Adds a tiny bit of noise to hide banding in smooth gradients.	Adiciona um ruído leve para disfarçar as faixas (banding) em degradês suaves.	Agrega un ruido leve para disimular las bandas (banding) en los degradados suaves.
 Adjusts the colours of the finished frame. When it is off, the sliders below do nothing.	Ajusta as cores da imagem final. Desligado, os ajustes abaixo não fazem nada.	Ajusta los colores de la imagen final. Desactivado, los ajustes de abajo no hacen nada.
@@ -144,7 +143,6 @@ Bloom
 Boosts dull colours and leaves colours that are already vivid alone.	Realça as cores apagadas sem mexer nas que já são vivas.	Realza los colores apagados sin tocar los que ya son vivos.
 Brightness	Brilho	Brillo
 Brightness, Glow and Size	Brilho, Luz e Tamanho	Brillo, Luz y Tamaño
-Browse	Explorar	Explorar
 Builds the stage from its model and adds it to your stages.	Monta o cenário a partir do modelo e o adiciona aos seus cenários.	Arma el escenario a partir de su modelo y lo agrega a tus escenarios.
 By part	Por parte	Por parte
 Camera, fog, shadows, bloom and smoothing for this stage.	Câmera, névoa, sombras, bloom e suavização deste cenário.	Cámara, niebla, sombras, bloom y suavizado de este escenario.
@@ -229,7 +227,6 @@ Draws a cross at each object's position, the point its boxes are measured from. 
 Draws characters, effects, menus and text at the stage resolution instead of 720p. Only above 720p. Game default: off. Needs a restart.	Desenha personagens, efeitos, menus e textos na resolução do cenário em vez de 720p. Só vale acima de 720p. Padrão do jogo: desligado. Exige reiniciar.	Dibuja personajes, efectos, menús y textos a la resolución del escenario en lugar de 720p. Solo vale por encima de 720p. Predeterminado del juego: desactivado. Requiere reiniciar.
 Draws only the stage. The match keeps running as usual. Offline only, and it turns off when the game closes.	Mostra só o cenário; a partida continua normalmente. Só offline. Desliga quando o jogo fecha.	Muestra solo el escenario; la partida sigue normalmente. Solo offline. Se desactiva al cerrar el juego.
 Draws the input list behind the characters instead of over them.\nGame default: over them.	Desenha a lista de inputs atrás dos personagens em vez de por cima.\nPadrão do jogo: por cima.	Dibuja la lista de inputs detrás de los personajes en lugar de encima.\nPredeterminado del juego: encima.
-Drop	Tirar	Quitar
 Dummy Script Doc.	Guia do script do dummy	Guía del script del dummy
 Dummy lead-in	Entrada do dummy	Entrada del dummy
 Dummy script	Script do dummy	Script del dummy
@@ -249,7 +246,6 @@ Every mod's Bgm\\bgm.txt is added to the game's music list, with yours, after a 
 Every option above on, the desktop's display mode and one back buffer. None of it keeps a CPU core busy.	Todas as opções acima ligadas, o modo de tela da área de trabalho e um back buffer. Nada disso ocupa um núcleo da CPU.	Todas las opciones de arriba activadas, el modo de pantalla del escritorio y un back buffer. Nada de eso ocupa un núcleo de la CPU.
 Everyone	Todos	Todos
 Everyone you played online. Saved only on your PC.\nWin rate counts each game. Older matches aren't counted.	Todos com quem você jogou online. Salvo só no seu PC.\nA taxa de vitória conta cada luta. Partidas antigas não entram.	Todos con los que jugaste online. Se guarda solo en tu PC.\nEl porcentaje de victorias cuenta cada pelea. Las partidas antiguas no cuentan.
-Everything	Tudo	Todo
 Everything else	Todo o resto	Todo lo demás
 Everything off	Tudo desligado	Todo desactivado
 Everything off. Use this to measure against.	Tudo desligado. Use como base de comparação.	Todo desactivado. Úsalo como base de comparación.
@@ -469,7 +465,6 @@ Netplay frame	Frame do netplay	Frame del netplay
 Network log	Log de rede	Log de red
 Network palette	Paleta online	Paleta online
 Network palette: %s	Paleta online: %s	Paleta online: %s
-New soundpack	Novo soundpack	Nuevo soundpack
 New...	Novo...	Nuevo...
 Next frame	Próximo frame	Siguiente frame
 No Direct3D device found. Something else is wrapping Direct3D, so the display settings below do nothing.	Nenhum dispositivo Direct3D encontrado. Outro programa está interceptando o Direct3D, então as opções de tela abaixo não fazem nada.	No se encontró ningún dispositivo Direct3D. Otro programa está interceptando Direct3D, así que las opciones de pantalla de abajo no hacen nada.
@@ -499,7 +494,6 @@ Not saved. Changing the character or slot loses these changes.	Não salvo. Troca
 Nothing captured yet. It fills in when an online match starts.	Nada capturado ainda. Aparece quando uma partida online começa.	Nada capturado todavía. Aparece cuando empieza una partida online.
 Nothing in %s yet.	Nada em %s ainda.	Nada en %s todavía.
 Nothing is being measured. Turn on Measure and play for a few seconds.	Nada está sendo medido. Ligue Medir e jogue por alguns segundos.	No se está midiendo nada. Activa Medir y juega unos segundos.
-Nothing picked yet. Tick Pack on the tracks you want in it.	Nada escolhido ainda. Marque Pack nas músicas que quiser incluir.	Nada elegido todavía. Marca Pack en los temas que quieras incluir.
 Nothing sampled yet.	Nenhuma amostra ainda.	Todavía no hay muestras.
 Now: %s	Agora: %s	Ahora: %s
 Object layer: %s	Camada de objetos: %s	Capa de objetos: %s
@@ -561,7 +555,6 @@ Pick a character at Network > Character Select first.	Escolha antes um personage
 Pick a folder	Escolher uma pasta	Elegir una carpeta
 Pick a folder with UNIclr.exe, UNIst.exe or UNIEL.exe to take that game's voice for this character, matched line by line. Or pick a voice mod for this game (a folder with an se folder inside) to take this character's sounds from it. Either way you get a pack for this character only, and running it again replaces what it added.	Escolha uma pasta com UNIclr.exe, UNIst.exe ou UNIEL.exe para trazer a voz daquele jogo para este personagem, fala por fala. Ou escolha um mod de voz deste jogo (uma pasta com uma pasta se dentro) para trazer os sons deste personagem. Nos dois casos você ganha um pack só deste personagem, e rodar de novo substitui o que foi adicionado.	Elige una carpeta con UNIclr.exe, UNIst.exe o UNIEL.exe para traer la voz de ese juego a este personaje, línea por línea. O elige un mod de voz de este juego (una carpeta con una carpeta se adentro) para traer los sonidos de este personaje. En ambos casos obtienes un pack solo de este personaje, y ejecutarlo de nuevo reemplaza lo que agregó.
 Pick a friend to watch. You can't be in your room while watching.	Escolha um amigo para assistir. Você não pode estar na sua sala enquanto assiste.	Elige un amigo para ver. No puedes estar en tu sala mientras ves.
-Pick an MP3, OGG or WAV file. It is copied into the mod and listed in Browse and in the game's Stage & BGM Select. Anything that isn't OGG Vorbis is converted, and the copy in Music\\.cache can be deleted at any time.	Escolha um arquivo MP3, OGG ou WAV. Ele é copiado para o mod e aparece em Explorar e no Stage & BGM Select do jogo. O que não for OGG Vorbis é convertido; a cópia em Music\\.cache pode ser apagada quando quiser.	Elige un archivo MP3, OGG o WAV. Se copia al mod y aparece en Explorar y en el Stage & BGM Select del juego. Lo que no sea OGG Vorbis se convierte; la copia en Music\\.cache se puede borrar cuando quieras.
 Pick any colour for this part. Its other shades change to match.\n\nThe mod shows it here, and in matches once you export it. Players without the mod see the stock colour.	Escolha qualquer cor para esta parte. Os outros tons dela acompanham.\n\nO mod mostra aqui e, depois de exportar, nas partidas. Quem não tem o mod vê a cor original.	Elige cualquier color para esta parte. Sus otros tonos la acompañan.\n\nEl mod lo muestra aquí y, después de exportar, en las partidas. Quien no tiene el mod ve el color original.
 Pick the DXVK folder...	Escolher a pasta do DXVK...	Elegir la carpeta de DXVK...
 Pick the art each character wears on character select, the versus screen, the battle gauge, the winner screen and the main menu.	Escolha a arte que cada personagem usa na seleção de personagem, na tela de versus, na barra da luta, na tela de vitória e no menu principal.	Elige el arte que usa cada personaje en la selección de personaje, la pantalla de versus, la barra de pelea, la pantalla de victoria y el menú principal.
@@ -679,7 +672,6 @@ Save current settings	Salvar as configurações atuais	Guardar los ajustes actua
 Save each new replay to a file	Salvar cada replay novo num arquivo	Guardar cada replay nuevo en un archivo
 Save folder	Pasta de saves	Carpeta de guardado
 Save or pick a palette to give it a slot.	Salve ou escolha uma paleta para dar um slot a ela.	Guarda o elige una paleta para darle un slot.
-Save soundpack	Salvar soundpack	Guardar soundpack
 Save: keeps it under that side's character, by the name in the box.	Salvar: guarda no personagem daquele lado, com o nome digitado.	Guardar: lo guarda en el personaje de ese lado, con el nombre escrito.
 Saved to UNI2_IM.ini as soon as something is bound.	Salvo no UNI2_IM.ini assim que algo é atribuído.	Se guarda en UNI2_IM.ini en cuanto se asigna algo.
 Saves a .pal in this character's folder with the colors from both tabs. It uses the game's palette format, so Hantei-kun can open it too.	Salva um .pal na pasta deste personagem com as cores das duas abas. Usa o formato de paleta do jogo, então o Hantei-kun também abre.	Guarda un .pal en la carpeta de este personaje con los colores de ambas pestañas. Usa el formato de paleta del juego, así que Hantei-kun también lo abre.
@@ -849,7 +841,6 @@ Turns the scenery left or right around the fight, in degrees.	Gira o cenário pa
 Turns vsync on for you, even with UNI2's vsync off, so no line splits the picture. Costs at most the frame lead in input lag. Needs \"Line frames up with the screen\" on. Applies after an alt-tab or a restart. Default: on.	Liga o vsync para você, mesmo com o do UNI2 desligado, para a imagem não rasgar. Custa no máximo a antecedência do frame em input lag. Exige \"Alinhar os frames com a tela\" ligado. Vale depois de um alt-tab ou de reiniciar. Padrão: ligado.	Activa el vsync por ti, aun con el de UNI2 desactivado, para que la imagen no se corte. Cuesta como mucho la antelación del frame en input lag. Requiere \"Alinear los frames con la pantalla\" activado. Se aplica después de un alt-tab o de reiniciar. Predeterminado: activado.
 Two clusters, %.2f ms and %.2f ms, %.2f ms apart. Frames land on either side of the target instead of on it.	Dois grupos, %.2f ms e %.2f ms, separados por %.2f ms. Os frames caem dos lados do alvo em vez de em cima.	Dos grupos, %.2f ms y %.2f ms, separados por %.2f ms. Los frames caen a los lados del objetivo en lugar de encima.
 Type what a character should do instead of recording it. There is a tab for each side, each with a separate script, and Play runs it one step per frame.	Escreva o que um personagem deve fazer em vez de gravar. Há uma aba para cada lado, cada uma com o próprio script, e Tocar roda um passo por frame.	Escribe lo que debe hacer un personaje en lugar de grabarlo. Hay una pestaña para cada lado, cada una con su propio script, y Reproducir lo ejecuta un paso por frame.
-UNI2		
 UNI2's	Do UNI2	De UNI2
 UNI2's d archive, for everything else	O arquivo d do UNI2, para todo o resto	El archivo d de UNI2, para todo lo demás
 UNI2's music is on hold until you stop or give it back.	A música do UNI2 fica em espera até você parar ou devolver.	La música de UNI2 queda en espera hasta que la detengas o la devuelvas.
@@ -1172,7 +1163,6 @@ Patch	Patch	Parche
 Ping	Ping	Ping
 Pixels	Pixels	Píxeles
 Playing	Tocando	Sonando
-Plays on	Toca em	Suena en
 Release	Página da versão	Página de la versión
 Release it.	Solta.	Lo suelta.
 Released	Lançado	Publicado
@@ -1237,7 +1227,6 @@ Windows takes the 1 ms timer away from the game while it is in the background, s
 With that Windows compatibility option ticked for the game, exclusive fullscreen can drop to 30 fps. This unticks it for you when the game starts. Default: on.	Desmarca no jogo a opção de compatibilidade do Windows \"Desabilitar otimizações de tela inteira\" quando ele inicia. Marcada, ela pode derrubar a tela cheia exclusiva para 30 fps. Padrão: ligado.	Desmarca en el juego la opción de compatibilidad de Windows \"Deshabilitar optimizaciones de pantalla completa\" cuando inicia. Marcada, puede bajar la pantalla completa exclusiva a 30 fps. Predeterminado: activado.
 Write network events to the log	Gravar eventos de rede no log	Escribir eventos de red en el log
 Writes the sound that plays now to a file of your own, exactly as the game keeps it.	Salva o som que está tocando agora num arquivo seu, exatamente como o jogo guarda.	Guarda el sonido que suena ahora en un archivo tuyo, tal como lo guarda el juego.
-You	Você	Tú
 from	origem	origen
 meaning	significado	significado
 ms	ms	ms
@@ -1246,3 +1235,92 @@ step	passo	paso
 the address could not be read	não foi possível ler o endereço	no se pudo leer la dirección
 the answer could not be read	não foi possível ler a resposta	no se pudo leer la respuesta
 v%s -> v%s		
+Nothing here takes that file	Nada aqui aceita esse arquivo	Nada aquí acepta ese archivo
+Open the window that uses %s, then drop it again.	Abra a janela que usa %s e arraste de novo.	Abre la ventana que usa %s y arrástralo otra vez.
+Pick an MP3, OGG or WAV file. It is copied into the mod and listed in Browse and in the game's Stage & BGM Select. Anything that isn't OGG Vorbis is converted, and the copy in Music\\.cache can be deleted at any time. You can also drop the files on the game window while this window is open.	Escolha um arquivo MP3, OGG ou WAV. Ele é copiado para o mod e aparece em Explorar e no Stage & BGM Select do jogo. O que não for OGG Vorbis é convertido; a cópia em Music\\.cache pode ser apagada quando quiser. Você também pode arrastar os arquivos para a janela do jogo com esta janela aberta.	Elige un archivo MP3, OGG o WAV. Se copia al mod y aparece en Explorar y en el Stage & BGM Select del juego. Lo que no sea OGG Vorbis se convierte; la copia en Music\\.cache se puede borrar cuando quieras. También puedes arrastrar los archivos a la ventana del juego con esta ventana abierta.
+Training setups	Configurações de treino	Configuraciones de entrenamiento
+Saves the game's training menu settings (gauges, counter hit, dummy, recovery, display) as a code you can share. A pair setup also keeps the reversal actions and the dummy recordings, and only applies to the same two characters. The characters themselves are never changed.	Salva as configurações do menu de treino do jogo (medidores, counter hit, dummy, recuperação, exibição) num código que você pode compartilhar. A configuração de dupla também guarda os reversals e as gravações do dummy, e só vale para os mesmos dois personagens. Os personagens em si nunca mudam.	Guarda las configuraciones del menú de entrenamiento del juego (medidores, counter hit, dummy, recuperación, pantalla) en un código que puedes compartir. La configuración de pareja también guarda los reversals y las grabaciones del dummy, y solo sirve para los mismos dos personajes. Los personajes en sí nunca cambian.
+Pair: %s	Dupla: %s	Pareja: %s
+Generate	Gerar	Generar
+Apply	Aplicar	Aplicar
+Paste a code here	Cole um código aqui	Pega un código aquí
+Code: general settings	Código: configurações gerais	Código: configuraciones generales
+Code: pair %s, %d recording(s)	Código: dupla %s, %d gravação(ões)	Código: pareja %s, %d grabación(es)
+Setup name	Nome da configuração	Nombre de la configuración
+No saved setups yet.	Nenhuma configuração salva ainda.	Todavía no hay configuraciones guardadas.
+Date	Data	Fecha
+For %s only	Só para %s	Solo para %s
+Code generated and copied.	Código gerado e copiado.	Código generado y copiado.
+Settings applied.	Configurações aplicadas.	Configuraciones aplicadas.
+Saved.	Salvo.	Guardado.
+The list of setups could not be saved.	Não foi possível salvar a lista de configurações.	No se pudo guardar la lista de configuraciones.
+This code was made by a newer version of the mod.	Este código foi feito por uma versão mais nova do mod. Atualize o mod.	Este código lo hizo una versión más nueva del mod. Actualiza el mod.
+This code is damaged or incomplete.	Este código está danificado ou incompleto. Copie de novo.	Este código está dañado o incompleto. Cópialo de nuevo.
+This is not a training setup code.	Isto não é um código de configuração de treino.	Esto no es un código de configuración de entrenamiento.
+This code is from another version of the game.	Este código é de outra versão do jogo.	Este código es de otra versión del juego.
+This code was made by another version of the mod.	Este código foi feito por outra versão do mod.	Este código lo hizo otra versión del mod.
+This setup is for another pair of characters.	Esta configuração é de outra dupla de personagens.	Esta configuración es de otra pareja de personajes.
+Off on this copy of the game.	Desligado nesta cópia do jogo.	Desactivado en esta copia del juego.
+Not available online.	Indisponível online.	No disponible online.
+Not available in a replay.	Indisponível em replay.	No disponible en un replay.
+Open Training mode to use this.	Entre no treino para usar.	Entra al entrenamiento para usarlo.
+The game's training settings are in a format this mod does not know.	As configurações de treino do jogo estão num formato que este mod não conhece.	Las configuraciones de entrenamiento del juego están en un formato que este mod no conoce.
+The game's training settings could not be read.	Não foi possível ler as configurações de treino do jogo.	No se pudieron leer las configuraciones de entrenamiento del juego.
+The reversal actions could not be read.	Não foi possível ler os reversals.	No se pudieron leer los reversals.
+The game's training settings could not be written.	Não foi possível gravar as configurações de treino do jogo.	No se pudieron escribir las configuraciones de entrenamiento del juego.
+The reversal actions could not be written.	Não foi possível gravar os reversals.	No se pudieron escribir los reversals.
+All tracks	Todas as músicas	Todos los temas
+Choose a cover	Escolher uma capa	Elegir una portada
+Choose image...	Escolher imagem...	Elegir imagen...
+Cover changed.	Capa trocada.	Portada cambiada.
+Cover removed.	Capa removida.	Portada quitada.
+Jukebox	Jukebox	Jukebox
+Remove cover	Remover capa	Quitar portada
+Right-click to change the cover.	Clique com o botão direito para trocar a capa.	Haz clic derecho para cambiar la portada.
+That file is not a PNG, JPG or BMP image.	Esse arquivo não é uma imagem PNG, JPG ou BMP.	Ese archivo no es una imagen PNG, JPG o BMP.
+The covers folder could not be created.	Não foi possível criar a pasta de capas.	No se pudo crear la carpeta de portadas.
+The image could not be copied.	Não foi possível copiar a imagem.	No se pudo copiar la imagen.
+The image could not be found.	A imagem não foi encontrada.	No se encontró la imagen.
+%d tracks, in use	%d músicas, em uso	%d temas, en uso
+A soundpack with that name already exists.	Já existe um soundpack com esse nome.	Ya existe un soundpack con ese nombre.
+Delete soundpack	Excluir soundpack	Eliminar soundpack
+Delete the soundpack %s? It goes to the Recycle Bin. The music files stay.	Excluir o soundpack %s? Ele vai para a Lixeira. Os arquivos de música continuam.	¿Eliminar el soundpack %s? Va a la Papelera de reciclaje. Los archivos de música se quedan.
+Export everything	Exportar tudo	Exportar todo
+Export everything...	Exportar tudo...	Exportar todo...
+Export this soundpack	Exportar este soundpack	Exportar este soundpack
+Export this soundpack...	Exportar este soundpack...	Exportar este soundpack...
+Import soundpack	Importar soundpack	Importar soundpack
+Import soundpack...	Importar soundpack...	Importar soundpack...
+In the randomizer draw	No sorteio do Aleatório	En el sorteo del Aleatorio
+Loop from (s)	Loop a partir de (s)	Loop desde (s)
+Loops at the end: no	Repete no fim: não	Se repite al final: no
+Loops at the end: yes	Repete no fim: sim	Se repite al final: sí
+New rule with this track...	Nova regra com esta música...	Nueva regla con este tema...
+New soundpack with this track...	Novo soundpack com esta música...	Nuevo soundpack con este tema...
+New soundpack...	Novo soundpack...	Nuevo soundpack...
+No soundpacks yet. Right-click here to make one.	Nenhum soundpack ainda. Clique com o botão direito aqui para criar um.	Todavía no hay soundpacks. Haz clic derecho aquí para crear uno.
+Pick an album or soundpack on the left, then drop the image on the window.	Escolha um álbum ou soundpack à esquerda e depois solte a imagem na janela.	Elige un álbum o soundpack a la izquierda y luego suelta la imagen en la ventana.
+Plays instead of	Toca no lugar de	Suena en lugar de
+Remove from this soundpack	Remover deste soundpack	Quitar de este soundpack
+Remove: %s	Remover: %s	Quitar: %s
+Right-click a track or a playlist for more options. Double-click a track to play it.	Clique com o botão direito numa música ou playlist para ver mais opções. Clique duas vezes numa música para tocá-la.	Haz clic derecho en un tema o una playlist para ver más opciones. Haz doble clic en un tema para reproducirlo.
+Soundpack created. Right-click a track to add it.	Soundpack criado. Clique com o botão direito numa música para adicioná-la.	Soundpack creado. Haz clic derecho en un tema para agregarlo.
+Soundpack deleted.	Soundpack excluído.	Soundpack eliminado.
+That track is already in this soundpack.	Essa música já está neste soundpack.	Ese tema ya está en este soundpack.
+The soundpack could not be saved.	Não foi possível salvar o soundpack.	No se pudo guardar el soundpack.
+The soundpack folder could not be created.	Não foi possível criar a pasta do soundpack.	No se pudo crear la carpeta del soundpack.
+The soundpack folder could not be moved to the Recycle Bin.	Não foi possível mover a pasta do soundpack para a Lixeira.	No se pudo mover la carpeta del soundpack a la Papelera de reciclaje.
+This soundpack already has a track for every scene.	Este soundpack já tem uma música para cada cena.	Este soundpack ya tiene un tema para cada escena.
+You already have the most soundpacks the mod lists. Delete one first.	Você já tem o máximo de soundpacks que o mod lista. Exclua um antes.	Ya tienes el máximo de soundpacks que el mod lista. Elimina uno primero.
+%d tracks, soundpack	%d músicas, soundpack	%d temas, soundpack
+%d tracks, soundpack in use	%d músicas, soundpack em uso	%d temas, soundpack en uso
+Delete music file	Excluir arquivo de música	Eliminar archivo de música
+Delete this music folder	Excluir esta pasta de músicas	Eliminar esta carpeta de música
+Moved to the Recycle Bin.	Movido para a Lixeira.	Movido a la Papelera de reciclaje.
+The file could not be moved to the Recycle Bin.	Não foi possível mover o arquivo para a Lixeira.	No se pudo mover el archivo a la Papelera de reciclaje.
+The folder could not be moved to the Recycle Bin.	Não foi possível mover a pasta para a Lixeira.	No se pudo mover la carpeta a la Papelera de reciclaje.
+Add music...	Adicionar música...	Agregar música...
+Pick the music to add	Escolha a música para adicionar	Elige la música para agregar
+The track was added, but not to the soundpack.	A música foi adicionada, mas não ao soundpack.	El tema se agregó, pero no al soundpack.
+Track added to the soundpack. It plays once it is ready.	Música adicionada ao soundpack. Ela toca assim que ficar pronta.	Tema agregado al soundpack. Suena en cuanto esté listo.
+Track added. It plays once it is ready.	Música adicionada. Ela toca assim que ficar pronta.	Tema agregado. Suena en cuanto esté listo.

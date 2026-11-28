@@ -320,6 +320,12 @@ const char* BgmLibrary::TagAt(int index)
 	return g_tags[index].c_str();
 }
 
+const char* BgmLibrary::SourceTag(int id)
+{
+	const Track* const track = Get(id);
+	return track != nullptr ? track->tag : kVanillaTag;
+}
+
 bool BgmLibrary::IsLibraryId(int id)
 {
 	return id >= kFirstId && id < kFirstId + Count();

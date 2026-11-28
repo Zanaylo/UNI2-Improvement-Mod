@@ -21,6 +21,7 @@ namespace TrainingItems
 		Item_Extras,
 		Item_HitboxTypes,
 		Item_FrameMeterOptions,
+		Item_TrainingSetups,
 		Item_COUNT
 	};
 

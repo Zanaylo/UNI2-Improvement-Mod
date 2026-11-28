@@ -2,6 +2,7 @@
 
 #include "Core/logger.h"
 #include "Game/Engine/SceneWatch.h"
+#include "Overlay/Framework/DropRouter.h"
 #include "Overlay/Widgets/Cards.h"
 #include "Overlay/Widgets/UiScale.h"
 #include "Overlay/Widgets/UiText.h"
@@ -82,6 +83,22 @@ void EnsureHttpWorker()
 	g_httpStarted = true;
 	g_httpStop = false;
 	std::thread(HttpWorker).detach();
+}
+
+std::string DropConsumerId(const LuaHost::Instance& instance)
+{
+	return "addon:" + instance.id;
+}
+
+bool HasOpenWindow(const LuaHost::Instance& instance)
+{
+	for (const LuaHost::AddonWindow& window : instance.windows)
+	{
+		if (window.open)
+			return true;
+	}
+
+	return false;
 }
 
 bool IsLiveInstance(LuaHost::Instance* target)
@@ -271,6 +288,7 @@ bool LuaHost::LoadAddon(const std::string& id, const std::string& name, const st
 
 	RegisterCoreBindings(L);
 	RegisterUiBindings(L);
+	RegisterMediaBindings(L);
 
 	const std::string fullPath = folder + "\\" + entryScript;
 
@@ -335,6 +353,18 @@ void LuaHost::OnOverlay()
 	const ImVec2 display = ImGui::GetIO().DisplaySize;
 	const float capW = display.x > 64.0f ? display.x * 0.90f : 1280.0f;
 	const float capH = display.y > 64.0f ? display.y * 0.90f : 720.0f;
+	bool anyOpen = false;
+
+	for (const std::unique_ptr<Instance>& instance : g_instances)
+	{
+		const bool open = HasOpenWindow(*instance);
+		anyOpen = anyOpen || open;
+
+		if (instance->acceptsDrops)
+			DropRouter::SetActive(DropConsumerId(*instance), open);
+	}
+
+	MediaBeginFrame(anyOpen);
 
 	for (std::unique_ptr<Instance>& instance : g_instances)
 	{
@@ -474,6 +504,9 @@ void LuaHost::UnloadAll()
 		for (int ref : instance->shutdownCallbacks)
 			CallNoArgs(*instance, ref, "shutdown");
 
+		if (instance->acceptsDrops)
+			DropRouter::Unregister(DropConsumerId(*instance));
+
 		if (instance->state != nullptr)
 		{
 			lua_close(instance->state);
@@ -482,6 +515,44 @@ void LuaHost::UnloadAll()
 	}
 
 	g_instances.clear();
+	MediaRelease();
+}
+
+void LuaHost::AcceptDrops(Instance* owner, const DropRouting::Consumer& consumer)
+{
+	if (owner == nullptr)
+		return;
+
+	DropRouting::Consumer named = consumer;
+	named.id = DropConsumerId(*owner);
+	owner->acceptsDrops = true;
+
+	DropRouter::Register(named, [owner](const std::vector<std::string>& paths)
+	{
+		std::lock_guard<std::recursive_mutex> vmLock(g_vmMutex);
+
+		if (!IsLiveInstance(owner) || owner->state == nullptr)
+			return;
+
+		for (int ref : owner->filesDroppedCallbacks)
+		{
+			lua_rawgeti(owner->state, LUA_REGISTRYINDEX, ref);
+			lua_createtable(owner->state, static_cast<int>(paths.size()), 0);
+
+			for (size_t i = 0; i < paths.size(); ++i)
+			{
+				lua_pushstring(owner->state, paths[i].c_str());
+				lua_rawseti(owner->state, -2, static_cast<lua_Integer>(i) + 1);
+			}
+
+			if (lua_pcall(owner->state, 1, 0, 0) != LUA_OK)
+			{
+				const char* const message = lua_tostring(owner->state, -1);
+				LOG_ERROR("Addon %s (files_dropped): %s", owner->id.c_str(), message != nullptr ? message : "error");
+				lua_pop(owner->state, 1);
+			}
+		}
+	});
 }
 
 void LuaHost::Shutdown()

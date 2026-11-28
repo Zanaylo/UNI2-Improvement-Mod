@@ -17,6 +17,7 @@ public:
 	void OnClosed();
 
 private:
+	void EnsureDropConsumer();
 	void TakeInstalls();
 	void Install(const std::string& source);
 
@@ -50,4 +51,5 @@ private:
 	int m_moveTo = -1;
 	bool m_dirty = false;
 	bool m_changed = false;
+	bool m_dropRegistered = false;
 };

@@ -89,6 +89,25 @@ std::string Extension(const std::string& fileName)
 	return out;
 }
 
+std::string NonAsciiBytes(const std::string& text)
+{
+	std::string out;
+
+	for (const char c : text)
+	{
+		const unsigned char byte = static_cast<unsigned char>(c);
+
+		if (byte < 0x80)
+			continue;
+
+		char hex[4] = {};
+		sprintf_s(hex, "%02x ", byte);
+		out += hex;
+	}
+
+	return out.empty() ? std::string("plain ASCII") : "non-ASCII bytes " + out;
+}
+
 bool IsSupportedExtension(const std::string& extension)
 {
 	return extension == "ogg" || extension == "mp3" || extension == "wav";
@@ -495,18 +514,26 @@ bool UserMusic::Import(const std::string& file, const std::string& pack, char* s
 	const size_t slash = file.find_last_of("\\/");
 	const std::string fileName = slash == std::string::npos ? file : file.substr(slash + 1);
 
+	LOG("UserMusic: asked to add %s (%s), extension read as '%s', file %s", file.c_str(),
+		NonAsciiBytes(file).c_str(), Extension(fileName).c_str(),
+		GetFileAttributesA(file.c_str()) == INVALID_FILE_ATTRIBUTES ? "not found" : "found");
+
 	if (!IsSupportedExtension(Extension(fileName)))
 	{
 		sprintf_s(status, statusSize, "%s is not an MP3, OGG or WAV", fileName.c_str());
+		LOG("UserMusic: refused, %s", status);
 		return false;
 	}
 
 	const AudioFile::Format format = AudioFile::Identify(file);
 
+	LOG("UserMusic: the file reads as %s", AudioFile::FormatName(format));
+
 	if (!AudioFile::PlaysAsIs(format) && !AudioFile::CanConvert(format))
 	{
 		sprintf_s(status, statusSize, "%s is %s", fileName.c_str(),
 			AudioFile::WhyItCannotPlay(format));
+		LOG("UserMusic: refused, %s", status);
 		return false;
 	}
 
@@ -518,6 +545,7 @@ bool UserMusic::Import(const std::string& file, const std::string& pack, char* s
 		!CreateDirectoryA(folder.c_str(), nullptr))
 	{
 		sprintf_s(status, statusSize, "could not make the folder %s", folder.c_str());
+		LOG("UserMusic: refused, %s (error %lu)", status, GetLastError());
 		return false;
 	}
 
@@ -527,6 +555,7 @@ bool UserMusic::Import(const std::string& file, const std::string& pack, char* s
 		CopyFileA(file.c_str(), target.c_str(), FALSE) == 0)
 	{
 		sprintf_s(status, statusSize, "could not copy %s in", fileName.c_str());
+		LOG("UserMusic: refused, %s (error %lu)", status, GetLastError());
 		return false;
 	}
 
@@ -555,6 +584,11 @@ void UserMusic::SetLoopPoint(const std::string& slotName, double seconds)
 	}
 
 	InterlockedIncrement(&g_version);
+}
+
+double UserMusic::LoopPoint(const std::string& slotName)
+{
+	return ReadLoopPoint(slotName);
 }
 
 std::string UserMusic::Root()

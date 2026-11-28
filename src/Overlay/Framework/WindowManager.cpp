@@ -27,6 +27,8 @@
 #include "Game/Engine/OnlineState.h"
 #include "Game/Engine/SceneWatch.h"
 #include "Hooks/InputProbe.h"
+#include "Core/Boot/LifecycleWatchdog.h"
+#include "Overlay/Framework/DropRouter.h"
 #include "Overlay/Framework/FileDrop.h"
 #include "Overlay/Hud/FrameMeterHud.h"
 #include "Overlay/Hud/NotificationBar.h"
@@ -333,6 +335,9 @@ void WindowManager::RemoveWindowProc()
 LRESULT WindowManager::HandleWindowMessage(HWND window, UINT message, WPARAM wParam, LPARAM lParam, bool& outHandled)
 {
 	outHandled = false;
+
+	if (message == WM_DESTROY && window == m_window)
+		LifecycleWatchdog::OnGameWindowClosing();
 
 	InputProbe::CountWindowMessage(message);
 	ObserveFocus(message, wParam);
@@ -914,6 +919,7 @@ void WindowManager::Render()
 	ImGui::NewFrame();
 
 	KeyboardCapture::DecayKeyCapture();
+	DropRouter::Dispatch();
 
 	if (m_container != nullptr)
 		m_container->UpdateAll();

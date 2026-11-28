@@ -39,70 +39,35 @@ constexpr const char* kDefaultPalette = "Default";
 ColorCustomizePanel g_colorCustomize;
 PlayerCardPanel g_playerCard;
 
-void DrawCustomSection();
+void DrawLivePaletteSection();
 void DrawPaletteChoosers();
 void DrawPaletteChooser(int player);
 void DrawPaletteOptions();
 void DrawPalettesTab();
 void StepPalette(int player, int applied, int count, int steps);
 
-void DrawCustomSection()
+void DrawLivePaletteSection()
 {
-	if (!ImGui::CollapsingHeader(TrLabel("Custom")))
-		return;
+	WindowContainer* const container = WindowManager::GetInstance().GetContainer();
+	IWindow* const window = container != nullptr
+		? container->GetWindow(WindowType_Palette) : nullptr;
 
-	if (!ImGui::BeginTabBar("##custom"))
-		return;
+	if (window != nullptr && ImGui::Button(window->IsOpen() ? "Close editor" : "Open editor"))
+		window->Toggle();
 
-	const bool live = ImGui::BeginTabItem(TrLabel("Palette"));
+	IWindow* const library = container != nullptr
+		? container->GetWindow(WindowType_PaletteLibrary) : nullptr;
 
-	if (live)
-	{
-		WindowContainer* const container = WindowManager::GetInstance().GetContainer();
-		IWindow* const window = container != nullptr
-			? container->GetWindow(WindowType_Palette) : nullptr;
+	ImGui::SameLine();
 
-		if (window != nullptr && ImGui::Button(window->IsOpen() ? "Close editor" : "Open editor"))
-			window->Toggle();
+	if (library != nullptr && ImGui::Button(TrLabel("Palette library")))
+		library->Toggle();
 
-		IWindow* const library = container != nullptr
-			? container->GetWindow(WindowType_PaletteLibrary) : nullptr;
+	if (ImGui::IsItemHovered())
+		ImGui::SetTooltip("%s", Tr("Every saved palette of every character. Put one on a colour or wear it from there."));
 
-		ImGui::SameLine();
-
-		if (library != nullptr && ImGui::Button(TrLabel("Palette library")))
-			library->Toggle();
-
-		if (ImGui::IsItemHovered())
-			ImGui::SetTooltip("%s", Tr("Every saved palette of every character. Put one on a colour or wear it from there."));
-
-		DrawPaletteChoosers();
-		DrawPaletteOptions();
-
-		ImGui::EndTabItem();
-	}
-
-	const bool colorCustomize = ImGui::BeginTabItem(TrLabel("Native Palette"));
-
-	if (colorCustomize)
-	{
-		g_colorCustomize.Draw();
-		ImGui::EndTabItem();
-	}
-
-	if (g_modVals.showLegacyPalettes && ImGui::BeginTabItem(TrLabel("Palette (legacy)")))
-	{
-		DrawPalettesTab();
-		ImGui::EndTabItem();
-	}
-
-	if (ImGui::BeginTabItem(TrLabel("Player Card")))
-	{
-		g_playerCard.Draw();
-		ImGui::EndTabItem();
-	}
-
-	ImGui::EndTabBar();
+	DrawPaletteChoosers();
+	DrawPaletteOptions();
 }
 
 void DrawPaletteChoosers()
@@ -381,7 +346,34 @@ void StepPalette(int player, int applied, int count, int steps)
 
 }
 
-void PalettesPanel::Draw()
+void PalettesPanel::DrawSection(Section section)
 {
-	DrawCustomSection();
+	switch (section)
+	{
+	case Section_Palette:
+		DrawLivePaletteSection();
+		return;
+	case Section_Native:
+		g_colorCustomize.Draw();
+		return;
+	case Section_Legacy:
+		DrawPalettesTab();
+		return;
+	case Section_PlayerCard:
+		g_playerCard.Draw();
+		return;
+	default:
+		return;
+	}
+}
+
+bool PalettesPanel::Shows(Section section)
+{
+	return section != Section_Legacy || g_modVals.showLegacyPalettes;
+}
+
+void PalettesPanel::Release()
+{
+	g_colorCustomize.Release();
+	g_playerCard.Release();
 }

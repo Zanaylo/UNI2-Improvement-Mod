@@ -10,6 +10,7 @@
 #include "Game/Audio/BgmNames.h"
 #include "Game/Audio/BgmOverride.h"
 #include "Game/Audio/BgmSelectFile.h"
+#include "Game/Audio/UserMusic.h"
 #include "Game/Engine/CodeSignatures.h"
 #include "Game/Engine/GameOffsets.h"
 #include "Hooks/CompareTrampoline.h"
@@ -158,9 +159,28 @@ bool AlreadyBuilt()
 	return built != 0;
 }
 
+int ConvertingUserTracks()
+{
+	int converting = 0;
+
+	for (const UserMusic::Entry& entry : UserMusic::Snapshot())
+	{
+		if (entry.status == UserMusic::Status_Converting)
+			++converting;
+	}
+
+	return converting;
+}
+
 void __cdecl HookedBuild()
 {
-	if (g_served && !AlreadyBuilt())
+	const bool built = AlreadyBuilt();
+
+	LOG("BgmPicker: the game asked for its music list, built flag %d, served %d, %d library track(s), "
+		"%d user track(s) still converting", built ? 1 : 0, g_served ? 1 : 0, BgmLibrary::Count(),
+		ConvertingUserTracks());
+
+	if (g_served && !built)
 		Write();
 
 	g_buildHook.Original()();

@@ -1,5 +1,6 @@
 #include "Overlay/Framework/FileDrop.h"
 
+#include "Core/WidePath.h"
 #include "Core/logger.h"
 
 #include <shellapi.h>
@@ -37,20 +38,32 @@ bool FileDrop::Handle(UINT message, WPARAM wParam)
 		return false;
 
 	const HDROP drop = reinterpret_cast<HDROP>(wParam);
-	const UINT count = DragQueryFileA(drop, kCountQuery, nullptr, 0);
+	const UINT count = DragQueryFileW(drop, kCountQuery, nullptr, 0);
+	UINT unreadable = 0;
 
 	std::lock_guard<std::mutex> lock(g_lock);
 
 	for (UINT i = 0; i < count; ++i)
 	{
-		char path[MAX_PATH] = {};
+		wchar_t path[MAX_PATH] = {};
 
-		if (DragQueryFileA(drop, i, path, MAX_PATH) != 0)
-			g_dropped.push_back(path);
+		if (DragQueryFileW(drop, i, path, MAX_PATH) == 0)
+			continue;
+
+		const std::string ansi = WidePath::ToAnsi(path);
+
+		if (ansi.empty())
+		{
+			++unreadable;
+			continue;
+		}
+
+		g_dropped.push_back(ansi);
 	}
 
 	DragFinish(drop);
-	LOG("FileDrop: %u item(s) dropped on the game window", count);
+	LOG("FileDrop: %u item(s) dropped on the game window, %u with a name the mod cannot open", count,
+		unreadable);
 	return true;
 }
 

@@ -30,6 +30,11 @@ void Wrapped(const ImVec4& colour, const char* format, va_list arguments)
 
 }
 
+ImVec4 UiText::GoodColour()
+{
+	return kGoodColour;
+}
+
 void UiText::Help(const char* text)
 {
 	ImGui::SameLine();

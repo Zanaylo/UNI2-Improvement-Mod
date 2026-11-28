@@ -128,6 +128,7 @@
 #include <Windows.h>
 
 #include <algorithm>
+#include <atomic>
 #include <cstdio>
 #include <type_traits>
 #include <vector>
@@ -430,6 +431,8 @@ void RunTasks(Modules::Group group, IDirect3DDevice9* device)
 	}
 }
 
+std::atomic<const char*> g_runningStage{ nullptr };
+
 int LogStageFault(const char* name, DWORD code)
 {
 	LOG("STAGE '%s' faulted (0x%08lx). Continuing without it - everything after this line was still "
@@ -455,12 +458,19 @@ void Modules::RunGuarded(const char* name, Step step)
 {
 	const DWORD started = GetTickCount();
 
+	g_runningStage.store(name);
 	RunProtected(name, step);
+	g_runningStage.store(nullptr);
 
 	const DWORD elapsed = GetTickCount() - started;
 
 	if (elapsed >= kSlowStageMs)
 		LOG("stage '%s' took %lu ms", name, static_cast<unsigned long>(elapsed));
+}
+
+const char* Modules::RunningStage()
+{
+	return g_runningStage.load();
 }
 
 bool Modules::InstallGameHooks()

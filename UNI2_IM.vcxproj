@@ -46,7 +46,7 @@
     <TargetName>dinput8</TargetName>
     <OutDir>$(SolutionDir)bin\$(Configuration)\</OutDir>
     <IntDir>$(SolutionDir)build\$(Configuration)\</IntDir>
-    <IncludePath>$(ProjectDir)src;$(ProjectDir)depends\imgui;$(ProjectDir)depends\imgui\backends;$(ProjectDir)depends\minhook\include;$(ProjectDir)depends\minimp3;$(ProjectDir)depends\vorbis\include;$(ProjectDir)depends\vorbis\vorbis;$(ProjectDir)depends\lua;$(IncludePath)</IncludePath>
+    <IncludePath>$(ProjectDir)src;$(ProjectDir)depends\imgui;$(ProjectDir)depends\imgui\backends;$(ProjectDir)depends\minhook\include;$(ProjectDir)depends\minimp3;$(ProjectDir)depends\stb_image;$(ProjectDir)depends\vorbis\include;$(ProjectDir)depends\vorbis\vorbis;$(ProjectDir)depends\lua;$(IncludePath)</IncludePath>
   </PropertyGroup>
 
   <PropertyGroup Condition="'$(MinimalBuild)'=='true'">
@@ -306,7 +306,6 @@
     <ClCompile Include="src\Game\Audio\OggReader.cpp" />
     <ClCompile Include="src\Game\Audio\SoundsReadme.cpp" />
     <ClCompile Include="src\Core\SoundOutput.cpp" />
-    <ClCompile Include="src\Game\Audio\SoundpackBuilder.cpp" />
     <ClCompile Include="src\Game\Audio\BgmLibrary.cpp" />
     <ClCompile Include="src\Game\Audio\BgmPicker.cpp" />
     <ClCompile Include="src\Game\Audio\BgmLayers.cpp" />
@@ -814,6 +813,33 @@
     <ClCompile Include="src\Overlay\Windows\DebugWindowPlayer.cpp" />
     <ClCompile Include="src\Training\Meter\FrameMeterStyle.cpp" />
     <ClCompile Include="src\Training\Meter\MeterTrace.cpp" />
+    <ClCompile Include="src\Core\Formats\ImageDecode.cpp" />
+    <ClCompile Include="src\Core\WidePath.cpp" />
+    <ClCompile Include="src\Overlay\Framework\DropRouting.cpp" />
+    <ClCompile Include="src\Overlay\Framework\DropRouter.cpp" />
+    <ClCompile Include="src\Core\Formats\Base64.cpp" />
+    <ClCompile Include="src\Overlay\Widgets\ImageCache.cpp" />
+    <ClCompile Include="src\Game\Audio\CoverPaths.cpp" />
+    <ClCompile Include="src\Game\Audio\MusicCovers.cpp" />
+    <ClCompile Include="src\Addons\LuaBindingsMedia.cpp" />
+    <ClCompile Include="src\Core\Boot\LifecycleRules.cpp" />
+    <ClCompile Include="src\Core\Boot\LifecycleWatchdog.cpp" />
+    <ClCompile Include="src\Overlay\Widgets\ListRow.cpp" />
+    <ClCompile Include="src\Game\Audio\ThemeFile.cpp" />
+    <ClCompile Include="src\Game\Audio\SoundpackPack.cpp" />
+    <ClCompile Include="src\Game\Audio\SoundpackEdit.cpp" />
+    <ClCompile Include="src\Game\Audio\MusicAlbums.cpp" />
+    <ClCompile Include="src\Game\Audio\OstCovers.cpp" />
+    <ClCompile Include="src\Game\Audio\OstCoverFetch.cpp" />
+    <ClCompile Include="src\Overlay\Widgets\CoverArt.cpp" />
+    <ClCompile Include="src\Overlay\Panels\CoverPicker.cpp" />
+    <ClCompile Include="src\Overlay\Panels\JukeboxView.cpp" />
+    <ClCompile Include="src\Core\TextFile.cpp" />
+    <ClCompile Include="src\Training\Setups\SetupCodec.cpp" />
+    <ClCompile Include="src\Training\Setups\SetupList.cpp" />
+    <ClCompile Include="src\Training\Setups\SetupStore.cpp" />
+    <ClCompile Include="src\Training\Setups\TrainingSetups.cpp" />
+    <ClCompile Include="src\Overlay\Panels\TrainingSetupsPanel.cpp" />
   </ItemGroup>
 
   <ItemGroup>
@@ -992,7 +1018,6 @@
     <ClInclude Include="src\Game\Audio\PcmSink.h" />
     <ClInclude Include="src\Game\Audio\SoundsReadme.h" />
     <ClInclude Include="src\Core\SoundOutput.h" />
-    <ClInclude Include="src\Game\Audio\SoundpackBuilder.h" />
     <ClInclude Include="src\Game\Audio\BgmLibrary.h" />
     <ClInclude Include="src\Game\Audio\BgmPicker.h" />
     <ClInclude Include="src\Game\Audio\BgmLayers.h" />
@@ -1511,6 +1536,33 @@
     <ClInclude Include="src\Overlay\Panels\ReplayPanel.h" />
     <ClInclude Include="src\Overlay\Panels\TrainingPanel.h" />
     <ClInclude Include="src\Training\Meter\MeterTrace.h" />
+    <ClInclude Include="src\Core\Formats\ImageDecode.h" />
+    <ClInclude Include="src\Core\WidePath.h" />
+    <ClInclude Include="src\Overlay\Widgets\ListRow.h" />
+    <ClInclude Include="src\Game\Audio\ThemeFile.h" />
+    <ClInclude Include="src\Game\Audio\SoundpackPack.h" />
+    <ClInclude Include="src\Game\Audio\SoundpackEdit.h" />
+    <ClInclude Include="src\Game\Audio\MusicAlbums.h" />
+    <ClInclude Include="src\Game\Audio\OstCovers.h" />
+    <ClInclude Include="src\Game\Audio\OstCoverFetch.h" />
+    <ClInclude Include="src\Overlay\Widgets\CoverArt.h" />
+    <ClInclude Include="src\Overlay\Panels\CoverPicker.h" />
+    <ClInclude Include="src\Overlay\Panels\JukeboxView.h" />
+    <ClInclude Include="src\Core\TextFile.h" />
+    <ClInclude Include="src\Training\Setups\TrainingSetup.h" />
+    <ClInclude Include="src\Training\Setups\SetupCodec.h" />
+    <ClInclude Include="src\Training\Setups\SetupList.h" />
+    <ClInclude Include="src\Training\Setups\SetupStore.h" />
+    <ClInclude Include="src\Training\Setups\TrainingSetups.h" />
+    <ClInclude Include="src\Overlay\Panels\TrainingSetupsPanel.h" />
+    <ClInclude Include="src\Overlay\Framework\DropRouting.h" />
+    <ClInclude Include="src\Overlay\Framework\DropRouter.h" />
+    <ClInclude Include="src\Core\Formats\Base64.h" />
+    <ClInclude Include="src\Overlay\Widgets\ImageCache.h" />
+    <ClInclude Include="src\Game\Audio\CoverPaths.h" />
+    <ClInclude Include="src\Game\Audio\MusicCovers.h" />
+    <ClInclude Include="src\Core\Boot\LifecycleRules.h" />
+    <ClInclude Include="src\Core\Boot\LifecycleWatchdog.h" />
   </ItemGroup>
 
   <ItemGroup Label="Dependencies">

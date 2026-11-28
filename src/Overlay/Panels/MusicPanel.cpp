@@ -12,16 +12,21 @@
 #include "Game/Files/ModFiles.h"
 #include "Game/Audio/MusicRefresh.h"
 #include "Game/Audio/OstImport.h"
-#include "Game/Audio/SoundpackBuilder.h"
+#include "Game/Audio/SoundpackEdit.h"
 #include "Game/Audio/SoundpackTransfer.h"
 #include "Game/Audio/UserMusic.h"
+#include "Game/Audio/MusicAlbums.h"
+#include "Overlay/Framework/DropRouter.h"
 #include "Overlay/Widgets/ComboNav.h"
 #include "Overlay/Widgets/UiScale.h"
 #include "Overlay/Widgets/UiText.h"
+#include "Core/FileSystem.h"
 #include "Core/Text/Language.h"
+#include "Core/Text/TrKey.h"
 
 #include <imgui.h>
 
+#include <algorithm>
 #include <cctype>
 #include <cfloat>
 #include <cstdio>
@@ -31,8 +36,17 @@
 
 namespace {
 
+constexpr const char* kDropConsumer = "music";
+constexpr int kDropPriority = 20;
 constexpr float kComboWidth = 240.0f;
-constexpr int kVanillaSource = 1;
+constexpr float kNowPlayingWidth = 160.0f;
+constexpr float kNowPlayingHeight = 90.0f;
+constexpr float kSoundpackCover = 32.0f;
+constexpr float kAlbumListWidth = 320.0f;
+constexpr float kTrackAreaLeast = 240.0f;
+constexpr int kFooterLines = 2;
+constexpr float kMenuSliderWidth = 160.0f;
+constexpr char kRulePopup[] = "##rulepopup";
 
 const char* CharacterName(int chara)
 {
@@ -128,12 +142,6 @@ bool Matches(const char* haystack, const char* needle)
 	return strstr(a, b) != nullptr;
 }
 
-const char* SourceTag(int id)
-{
-	const BgmLibrary::Track* track = BgmLibrary::Get(id);
-	return track != nullptr ? track->tag : "UNI2";
-}
-
 bool IsScene(int id)
 {
 	return id >= 0 && id < 100 && BgmTable::IsPresent(id);
@@ -187,8 +195,39 @@ int StepListed(int from, int steps, bool sceneOnly)
 
 }
 
+void MusicPanel::OnClosed()
+{
+	DropRouter::SetActive(kDropConsumer, false);
+	m_jukebox.OnClosed();
+}
+
+void MusicPanel::EnsureDropConsumer()
+{
+	if (m_dropRegistered)
+		return;
+
+	m_dropRegistered = true;
+	DropRouter::Register({ kDropConsumer, { "mp3", "ogg", "wav" }, false, kDropPriority },
+		[this](const std::vector<std::string>& paths) { ImportDropped(paths); });
+}
+
+void MusicPanel::ImportDropped(const std::vector<std::string>& paths)
+{
+	bool added = false;
+
+	for (const std::string& path : paths)
+		added = UserMusic::Import(path, m_musicPack, m_musicStatus, sizeof(m_musicStatus)) || added;
+
+	if (added)
+		MusicRefresh::Rescan();
+}
+
 void MusicPanel::Draw()
 {
+	EnsureDropConsumer();
+	DropRouter::SetActive(kDropConsumer, true);
+	m_jukebox.BeginFrame();
+
 	if (!BgmControl::IsHooked())
 	{
 		UiText::Warn("Music control is not active: %s", BgmControl::GetStatusText());
@@ -200,6 +239,12 @@ void MusicPanel::Draw()
 
 	if (!ImGui::BeginTabBar("##music"))
 		return;
+
+	if (ImGui::BeginTabItem(TrLabel("Jukebox")))
+	{
+		DrawJukebox();
+		ImGui::EndTabItem();
+	}
 
 	if (ImGui::BeginTabItem(TrLabel("Soundpacks")))
 	{
@@ -217,12 +262,6 @@ void MusicPanel::Draw()
 		ImGui::EndTabItem();
 	}
 
-	if (ImGui::BeginTabItem(TrLabel("Browse")))
-	{
-		DrawBrowse();
-		ImGui::EndTabItem();
-	}
-
 	if (ImGui::BeginTabItem(TrLabel("Rules")))
 	{
 		DrawRules();
@@ -232,6 +271,8 @@ void MusicPanel::Draw()
 	}
 
 	ImGui::EndTabBar();
+	m_jukebox.DrawPopups();
+	DrawRulePopup();
 }
 
 void MusicPanel::DrawStatus()
@@ -244,6 +285,15 @@ void MusicPanel::DrawStatus()
 
 	const int playing = BgmControl::Current();
 
+	m_jukebox.DrawTrackCover(playing, Ui::Scaled(kNowPlayingWidth, kNowPlayingHeight));
+	ImGui::SameLine();
+	ImGui::BeginGroup();
+	DrawNowPlaying(playing);
+	ImGui::EndGroup();
+}
+
+void MusicPanel::DrawNowPlaying(int playing)
+{
 	char playingText[224] = {};
 
 	if (playing >= 0)
@@ -256,7 +306,9 @@ void MusicPanel::DrawStatus()
 	else
 		ImGui::Text(Tr("Playing: %s"), playingText);
 
-	ImGui::SameLine();
+	if (playing >= 0)
+		ImGui::TextDisabled("%s", MusicAlbums::Label(BgmLibrary::SourceTag(playing)).c_str());
+
 
 	ImGui::BeginDisabled(playing < 0);
 
@@ -318,6 +370,8 @@ bool MusicPanel::DrawSoundpackRow(const BgmThemes::Theme& theme, bool isActive)
 {
 	ImGui::TableNextRow();
 	ImGui::TableNextColumn();
+	m_jukebox.DrawSoundpackCover(theme, Ui::Scaled(kSoundpackCover));
+	ImGui::TableNextColumn();
 
 	if (isActive)
 		UiText::Good("%s", theme.name);
@@ -346,13 +400,14 @@ bool MusicPanel::DrawSoundpackRow(const BgmThemes::Theme& theme, bool isActive)
 
 int MusicPanel::DrawSoundpackTable(int count, int active)
 {
-	if (!ImGui::BeginTable("##bgmthemes", 3,
+	if (!ImGui::BeginTable("##bgmthemes", 4,
 		ImGuiTableFlags_Borders | ImGuiTableFlags_RowBg | ImGuiTableFlags_SizingStretchProp |
 		ImGuiTableFlags_ScrollY, ImVec2(0.0f, Ui::Scaled(140.0f))))
 	{
 		return -1;
 	}
 
+	ImGui::TableSetupColumn("", ImGuiTableColumnFlags_WidthFixed, Ui::Scaled(kSoundpackCover));
 	ImGui::TableSetupColumn(Tr("Soundpack"));
 	ImGui::TableSetupColumn(Tr("Scenes"), ImGuiTableColumnFlags_WidthFixed, Ui::Scaled(90.0f));
 	ImGui::TableSetupColumn("", ImGuiTableColumnFlags_WidthFixed, Ui::Scaled(90.0f));
@@ -402,118 +457,13 @@ void MusicPanel::DrawSoundpackControls(int active)
 	UiText::Muted("Mods folder: %s, %d read so far", ModFiles::StatusText(), ModFiles::Hits());
 }
 
-void MusicPanel::DrawPackBuilder()
-{
-	if (!SoundpackBuilder::IsOpen())
-	{
-		if (ImGui::Button(TrLabel("New soundpack")))
-			SoundpackBuilder::Begin();
-
-		ImGui::SameLine();
-		UiText::Help("Adds a Pack column to the list below. Tick the tracks you want, pick the "
-			"screen each one plays on, then save.");
-
-		if (m_packStatus[0] != 0)
-			UiText::Muted("%s", m_packStatus);
-
-		return;
-	}
-
-	DrawPackDraft();
-}
-
-void MusicPanel::DrawPackDraft()
-{
-	Ui::SetItemWidth(kComboWidth);
-	ImGui::InputTextWithHint(TrLabel("Name"), Tr("Soundpack name"), SoundpackBuilder::NameBuffer(),
-		SoundpackBuilder::NameCapacity());
-
-	ImGui::SameLine();
-
-	Ui::SetItemWidth(kComboWidth);
-	ImGui::InputTextWithHint(TrLabel("Author"), Tr("You"), SoundpackBuilder::AuthorBuffer(),
-		SoundpackBuilder::AuthorCapacity());
-
-	const int count = SoundpackBuilder::Count();
-
-	if (count == 0)
-		UiText::Warn("Nothing picked yet. Tick Pack on the tracks you want in it.");
-	else
-		DrawPackDraftTable(count);
-
-	ImGui::BeginDisabled(count == 0);
-
-	if (ImGui::Button(TrLabel("Save soundpack")))
-		SoundpackBuilder::Save(m_packStatus, sizeof(m_packStatus));
-
-	ImGui::EndDisabled();
-
-	ImGui::SameLine();
-
-	if (ImGui::Button(TrLabel("Cancel")))
-	{
-		SoundpackBuilder::Cancel();
-		m_packStatus[0] = 0;
-	}
-
-	if (m_packStatus[0] != 0)
-		UiText::Warn("%s", m_packStatus);
-}
-
-void MusicPanel::DrawPackDraftTable(int count)
-{
-	if (!ImGui::BeginTable("##packdraft", 3,
-		ImGuiTableFlags_Borders | ImGuiTableFlags_RowBg | ImGuiTableFlags_SizingStretchProp |
-		ImGuiTableFlags_ScrollY, ImVec2(0.0f, Ui::Scaled(130.0f))))
-	{
-		return;
-	}
-
-	ImGui::TableSetupColumn(Tr("Track"));
-	ImGui::TableSetupColumn(Tr("Plays on"));
-	ImGui::TableSetupColumn("", ImGuiTableColumnFlags_WidthFixed, Ui::Scaled(60.0f));
-	ImGui::TableSetupScrollFreeze(0, 1);
-	ImGui::TableHeadersRow();
-
-	int removeIndex = -1;
-
-	for (int i = 0; i < count; ++i)
-	{
-		ImGui::PushID(i);
-		ImGui::TableNextRow();
-
-		ImGui::TableNextColumn();
-		char track[224] = {};
-		DescribeTrack(SoundpackBuilder::TrackAt(i), track, sizeof(track));
-		ImGui::TextUnformatted(track);
-
-		ImGui::TableNextColumn();
-		int scene = SoundpackBuilder::SceneAt(i);
-
-		if (DrawSceneCombo(scene))
-			SoundpackBuilder::SetScene(i, scene);
-
-		ImGui::TableNextColumn();
-
-		if (ImGui::SmallButton(TrLabel("Drop")))
-			removeIndex = i;
-
-		ImGui::PopID();
-	}
-
-	ImGui::EndTable();
-
-	if (removeIndex >= 0)
-		SoundpackBuilder::RemoveAt(removeIndex);
-}
-
 void MusicPanel::DrawMyMusic()
 {
 	UiText::Muted("Add your music");
 	UiText::Help("Pick an MP3, OGG or WAV file. It is copied into the mod and listed in Browse "
 		"and in the game's Stage & BGM Select. "
 		"Anything that isn't OGG Vorbis is converted, and the copy in Music\\.cache can be deleted "
-		"at any time.");
+		"at any time. You can also drop the files on the game window while this window is open.");
 
 	if (!BgmPicker::Active())
 		UiText::Warn("Stage & BGM Select: %s", BgmPicker::StatusText());
@@ -715,60 +665,9 @@ void MusicPanel::DrawTransfer()
 		UiText::Muted("%s", SoundpackTransfer::StatusText());
 }
 
-void MusicPanel::DrawSourceFilter()
-{
-	char current[32] = "Everything";
-
-	if (m_source == kVanillaSource)
-		strncpy_s(current, "UNI2", _TRUNCATE);
-	else if (m_source > kVanillaSource)
-		strncpy_s(current, BgmLibrary::TagAt(m_source - kVanillaSource - 1), _TRUNCATE);
-
-	Ui::SetItemWidth(kComboWidth * 0.6f);
-
-	if (ImGui::BeginCombo("##source", current))
-	{
-		if (ImGui::Selectable(TrLabel("Everything"), m_source == 0))
-			m_source = 0;
-
-		if (ImGui::Selectable(TrLabel("UNI2"), m_source == kVanillaSource))
-			m_source = kVanillaSource;
-
-		for (int i = 0; i < BgmLibrary::TagCount(); ++i)
-		{
-			const int index = kVanillaSource + 1 + i;
-
-			if (ImGui::Selectable(BgmLibrary::TagAt(i), m_source == index))
-				m_source = index;
-		}
-
-		ImGui::EndCombo();
-	}
-
-	const int steps = ComboNav::WheelSteps();
-	const int target = m_source + steps;
-
-	if (steps != 0 && target >= 0 && target <= kVanillaSource + BgmLibrary::TagCount())
-		m_source = target;
-}
-
 bool MusicPanel::PassesFilter(int id, const char* name) const
 {
-	if (m_source == kVanillaSource && BgmLibrary::IsLibraryId(id))
-		return false;
-
-	if (m_source > kVanillaSource)
-	{
-		const BgmLibrary::Track* track = BgmLibrary::Get(id);
-
-		if (track == nullptr)
-			return false;
-
-		if (strcmp(track->tag, BgmLibrary::TagAt(m_source - kVanillaSource - 1)) != 0)
-			return false;
-	}
-
-	return Matches(name, m_search);
+	return m_jukebox.Shows(id) && Matches(name, m_search);
 }
 
 void MusicPanel::DrawShuffle()
@@ -810,17 +709,12 @@ void MusicPanel::DrawShuffle()
 	UiText::Muted("%d in the draw", BgmCatalog::AllowedCount());
 }
 
-void MusicPanel::DrawBrowse()
+void MusicPanel::DrawJukebox()
 {
-	DrawPackBuilder();
-	ImGui::Separator();
 	DrawShuffle();
 
 	Ui::SetItemWidth(kComboWidth);
 	ImGui::InputTextWithHint("##search", Tr("Search by name"), m_search, IM_ARRAYSIZE(m_search));
-
-	ImGui::SameLine();
-	DrawSourceFilter();
 
 	std::vector<int> filteredIds;
 	int totalTracks = 0;
@@ -828,29 +722,41 @@ void MusicPanel::DrawBrowse()
 
 	ImGui::SameLine();
 	DrawTrackCount(filteredIds, totalTracks);
+	DrawVolumeHelp();
+
+	const float footer = ImGui::GetTextLineHeightWithSpacing() * kFooterLines + ImGui::GetStyle().ItemSpacing.y;
+	const float height = std::max(Ui::Scaled(kTrackAreaLeast), ImGui::GetContentRegionAvail().y - footer);
+
+	m_jukebox.DrawPlaylists(Ui::Scaled(kAlbumListWidth), height);
+	ImGui::SameLine();
+	ImGui::BeginGroup();
+	DrawTrackTable(filteredIds, height);
+	ImGui::EndGroup();
 
 	UiText::Muted("Play starts a track and keeps it playing. Press Stop to give the game its music "
 		"back.");
+	UiText::Muted("Right-click a track or a playlist for more options. Double-click a track to play it.");
+}
 
+void MusicPanel::DrawVolumeHelp()
+{
 	UiText::Help("Volume is saved per track in bgm.ini and applies when you let go of the slider. "
 		"It can only make a track quieter, never louder than it was recorded. To make one track "
 		"louder, raise the game's BGM volume and turn the others down here.");
 
-	if (BgmVolume::CustomCount() > 0)
+	if (BgmVolume::CustomCount() == 0)
+		return;
+
+	ImGui::SameLine();
+
+	if (ImGui::SmallButton(TrLabel("Reset volumes")))
 	{
-		ImGui::SameLine();
-
-		if (ImGui::SmallButton(TrLabel("Reset volumes")))
-		{
-			BgmVolume::ResetAll();
-			BgmControl::RefreshVolume();
-		}
-
-		ImGui::SameLine();
-		UiText::Muted("%d track(s) turned down", BgmVolume::CustomCount());
+		BgmVolume::ResetAll();
+		BgmControl::RefreshVolume();
 	}
 
-	DrawTrackTable(filteredIds);
+	ImGui::SameLine();
+	UiText::Muted("%d track(s) turned down", BgmVolume::CustomCount());
 }
 
 void MusicPanel::CollectFilteredTracks(std::vector<int>& outIds, int& outTotal) const
@@ -887,11 +793,8 @@ void MusicPanel::DrawTrackCount(const std::vector<int>& filteredIds, int total)
 	UiText::Muted("%d of %d tracks", shown, total);
 }
 
-void MusicPanel::SetUpTrackColumns(bool building)
+void MusicPanel::SetUpTrackColumns()
 {
-	if (building)
-		ImGui::TableSetupColumn(Tr("Pack"), ImGuiTableColumnFlags_WidthFixed, Ui::Scaled(38.0f));
-
 	ImGui::TableSetupColumn(Tr("On"), ImGuiTableColumnFlags_WidthFixed, Ui::Scaled(30.0f));
 	ImGui::TableSetupColumn(Tr("Source"), ImGuiTableColumnFlags_WidthFixed, Ui::Scaled(56.0f));
 	ImGui::TableSetupColumn(Tr("Track"));
@@ -903,20 +806,9 @@ void MusicPanel::SetUpTrackColumns(bool building)
 	ImGui::TableHeadersRow();
 }
 
-void MusicPanel::DrawTrackRow(int id, const char* name, bool building, bool playing)
+void MusicPanel::DrawTrackRow(int id, const char* name, bool playing)
 {
 	ImGui::TableNextRow();
-
-	if (building)
-	{
-		ImGui::TableNextColumn();
-
-		bool inPack = SoundpackBuilder::Holds(id);
-
-		if (ImGui::Checkbox("##pack", &inPack))
-			SoundpackBuilder::Toggle(id);
-	}
-
 	ImGui::TableNextColumn();
 
 	bool allowed = BgmCatalog::IsAllowed(id);
@@ -925,25 +817,19 @@ void MusicPanel::DrawTrackRow(int id, const char* name, bool building, bool play
 		BgmCatalog::SetAllowed(id, allowed);
 
 	ImGui::TableNextColumn();
-	UiText::Muted("%s", SourceTag(id));
+	UiText::Muted("%s", BgmLibrary::SourceTag(id));
 
 	ImGui::TableNextColumn();
-
-	if (playing)
-		UiText::Good("%s", name);
-	else if (allowed)
-		ImGui::TextUnformatted(name);
-	else
-		UiText::Muted("%s", name);
+	DrawTrackName(id, name, playing, allowed);
 
 	ImGui::TableNextColumn();
-	ImGui::TextUnformatted(BgmLibrary::IsLibraryId(id) ? "-" : BgmTable::DescribeSlot(id));
+	DrawWherePlays(id);
 
 	ImGui::TableNextColumn();
 	ImGui::TextUnformatted(BgmLibrary::Loops(id) ? "yes" : "no");
 
 	ImGui::TableNextColumn();
-	DrawTrackVolume(id);
+	DrawTrackVolume(id, -FLT_MIN);
 
 	ImGui::TableNextColumn();
 
@@ -951,11 +837,266 @@ void MusicPanel::DrawTrackRow(int id, const char* name, bool building, bool play
 		BgmControl::Play(id);
 }
 
-void MusicPanel::DrawTrackVolume(int id)
+void MusicPanel::DrawTrackName(int id, const char* name, bool playing, bool allowed)
+{
+	if (playing)
+		ImGui::PushStyleColor(ImGuiCol_Text, UiText::GoodColour());
+	else if (!allowed)
+		ImGui::PushStyleColor(ImGuiCol_Text, ImGui::GetStyle().Colors[ImGuiCol_TextDisabled]);
+
+	const bool clicked = ImGui::Selectable(name, false, ImGuiSelectableFlags_AllowDoubleClick);
+
+	if (playing || !allowed)
+		ImGui::PopStyleColor();
+
+	if (clicked && ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Left))
+		BgmControl::Play(id);
+
+	if (!ImGui::BeginPopupContextItem("##trackmenu"))
+		return;
+
+	DrawTrackMenu(id, name);
+	ImGui::EndPopup();
+}
+
+void MusicPanel::DrawWherePlays(int id)
+{
+	const int scene = m_jukebox.PackSceneOf(id);
+
+	if (scene < 0)
+	{
+		ImGui::TextUnformatted(BgmLibrary::IsLibraryId(id) ? "-" : BgmTable::DescribeSlot(id));
+		return;
+	}
+
+	char text[224] = {};
+	DescribeScene(scene, text, sizeof(text));
+	ImGui::TextUnformatted(text);
+}
+
+void MusicPanel::DrawTrackMenu(int id, const char* name)
+{
+	ImGui::TextDisabled("%s", name);
+	ImGui::Separator();
+
+	if (ImGui::MenuItem(TrLabel("Play")))
+		BgmControl::Play(id);
+
+	const bool allowed = BgmCatalog::IsAllowed(id);
+
+	if (ImGui::MenuItem(TrLabel("In the randomizer draw"), nullptr, allowed))
+		BgmCatalog::SetAllowed(id, !allowed);
+
+	ImGui::TextUnformatted(Tr("Volume"));
+	ImGui::SameLine();
+	DrawTrackVolume(id, Ui::Scaled(kMenuSliderWidth));
+	DrawTrackLoop(id);
+
+	ImGui::Separator();
+	DrawTrackPackMenu(id);
+	DrawTrackRulesMenu(id);
+	DrawTrackDelete(id);
+}
+
+void MusicPanel::DrawTrackLoop(int id)
+{
+	const UserMusic::Entry* const mine = UserTrackOf(id);
+
+	if (mine == nullptr)
+	{
+		ImGui::TextDisabled("%s", Tr(BgmLibrary::Loops(id) ? TrKey("Loops at the end: yes") : TrKey("Loops at the end: no")));
+		return;
+	}
+
+	float loop = static_cast<float>(mine->loopPos);
+
+	ImGui::TextUnformatted(Tr("Loop from (s)"));
+	ImGui::SameLine();
+	ImGui::SetNextItemWidth(Ui::Scaled(kMenuSliderWidth));
+	ImGui::InputFloat("##trackloop", &loop, 0.0f, 0.0f, "%.3f");
+
+	if (!ImGui::IsItemDeactivatedAfterEdit())
+		return;
+
+	UserMusic::SetLoopPoint(mine->slotName, loop);
+	MusicRefresh::ReloadLibrary();
+}
+
+void MusicPanel::DrawTrackDelete(int id)
+{
+	const UserMusic::Entry* const mine = UserTrackOf(id);
+
+	if (mine == nullptr || !ImGui::MenuItem(TrLabel("Delete music file")))
+		return;
+
+	if (!MoveToRecycleBin(mine->sourcePath))
+	{
+		m_jukebox.Report(false, TrKey("The file could not be moved to the Recycle Bin."));
+		return;
+	}
+
+	MusicRefresh::Rescan();
+	m_jukebox.Report(true, TrKey("Moved to the Recycle Bin."));
+}
+
+void MusicPanel::DrawTrackPackMenu(int id)
+{
+	if (ImGui::BeginMenu(TrLabel("Soundpacks")))
+	{
+		for (int index = 0; index < BgmThemes::Count(); ++index)
+		{
+			const BgmThemes::Theme* const theme = BgmThemes::Get(index);
+			const bool holds = SoundpackEdit::Holds(theme->id, id);
+
+			ImGui::PushID(index);
+
+			if (ImGui::MenuItem(theme->name, nullptr, holds))
+				TogglePackTrack(theme->id, id, holds);
+
+			ImGui::PopID();
+		}
+
+		if (BgmThemes::Count() > 0)
+			ImGui::Separator();
+
+		if (ImGui::MenuItem(TrLabel("New soundpack with this track...")))
+			m_jukebox.AskNewSoundpack(id);
+
+		ImGui::EndMenu();
+	}
+
+	const char* const pack = m_jukebox.SelectedPack();
+
+	if (pack == nullptr || !SoundpackEdit::Holds(pack, id))
+		return;
+
+	DrawTrackSceneMenu(pack, id);
+
+	if (ImGui::MenuItem(TrLabel("Remove from this soundpack")))
+		SoundpackEdit::RemoveTrack(pack, id);
+}
+
+void MusicPanel::DrawTrackSceneMenu(const char* pack, int id)
+{
+	if (!ImGui::BeginMenu(TrLabel("Plays instead of")))
+		return;
+
+	const int current = m_jukebox.PackSceneOf(id);
+
+	for (const int scene : SoundpackEdit::Scenes())
+	{
+		char label[224] = {};
+		DescribeScene(scene, label, sizeof(label));
+
+		ImGui::PushID(scene);
+
+		if (ImGui::MenuItem(label, nullptr, scene == current))
+			SoundpackEdit::SetScene(pack, id, scene);
+
+		ImGui::PopID();
+	}
+
+	ImGui::EndMenu();
+}
+
+void MusicPanel::TogglePackTrack(const char* pack, int id, bool holds)
+{
+	if (holds)
+	{
+		SoundpackEdit::RemoveTrack(pack, id);
+		return;
+	}
+
+	std::string error;
+
+	if (!SoundpackEdit::AddTrack(pack, id, error))
+		m_jukebox.Report(false, error);
+}
+
+void MusicPanel::DrawTrackRulesMenu(int id)
+{
+	if (!ImGui::BeginMenu(TrLabel("Rules")))
+		return;
+
+	int removed = -1;
+
+	for (int index = 0; index < BgmRules::Count(); ++index)
+	{
+		const BgmRules::Rule* const rule = BgmRules::Get(index);
+
+		if (rule == nullptr || rule->bgm != id || rule->fromTheme)
+			continue;
+
+		char text[448] = {};
+		DescribeRule(*rule, text, sizeof(text));
+
+		ImGui::PushID(index);
+
+		if (ImGui::MenuItem(TrFormat("Remove: %s", text).c_str()))
+			removed = index;
+
+		ImGui::PopID();
+	}
+
+	ImGui::Separator();
+
+	if (ImGui::MenuItem(TrLabel("New rule with this track...")))
+	{
+		m_draft.bgm = id;
+		m_openRulePopup = true;
+	}
+
+	ImGui::EndMenu();
+
+	if (removed < 0)
+		return;
+
+	BgmRules::Remove(removed);
+	BgmRules::Save();
+}
+
+void MusicPanel::DrawRulePopup()
+{
+	if (m_openRulePopup)
+	{
+		ImGui::OpenPopup(kRulePopup);
+		m_openRulePopup = false;
+	}
+
+	if (!ImGui::BeginPopup(kRulePopup))
+		return;
+
+	DrawRuleEditor();
+
+	if (ImGui::Button(TrLabel("Close")))
+		ImGui::CloseCurrentPopup();
+
+	ImGui::EndPopup();
+}
+
+const UserMusic::Entry* MusicPanel::UserTrackOf(int id)
+{
+	const BgmLibrary::Track* const track = BgmLibrary::Get(id);
+
+	if (track == nullptr)
+		return nullptr;
+
+	RefreshMusicList();
+
+	for (const UserMusic::Entry& entry : m_music)
+	{
+		if (_stricmp(entry.slotName.c_str(), track->file) == 0)
+			return &entry;
+	}
+
+	return nullptr;
+}
+
+void MusicPanel::DrawTrackVolume(int id, float width)
 {
 	int percent = BgmVolume::Get(id);
 
-	ImGui::SetNextItemWidth(-FLT_MIN);
+	ImGui::SetNextItemWidth(width);
 
 	if (ImGui::SliderInt("##volume", &percent, 0, BgmVolume::kFullPercent, "%d%%"))
 	{
@@ -967,18 +1108,15 @@ void MusicPanel::DrawTrackVolume(int id)
 		BgmVolume::Save();
 }
 
-void MusicPanel::DrawTrackTable(const std::vector<int>& filteredIds)
+void MusicPanel::DrawTrackTable(const std::vector<int>& filteredIds, float height)
 {
-	const bool building = SoundpackBuilder::IsOpen();
-
-	if (!ImGui::BeginTable(building ? "##bgmtrackspack" : "##bgmtracks", building ? 8 : 7,
-		ImGuiTableFlags_Borders | ImGuiTableFlags_RowBg | ImGuiTableFlags_ScrollY,
-		ImVec2(0.0f, Ui::Scaled(280.0f))))
+	if (!ImGui::BeginTable("##bgmtracks", 7, ImGuiTableFlags_Borders | ImGuiTableFlags_RowBg | ImGuiTableFlags_ScrollY,
+		ImVec2(0.0f, height)))
 	{
 		return;
 	}
 
-	SetUpTrackColumns(building);
+	SetUpTrackColumns();
 
 	const int playing = BgmControl::Current();
 
@@ -992,7 +1130,7 @@ void MusicPanel::DrawTrackTable(const std::vector<int>& filteredIds)
 			continue;
 
 		ImGui::PushID(static_cast<int>(index));
-		DrawTrackRow(id, name, building, id == playing);
+		DrawTrackRow(id, name, id == playing);
 		ImGui::PopID();
 	}
 

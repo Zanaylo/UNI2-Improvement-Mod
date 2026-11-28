@@ -35,6 +35,7 @@ namespace UserMusic
 	bool Import(const std::string& file, const std::string& pack, char* status, int statusSize);
 
 	void SetLoopPoint(const std::string& slotName, double seconds);
+	double LoopPoint(const std::string& slotName);
 
 	std::string Root();
 	std::string CacheRoot();

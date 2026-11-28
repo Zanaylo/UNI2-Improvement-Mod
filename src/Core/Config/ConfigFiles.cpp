@@ -3,10 +3,9 @@
 #include "Core/Config/ConfigMigrations.h"
 #include "Core/Config/ConfigSplit.h"
 #include "Core/Config/IniDocument.h"
+#include "Core/TextFile.h"
 
 #include <Windows.h>
-
-#include <cstdio>
 
 namespace {
 
@@ -14,8 +13,6 @@ constexpr char kMainFile[] = "Config\\Mod.ini";
 constexpr char kRevisionSection[] = "Mod";
 constexpr char kRevisionKey[] = "SettingsRevision";
 constexpr char kBackupSuffix[] = ".bak";
-constexpr char kTemporarySuffix[] = ".tmp";
-constexpr char kSeparator = '\\';
 constexpr char kEquals = '=';
 constexpr int kMostBackups = 100;
 
@@ -27,60 +24,17 @@ bool Exists(const std::string& path)
 	return GetFileAttributesA(path.c_str()) != INVALID_FILE_ATTRIBUTES;
 }
 
-std::string ReadAll(const std::string& path)
-{
-	FILE* file = nullptr;
-
-	if (fopen_s(&file, path.c_str(), "rb") != 0 || file == nullptr)
-		return std::string();
-
-	std::string text;
-	char chunk[4096] = {};
-
-	for (size_t read = fread(chunk, 1, sizeof(chunk), file); read > 0; read = fread(chunk, 1, sizeof(chunk), file))
-		text.append(chunk, read);
-
-	fclose(file);
-	return text;
-}
-
-void MakeParentFolders(const std::string& path)
-{
-	for (size_t at = path.find(kSeparator); at != std::string::npos; at = path.find(kSeparator, at + 1))
-		CreateDirectoryA(path.substr(0, at).c_str(), nullptr);
-}
-
-bool WriteReplacing(const std::string& path, const std::string& text)
-{
-	MakeParentFolders(path);
-
-	const std::string temporary = path + kTemporarySuffix;
-	FILE* file = nullptr;
-
-	if (fopen_s(&file, temporary.c_str(), "wb") != 0 || file == nullptr)
-		return false;
-
-	const bool written = fwrite(text.data(), 1, text.size(), file) == text.size();
-	fclose(file);
-
-	if (written && MoveFileExA(temporary.c_str(), path.c_str(), MOVEFILE_REPLACE_EXISTING))
-		return true;
-
-	DeleteFileA(temporary.c_str());
-	return false;
-}
-
 bool WriteMainLast(const std::string& root, const std::map<std::string, std::string>& files)
 {
 	for (const auto& file : files)
 	{
-		if (file.first != kMainFile && !WriteReplacing(root + file.first, file.second))
+		if (file.first != kMainFile && !TextFile::WriteReplacing(root + file.first, file.second))
 			return false;
 	}
 
 	const auto main = files.find(kMainFile);
 
-	return main == files.end() || WriteReplacing(root + kMainFile, main->second);
+	return main == files.end() || TextFile::WriteReplacing(root + kMainFile, main->second);
 }
 
 std::string FreeBackupName(const std::string& legacyPath)
@@ -156,7 +110,7 @@ std::string MergedText(const std::string& existing, const std::string& incoming,
 Result Merge(const std::string& root, const std::string& legacyPath, const std::string& defaultsText)
 {
 	const IniDocument defaults = IniDocument::Parse(defaultsText);
-	IniDocument dropped = IniDocument::Parse(ReadAll(legacyPath));
+	IniDocument dropped = IniDocument::Parse(TextFile::ReadAll(legacyPath));
 	const int from = dropped.Int(kRevisionSection, kRevisionKey, ConfigMigrations::kCurrent);
 
 	std::vector<std::string> notes;
@@ -167,7 +121,7 @@ Result Merge(const std::string& root, const std::string& legacyPath, const std::
 	std::map<std::string, std::string> files = ConfigSplit::Split(dropped);
 
 	for (auto& file : files)
-		file.second = MergedText(ReadAll(root + file.first), file.second, defaults);
+		file.second = MergedText(TextFile::ReadAll(root + file.first), file.second, defaults);
 
 	if (!WriteMainLast(root, files))
 		return MakeResult(Outcome::Failed, 0, from, std::string(), std::move(notes));
@@ -181,7 +135,7 @@ Result Merge(const std::string& root, const std::string& legacyPath, const std::
 Result SplitFirstTime(const std::string& root, const std::string& legacyPath, const std::string& defaults)
 {
 	const bool migrating = Exists(legacyPath);
-	IniDocument document = IniDocument::Parse(migrating ? ReadAll(legacyPath) : defaults);
+	IniDocument document = IniDocument::Parse(migrating ? TextFile::ReadAll(legacyPath) : defaults);
 
 	const int from = migrating ? document.Int(kRevisionSection, kRevisionKey, 0) : ConfigMigrations::kCurrent;
 	std::vector<std::string> notes;

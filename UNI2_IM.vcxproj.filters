@@ -187,6 +187,9 @@
     <Filter Include="Training\Meter">
       <UniqueIdentifier>{98227d89-ea2a-0dc6-b044-7346356a9fa4}</UniqueIdentifier>
     </Filter>
+    <Filter Include="Training\Setups">
+      <UniqueIdentifier>{e947e6c0-fb53-5183-2411-93144bd09533}</UniqueIdentifier>
+    </Filter>
     <Filter Include="Web">
       <UniqueIdentifier>{5ea0e119-4872-1ef1-f5cb-85505db1a525}</UniqueIdentifier>
     </Filter>
@@ -731,9 +734,6 @@
     </ClCompile>
     <ClCompile Include="src\Core\SoundOutput.cpp">
       <Filter>Core</Filter>
-    </ClCompile>
-    <ClCompile Include="src\Game\Audio\SoundpackBuilder.cpp">
-      <Filter>Game\Audio</Filter>
     </ClCompile>
     <ClCompile Include="src\Game\Audio\BgmLibrary.cpp">
       <Filter>Game\Audio</Filter>
@@ -2256,6 +2256,87 @@
     <ClCompile Include="src\Training\Meter\MeterTrace.cpp">
       <Filter>Training\Meter</Filter>
     </ClCompile>
+    <ClCompile Include="src\Core\Formats\ImageDecode.cpp">
+      <Filter>Core\Formats</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Core\WidePath.cpp">
+      <Filter>Core</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Overlay\Framework\DropRouting.cpp">
+      <Filter>Overlay\Framework</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Overlay\Framework\DropRouter.cpp">
+      <Filter>Overlay\Framework</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Core\Formats\Base64.cpp">
+      <Filter>Core\Formats</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Overlay\Widgets\ImageCache.cpp">
+      <Filter>Overlay\Widgets</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Game\Audio\CoverPaths.cpp">
+      <Filter>Game\Audio</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Game\Audio\MusicCovers.cpp">
+      <Filter>Game\Audio</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Addons\LuaBindingsMedia.cpp">
+      <Filter>Addons</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Core\Boot\LifecycleRules.cpp">
+      <Filter>Core\Boot</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Core\Boot\LifecycleWatchdog.cpp">
+      <Filter>Core\Boot</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Overlay\Widgets\ListRow.cpp">
+      <Filter>Overlay\Widgets</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Game\Audio\ThemeFile.cpp">
+      <Filter>Game\Audio</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Game\Audio\SoundpackPack.cpp">
+      <Filter>Game\Audio</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Game\Audio\SoundpackEdit.cpp">
+      <Filter>Game\Audio</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Game\Audio\MusicAlbums.cpp">
+      <Filter>Game\Audio</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Game\Audio\OstCovers.cpp">
+      <Filter>Game\Audio</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Game\Audio\OstCoverFetch.cpp">
+      <Filter>Game\Audio</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Overlay\Widgets\CoverArt.cpp">
+      <Filter>Overlay\Widgets</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Overlay\Panels\CoverPicker.cpp">
+      <Filter>Overlay\Panels</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Overlay\Panels\JukeboxView.cpp">
+      <Filter>Overlay\Panels</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Core\TextFile.cpp">
+      <Filter>Core</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Training\Setups\SetupCodec.cpp">
+      <Filter>Training\Setups</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Training\Setups\SetupList.cpp">
+      <Filter>Training\Setups</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Training\Setups\SetupStore.cpp">
+      <Filter>Training\Setups</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Training\Setups\TrainingSetups.cpp">
+      <Filter>Training\Setups</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Overlay\Panels\TrainingSetupsPanel.cpp">
+      <Filter>Overlay\Panels</Filter>
+    </ClCompile>
     <ClCompile Include="depends\imgui\imgui.cpp">
       <Filter>Dependencies\ImGui</Filter>
     </ClCompile>
@@ -2884,9 +2965,6 @@
     </ClInclude>
     <ClInclude Include="src\Core\SoundOutput.h">
       <Filter>Core</Filter>
-    </ClInclude>
-    <ClInclude Include="src\Game\Audio\SoundpackBuilder.h">
-      <Filter>Game\Audio</Filter>
     </ClInclude>
     <ClInclude Include="src\Game\Audio\BgmLibrary.h">
       <Filter>Game\Audio</Filter>
@@ -4441,6 +4519,87 @@
     </ClInclude>
     <ClInclude Include="src\Training\Meter\MeterTrace.h">
       <Filter>Training\Meter</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Core\Formats\ImageDecode.h">
+      <Filter>Core\Formats</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Core\WidePath.h">
+      <Filter>Core</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Overlay\Widgets\ListRow.h">
+      <Filter>Overlay\Widgets</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Game\Audio\ThemeFile.h">
+      <Filter>Game\Audio</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Game\Audio\SoundpackPack.h">
+      <Filter>Game\Audio</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Game\Audio\SoundpackEdit.h">
+      <Filter>Game\Audio</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Game\Audio\MusicAlbums.h">
+      <Filter>Game\Audio</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Game\Audio\OstCovers.h">
+      <Filter>Game\Audio</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Game\Audio\OstCoverFetch.h">
+      <Filter>Game\Audio</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Overlay\Widgets\CoverArt.h">
+      <Filter>Overlay\Widgets</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Overlay\Panels\CoverPicker.h">
+      <Filter>Overlay\Panels</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Overlay\Panels\JukeboxView.h">
+      <Filter>Overlay\Panels</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Core\TextFile.h">
+      <Filter>Core</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Training\Setups\TrainingSetup.h">
+      <Filter>Training\Setups</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Training\Setups\SetupCodec.h">
+      <Filter>Training\Setups</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Training\Setups\SetupList.h">
+      <Filter>Training\Setups</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Training\Setups\SetupStore.h">
+      <Filter>Training\Setups</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Training\Setups\TrainingSetups.h">
+      <Filter>Training\Setups</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Overlay\Panels\TrainingSetupsPanel.h">
+      <Filter>Overlay\Panels</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Overlay\Framework\DropRouting.h">
+      <Filter>Overlay\Framework</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Overlay\Framework\DropRouter.h">
+      <Filter>Overlay\Framework</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Core\Formats\Base64.h">
+      <Filter>Core\Formats</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Overlay\Widgets\ImageCache.h">
+      <Filter>Overlay\Widgets</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Game\Audio\CoverPaths.h">
+      <Filter>Game\Audio</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Game\Audio\MusicCovers.h">
+      <Filter>Game\Audio</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Core\Boot\LifecycleRules.h">
+      <Filter>Core\Boot</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Core\Boot\LifecycleWatchdog.h">
+      <Filter>Core\Boot</Filter>
     </ClInclude>
     <ClInclude Include="depends\minimp3\minimp3.h">
       <Filter>Dependencies\minimp3</Filter>

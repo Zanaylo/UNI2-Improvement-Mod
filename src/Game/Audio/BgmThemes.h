@@ -1,5 +1,7 @@
 #pragma once
 
+#include <string>
+
 namespace BgmThemes
 {
 	constexpr int kMaxThemes = 16;
@@ -19,6 +21,11 @@ namespace BgmThemes
 
 	int Count();
 	const Theme* Get(int index);
+	int IndexOf(const char* id);
+	int EntryCount(int index);
+	bool EntryAt(int index, int entry, int& outScene, int& outTrack);
+	std::string IniPath(const char* id);
+	std::string FolderPath(const char* id);
 
 	int ActiveIndex();
 

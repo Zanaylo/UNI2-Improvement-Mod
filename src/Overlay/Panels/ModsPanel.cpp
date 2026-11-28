@@ -5,7 +5,7 @@
 #include "Core/Text/TextList.h"
 #include "Game/Files/ModFiles.h"
 #include "Game/Files/ModPacks.h"
-#include "Overlay/Framework/FileDrop.h"
+#include "Overlay/Framework/DropRouter.h"
 #include "Overlay/Panels/RestartPrompt.h"
 #include "Overlay/Widgets/UiScale.h"
 #include "Overlay/Widgets/UiText.h"
@@ -18,6 +18,8 @@
 
 namespace {
 
+constexpr const char* kDropConsumer = "mods";
+constexpr int kDropPriority = 10;
 constexpr float kListShare = 0.5f;
 constexpr float kMinListHeight = 160.0f;
 constexpr float kSwitchColumn = 28.0f;
@@ -42,7 +44,8 @@ void HoverTip(const char* text)
 
 void ModsPanel::Draw()
 {
-	FileDrop::Accept(true);
+	EnsureDropConsumer();
+	DropRouter::SetActive(kDropConsumer, true);
 	TakeInstalls();
 
 	if (!ImGui::BeginTabBar("##modstabs"))
@@ -87,7 +90,7 @@ void ModsPanel::Draw()
 
 void ModsPanel::OnClosed()
 {
-	FileDrop::Accept(false);
+	DropRouter::SetActive(kDropConsumer, false);
 	m_details.Release();
 }
 
@@ -101,15 +104,21 @@ void ModsPanel::TakeInstalls()
 	if (m_folderDialog.TakeResult(picked) && !picked.empty())
 		Install(picked);
 
-	std::vector<std::string> dropped;
-
-	if (FileDrop::Take(dropped))
-	{
-		for (const std::string& path : dropped)
-			Install(path);
-	}
-
 	ProcessQueue();
+}
+
+void ModsPanel::EnsureDropConsumer()
+{
+	if (m_dropRegistered)
+		return;
+
+	m_dropRegistered = true;
+	DropRouter::Register({ kDropConsumer, { "zip" }, true, kDropPriority },
+		[this](const std::vector<std::string>& paths)
+		{
+			for (const std::string& path : paths)
+				Install(path);
+		});
 }
 
 void ModsPanel::Install(const std::string& source)

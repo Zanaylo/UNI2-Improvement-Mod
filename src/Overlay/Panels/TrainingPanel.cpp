@@ -1,5 +1,6 @@
 #include "Overlay/Panels/TrainingPanel.h"
 
+#include "Overlay/Panels/TrainingSetupsPanel.h"
 #include "Overlay/Widgets/UiScale.h"
 
 #include "Core/Config/Hotkeys.h"
@@ -72,6 +73,8 @@ int IndexOfWear(const QuickTraining::Wear* options, int count, const QuickTraini
 void ColourOptionLabel(int chara, const QuickTraining::Wear& wear, char* out, size_t size);
 void WearOption(int player, int chara, const QuickTraining::Wear& wear);
 
+TrainingSetupsPanel g_setupsPanel;
+
 constexpr int kMostColourOptions = ColorCustomize::kColourLimit + PaletteLibrary::kMaxFiles;
 constexpr size_t kColourOptionLabel = 160;
 
@@ -93,6 +96,7 @@ void DrawTrainingSection()
 
 	ImGui::Spacing();
 	DrawFrameStepControls();
+	g_setupsPanel.Draw();
 }
 
 void DrawTrainingBlockedReason()

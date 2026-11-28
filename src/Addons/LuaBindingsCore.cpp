@@ -181,6 +181,8 @@ int LuaOn(lua_State* L)
 		owner->playerMatchResultCallbacks.push_back(ref);
 	else if (strcmp(event, "shutdown") == 0)
 		owner->shutdownCallbacks.push_back(ref);
+	else if (strcmp(event, "files_dropped") == 0)
+		owner->filesDroppedCallbacks.push_back(ref);
 	else
 		luaL_unref(L, LUA_REGISTRYINDEX, ref);
 

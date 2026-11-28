@@ -38,11 +38,6 @@ std::string RulesIniPath()
 	return GetModRootPath("bgm.ini");
 }
 
-std::string ThemeIniPath(const char* id)
-{
-	return GetModRootPath(std::string("Soundpacks\\") + id + "\\theme.ini");
-}
-
 void ReadText(const char* section, const char* key, const char* fallback, const std::string& path,
 	char* out, DWORD size)
 {
@@ -101,7 +96,7 @@ void CountReady(Loaded& theme)
 
 bool LoadTheme(const char* id, Loaded& out)
 {
-	const std::string path = ThemeIniPath(id);
+	const std::string path = BgmThemes::IniPath(id);
 
 	if (GetFileAttributesA(path.c_str()) == INVALID_FILE_ATTRIBUTES)
 		return false;
@@ -116,7 +111,7 @@ bool LoadTheme(const char* id, Loaded& out)
 	out.info.entryCount = ReadMapSection(path, out.entries, BgmThemes::kMaxEntries);
 	CountReady(out);
 
-	return out.info.entryCount > 0;
+	return true;
 }
 
 void ReadActive()
@@ -187,6 +182,45 @@ const BgmThemes::Theme* BgmThemes::Get(int index)
 
 	CountReady(g_themes[index]);
 	return &g_themes[index].info;
+}
+
+int BgmThemes::IndexOf(const char* id)
+{
+	for (int i = 0; i < Count(); ++i)
+	{
+		if (_stricmp(g_themes[i].info.id, id) == 0)
+			return i;
+	}
+
+	return -1;
+}
+
+int BgmThemes::EntryCount(int index)
+{
+	if (index < 0 || index >= Count())
+		return 0;
+
+	return g_themes[index].info.entryCount;
+}
+
+bool BgmThemes::EntryAt(int index, int entry, int& outScene, int& outTrack)
+{
+	if (entry < 0 || entry >= EntryCount(index))
+		return false;
+
+	outScene = g_themes[index].entries[entry].vanilla;
+	outTrack = g_themes[index].entries[entry].replacement;
+	return true;
+}
+
+std::string BgmThemes::IniPath(const char* id)
+{
+	return FolderPath(id) + "\\theme.ini";
+}
+
+std::string BgmThemes::FolderPath(const char* id)
+{
+	return GetModRootPath(std::string("Soundpacks\\") + id);
 }
 
 int BgmThemes::ActiveIndex()
