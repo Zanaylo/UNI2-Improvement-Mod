@@ -15,8 +15,15 @@
 namespace {
 
 constexpr float kClashListHeight = 160.0f;
+constexpr float kOptionWidth = 220.0f;
 constexpr size_t kStageListBytes = 256;
 constexpr const char* kListJoint = ", ";
+
+std::string OptionValueOf(const ModPacks::Pack& pack, const ModOption& option)
+{
+	const auto found = pack.optionValues.find(option.key);
+	return ModOptions::Resolve(option, found != pack.optionValues.end() ? found->second : std::string());
+}
 
 const ImVec4 kGameplayColour(0.95f, 0.70f, 0.35f, 1.0f);
 
@@ -77,7 +84,7 @@ bool ModDetails::Draw(int index, char* status, int statusSize)
 
 	if (pack == nullptr)
 	{
-		UiText::Muted("Pick a mod in the list to see its details.");
+		UiText::Muted("Pick a mod or add-on in the list to see its details.");
 		return false;
 	}
 
@@ -91,7 +98,8 @@ bool ModDetails::Draw(int index, char* status, int statusSize)
 	if (ImGui::BeginTabItem(TrLabel("About")))
 	{
 		DrawAbout(*pack);
-		changed = DrawProblems(index, *pack, status, statusSize);
+		changed = DrawOptions(index, *pack) || changed;
+		changed = DrawProblems(index, *pack, status, statusSize) || changed;
 		DrawStages(index, *pack, status, statusSize);
 		DrawMusic(*pack);
 		changed = DrawRemove(index, *pack, status, statusSize) || changed;
@@ -187,6 +195,58 @@ void ModDetails::DrawAbout(const ModPacks::Pack& pack)
 
 	if (ImGui::IsItemHovered())
 		ImGui::SetTooltip("%s", pack.path.c_str());
+}
+
+bool ModDetails::DrawOptions(int index, const ModPacks::Pack& pack)
+{
+	if (pack.manifest.options.empty())
+		return false;
+
+	ImGui::Spacing();
+	ImGui::SeparatorText(Tr("Options"));
+
+	bool changed = false;
+
+	for (const ModOption& option : pack.manifest.options)
+	{
+		ImGui::PushID(option.key.c_str());
+		const std::string current = OptionValueOf(pack, option);
+
+		if (option.kind == ModOption::Kind::Toggle)
+		{
+			bool on = ModOptions::IsOn(option, current);
+
+			if (ImGui::Checkbox(option.label.c_str(), &on))
+				changed = ModPacks::SetOption(index, option.key, on ? ModOptions::kOn : ModOptions::kOff) || changed;
+		}
+		else
+		{
+			Ui::SetItemWidth(kOptionWidth);
+
+			if (ImGui::BeginCombo(option.label.c_str(), current.c_str()))
+			{
+				for (const std::string& choice : option.choices)
+				{
+					const bool selected = TextList::SameNoCase(choice, current);
+
+					if (ImGui::Selectable(choice.c_str(), selected))
+						changed = ModPacks::SetOption(index, option.key, choice) || changed;
+
+					if (selected)
+						ImGui::SetItemDefaultFocus();
+				}
+
+				ImGui::EndCombo();
+			}
+		}
+
+		if (!option.description.empty() && ImGui::IsItemHovered())
+			ImGui::SetTooltip("%s", option.description.c_str());
+
+		ImGui::PopID();
+	}
+
+	return changed;
 }
 
 bool ModDetails::DrawProblems(int index, const ModPacks::Pack& pack, char* status, int statusSize)

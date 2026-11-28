@@ -83,6 +83,49 @@ size_t g_lastLogCount = 0;
 std::string g_lastBusyStatus;
 bool g_lastBusy = false;
 bool g_lastUrlEmpty = true;
+bool g_launchingGame = false;
+bool g_gameRunning = false;
+ULONGLONG g_launchStartTick = 0;
+HANDLE g_launchedProcess = nullptr;
+
+constexpr ULONGLONG kLaunchTimeoutMs = 20000;
+
+void SyncHeader();
+
+void ReleaseLaunchedProcess()
+{
+	if (g_launchedProcess != nullptr)
+	{
+		CloseHandle(g_launchedProcess);
+		g_launchedProcess = nullptr;
+	}
+}
+
+bool IsGameRunning()
+{
+	if (g_launchedProcess != nullptr)
+	{
+		if (WaitForSingleObject(g_launchedProcess, 0) == WAIT_TIMEOUT)
+			return true;
+
+		ReleaseLaunchedProcess();
+	}
+
+	return FindWindowW(L"UNDER NIGHT IN-BIRTH II Sys:Celes", nullptr) != nullptr;
+}
+
+void BeginLaunchState()
+{
+	g_launchingGame = true;
+	g_launchStartTick = GetTickCount64();
+	SyncHeader();
+
+	if (g_window != nullptr)
+	{
+		InvalidateRect(g_window, nullptr, FALSE);
+		UpdateWindow(g_window);
+	}
+}
 
 std::string ExeDir()
 {
@@ -182,15 +225,46 @@ void OpenInExplorer(const std::string& path)
 
 void LaunchGameViaSteam()
 {
+	BeginLaunchState();
+
 	const std::string uri = "steam://rungameid/" UNI2_IM_STEAM_APP_ID;
-	ShellExecuteA(g_window, "open", uri.c_str(), nullptr, nullptr, SW_SHOWNORMAL);
+	const HINSTANCE res = ShellExecuteA(g_window, "open", uri.c_str(), nullptr, nullptr, SW_SHOWNORMAL);
+
+	if (reinterpret_cast<intptr_t>(res) <= 32)
+	{
+		g_launchingGame = false;
+		LoaderLog::Add(LoaderLocale::Text("msg_launch_failed"));
+		SyncHeader();
+		return;
+	}
+
 	LoaderLog::Add(LoaderLocale::Text("msg_launch_steam"));
 }
 
 void LaunchGameDirect()
 {
+	BeginLaunchState();
+	ReleaseLaunchedProcess();
+
 	const std::string exe = g_gameDir + UNI2_IM_GAME_EXE;
-	ShellExecuteA(g_window, "open", exe.c_str(), nullptr, g_gameDir.c_str(), SW_SHOWNORMAL);
+	SHELLEXECUTEINFOA info = {};
+	info.cbSize = sizeof(info);
+	info.fMask = SEE_MASK_NOCLOSEPROCESS;
+	info.hwnd = g_window;
+	info.lpVerb = "open";
+	info.lpFile = exe.c_str();
+	info.lpDirectory = g_gameDir.c_str();
+	info.nShow = SW_SHOWNORMAL;
+
+	if (!ShellExecuteExA(&info))
+	{
+		g_launchingGame = false;
+		LoaderLog::Add(LoaderLocale::Text("msg_launch_failed"));
+		SyncHeader();
+		return;
+	}
+
+	g_launchedProcess = info.hProcess;
 	LoaderLog::Add(exe);
 }
 
@@ -347,7 +421,8 @@ void SyncHeader()
 
 	const bool valid = LoaderConfig::IsValidGameDir(g_gameDir);
 	const bool hasDll = valid && LoaderConfig::HasEntryDll(g_gameDir);
-	const bool busy = AddonStore::IsBusy();
+	const bool installing = AddonStore::IsInstalling();
+	const bool launchBlocked = !valid || installing || g_launchingGame || g_gameRunning;
 
 	if (valid)
 	{
@@ -370,8 +445,15 @@ void SyncHeader()
 	}
 
 	SetClass("btn-install-proxy", "hidden", !valid || hasDll);
-	SetClass("btn-play-steam", "disabled", !valid || busy);
-	SetClass("btn-play-direct", "disabled", !valid || busy);
+	SetClass("btn-play-steam", "disabled", launchBlocked);
+	SetClass("btn-play-direct", "disabled", launchBlocked);
+
+	if (g_launchingGame)
+		SetText("btn-play-steam", LoaderLocale::Text("btn_starting_game"));
+	else if (g_gameRunning)
+		SetText("btn-play-steam", LoaderLocale::Text("btn_game_running"));
+	else
+		SetText("btn-play-steam", LoaderLocale::Text("btn_play_steam"));
 }
 
 void SyncTabs()
@@ -843,7 +925,7 @@ void SyncPacksList()
 		rml += "<div class=\"item-order\">";
 		rml += OrderArrowHtml("pack-up", i, "arrow_up.png", i == 0);
 		rml += OrderArrowHtml("pack-down", i, "arrow_down.png", i + 1 >= packCount);
-		rml += "<div class=\"btn danger icon\" data-act=\"pack-remove\" data-idx=\"" + idx + "\">\xC3\x97</div>";
+		rml += "<div class=\"btn danger icon\" data-act=\"pack-remove\" data-idx=\"" + idx + "\">X</div>";
 		rml += "</div></div>";
 	}
 
@@ -1245,13 +1327,15 @@ private:
 			return true;
 		}
 
-		if (id == "btn-play-steam" && valid && !busy)
+		const bool launchBlocked = !valid || AddonStore::IsInstalling() || g_launchingGame || g_gameRunning;
+
+		if (id == "btn-play-steam" && !launchBlocked)
 		{
 			LaunchGameViaSteam();
 			return true;
 		}
 
-		if (id == "btn-play-direct" && valid && !busy)
+		if (id == "btn-play-direct" && !launchBlocked)
 		{
 			LaunchGameDirect();
 			return true;
@@ -1544,6 +1628,8 @@ bool LoaderUi::Initialize(HWND window, int width, int height)
 
 void LoaderUi::Shutdown()
 {
+	ReleaseLaunchedProcess();
+
 	if (g_doc != nullptr)
 	{
 		g_doc->RemoveEventListener(Rml::EventId::Click, &g_clickListener);
@@ -1622,6 +1708,31 @@ bool LoaderUi::TickBackground()
 		g_catalogAutoRequested = true;
 		AddonStore::BeginRefreshCatalog(g_gameDir);
 		SyncAddonsList();
+		dirty = true;
+	}
+
+	const bool running = IsGameRunning();
+
+	if (g_launchingGame)
+	{
+		if (running)
+		{
+			g_launchingGame = false;
+			g_gameRunning = true;
+			SyncHeader();
+			dirty = true;
+		}
+		else if (GetTickCount64() - g_launchStartTick >= kLaunchTimeoutMs)
+		{
+			g_launchingGame = false;
+			SyncHeader();
+			dirty = true;
+		}
+	}
+	else if (running != g_gameRunning)
+	{
+		g_gameRunning = running;
+		SyncHeader();
 		dirty = true;
 	}
 

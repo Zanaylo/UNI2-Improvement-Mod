@@ -7,6 +7,7 @@
 #include "Game/Files/ModPacks.h"
 #include "Overlay/Framework/DropRouter.h"
 #include "Overlay/Panels/RestartPrompt.h"
+#include "Overlay/Widgets/ListRow.h"
 #include "Overlay/Widgets/UiScale.h"
 #include "Overlay/Widgets/UiText.h"
 
@@ -20,14 +21,16 @@ namespace {
 
 constexpr const char* kDropConsumer = "mods";
 constexpr int kDropPriority = 10;
-constexpr float kListShare = 0.5f;
+constexpr float kListShare = 0.48f;
 constexpr float kMinListHeight = 160.0f;
-constexpr float kSwitchColumn = 28.0f;
-constexpr float kFilesColumn = 56.0f;
+constexpr float kRowCoverWidth = 72.0f;
+constexpr float kRowCoverHeight = 48.0f;
+constexpr float kMinTextWidth = 120.0f;
 constexpr float kSearchWidth = 200.0f;
 constexpr float kFooterLines = 4.0f;
 constexpr const char* kZipFilter = "A mod (*.zip)\0*.zip\0All files\0*.*\0";
 constexpr const char* kRowPayload = "UNI2_MOD_ROW";
+constexpr const char* kRemovePopup = "##removemodfrommenu";
 constexpr int kNoIndex = -1;
 
 const ImVec4 kUserText(0.45f, 0.90f, 0.50f, 1.0f);
@@ -40,12 +43,32 @@ void HoverTip(const char* text)
 		ImGui::SetTooltip("%s", Tr(text));
 }
 
+ImVec2 RowCover()
+{
+	return Ui::Scaled(kRowCoverWidth, kRowCoverHeight);
+}
+
+bool DrawRowSwitch(float rowHeight, bool& value)
+{
+	const float offset = (std::max)(0.0f, (rowHeight - ImGui::GetFrameHeight()) * 0.5f);
+
+	ImGui::BeginGroup();
+
+	if (offset > 0.0f)
+		ImGui::Dummy(ImVec2(0.0f, offset));
+
+	const bool changed = ImGui::Checkbox("##on", &value);
+	ImGui::EndGroup();
+	return changed;
+}
+
 }
 
 void ModsPanel::Draw()
 {
 	EnsureDropConsumer();
 	DropRouter::SetActive(kDropConsumer, true);
+	m_art.BeginFrame();
 	TakeInstalls();
 
 	if (!ImGui::BeginTabBar("##modstabs"))
@@ -68,6 +91,7 @@ void ModsPanel::Draw()
 
 		ImGui::EndChild();
 
+		DrawRemovePopup();
 		ApplyMove();
 		DrawFooter();
 		ImGui::EndTabItem();
@@ -91,7 +115,9 @@ void ModsPanel::Draw()
 void ModsPanel::OnClosed()
 {
 	DropRouter::SetActive(kDropConsumer, false);
+	m_art.Release();
 	m_details.Release();
+	m_addonDetails.Release();
 }
 
 void ModsPanel::TakeInstalls()
@@ -209,64 +235,81 @@ void ModsPanel::DrawListTools()
 
 void ModsPanel::DrawList(const ImVec2& size)
 {
-	if (!ImGui::BeginTable("##mods", 3, ImGuiTableFlags_Borders | ImGuiTableFlags_RowBg |
-		ImGuiTableFlags_SizingStretchProp | ImGuiTableFlags_ScrollY, size))
+	if (ImGui::BeginChild("##modlist", size, ImGuiChildFlags_Borders))
 	{
-		return;
+		const ImGuiStyle& style = ImGui::GetStyle();
+		const float inner = ImGui::GetContentRegionAvail().x;
+		const float used = ImGui::GetFrameHeight() + RowCover().x + style.ItemSpacing.x * 2.0f;
+		const float textWidth = (std::max)(Ui::Scaled(kMinTextWidth), inner - used);
+
+		DrawUserRow(textWidth);
+
+		for (int i = 0; i < ModPacks::Count(); ++i)
+			DrawRow(i, textWidth);
+
+		DrawAddons(textWidth);
 	}
 
-	ImGui::TableSetupColumn(Tr("On"), ImGuiTableColumnFlags_WidthFixed, Ui::Scaled(kSwitchColumn));
-	ImGui::TableSetupColumn(Tr("Reading order"));
-	ImGui::TableSetupColumn(Tr("Files"), ImGuiTableColumnFlags_WidthFixed, Ui::Scaled(kFilesColumn));
-	ImGui::TableSetupScrollFreeze(0, 1);
-	ImGui::TableHeadersRow();
-
-	DrawUserRow();
-
-	for (int i = 0; i < ModPacks::Count(); ++i)
-		DrawRow(i);
-
-	ImGui::EndTable();
+	ImGui::EndChild();
 }
 
-void ModsPanel::DrawUserRow()
+void ModsPanel::DrawUserRow(float textWidth)
 {
-	ImGui::TableNextRow();
+	const ImVec2 cover = RowCover();
 
-	ImGui::TableNextColumn();
-	ImGui::TextDisabled("--");
+	ImGui::PushID("##userfiles");
 
-	ImGui::TableNextColumn();
-	ImGui::TextColored(kUserText, "%s", Tr("Your files"));
+	if (ListRow::Begin(false, cover.y))
+		ShellOpen::Open(ModFiles::Root());
 
 	if (ImGui::IsItemHovered())
 		ImGui::SetTooltip("%s", ModFiles::Root());
 
+	if (ImGui::BeginPopup(ListRow::kMenu))
+	{
+		if (ImGui::MenuItem(TrLabel("Open its folder")))
+			ShellOpen::Open(ModFiles::Root());
+
+		ImGui::EndPopup();
+	}
+
+	m_art.DrawPlaceholder(Tr("Your files"), cover);
 	ImGui::SameLine();
 
-	if (ImGui::SmallButton(TrLabel("Open##userfiles")))
-		ShellOpen::Open(ModFiles::Root());
+	ImGui::BeginGroup();
+	ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + textWidth);
+	ImGui::TextColored(kUserText, "%s", Tr("Your files"));
+	ImGui::PopTextWrapPos();
+	ImGui::TextDisabled("%s", TrFormat("%d file(s) - always on, always first", ModFiles::UserFileCount()).c_str());
+	ImGui::EndGroup();
 
-	UiText::Muted("always on, always first");
-
-	ImGui::TableNextColumn();
-	ImGui::Text("%d", ModFiles::UserFileCount());
+	ImGui::PopID();
 }
 
-void ModsPanel::DrawRow(int index)
+void ModsPanel::DrawRow(int index, float textWidth)
 {
 	const ModPacks::Pack* const pack = ModPacks::At(index);
 
 	if (pack == nullptr || !Matches(*pack))
 		return;
 
+	const ImVec2 cover = RowCover();
+	const bool selected = m_pick == Pick::Mod && TextList::SameNoCase(m_selected, pack->id);
+
 	ImGui::PushID(index);
-	ImGui::TableNextRow();
-	ImGui::TableNextColumn();
+
+	if (ListRow::Begin(selected, cover.y))
+	{
+		m_pick = Pick::Mod;
+		m_selected = pack->id;
+	}
+
+	DrawDragAndDrop(index, *pack);
+	DrawRowMenu(index, *pack);
 
 	bool enabled = pack->enabled;
 
-	if (ImGui::Checkbox("##on", &enabled))
+	if (DrawRowSwitch(cover.y, enabled))
 	{
 		const int extra = ModPacks::SetEnabled(index, enabled);
 
@@ -276,26 +319,25 @@ void ModsPanel::DrawRow(int index)
 		MarkChanged();
 	}
 
-	ImGui::TableNextColumn();
+	ImGui::SameLine();
+	m_art.DrawFile(pack->preview, pack->manifest.name, cover);
+	ImGui::SameLine();
+
+	ImGui::BeginGroup();
 
 	if (!pack->enabled)
 		ImGui::PushStyleColor(ImGuiCol_Text, ImGui::GetStyle().Colors[ImGuiCol_TextDisabled]);
 
-	if (ImGui::Selectable(pack->manifest.name.c_str(), TextList::SameNoCase(m_selected, pack->id),
-		ImGuiSelectableFlags_AllowOverlap))
-	{
-		m_selected = pack->id;
-	}
+	ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + textWidth);
+	ImGui::TextUnformatted(pack->manifest.name.c_str());
+	ImGui::PopTextWrapPos();
 
 	if (!pack->enabled)
 		ImGui::PopStyleColor();
 
-	DrawDragAndDrop(index, *pack);
-	DrawRowMenu(index);
+	ImGui::TextDisabled("%s", TrFormat("%d file(s)", pack->files).c_str());
 	DrawRowBadges(*pack);
-
-	ImGui::TableNextColumn();
-	ImGui::Text("%d", pack->files);
+	ImGui::EndGroup();
 
 	ImGui::PopID();
 }
@@ -329,9 +371,9 @@ void ModsPanel::DrawRowBadges(const ModPacks::Pack& pack)
 	}
 }
 
-void ModsPanel::DrawRowMenu(int index)
+void ModsPanel::DrawRowMenu(int index, const ModPacks::Pack& pack)
 {
-	if (!ImGui::BeginPopupContextItem("##rowmenu"))
+	if (!ImGui::BeginPopup(ListRow::kMenu))
 		return;
 
 	const int last = ModPacks::Count() - 1;
@@ -364,10 +406,108 @@ void ModsPanel::DrawRowMenu(int index)
 		MarkChanged();
 	}
 
-	const ModPacks::Pack* const pack = ModPacks::At(index);
+	if (ImGui::MenuItem(TrLabel("Open its folder")))
+		ShellOpen::Open(pack.path);
 
-	if (ImGui::MenuItem(TrLabel("Open its folder")) && pack != nullptr)
-		ShellOpen::Open(pack->path);
+	ImGui::Separator();
+
+	if (ImGui::MenuItem(TrLabel("Move to the Recycle Bin...")))
+	{
+		m_removeId = pack.id;
+		m_removeName = pack.manifest.name;
+		m_openRemove = true;
+	}
+
+	ImGui::EndPopup();
+}
+
+void ModsPanel::DrawAddons(float textWidth)
+{
+	const std::vector<AddonManager::Record>& addons = AddonManager::All();
+
+	if (addons.empty())
+		return;
+
+	ImGui::Spacing();
+	ImGui::SeparatorText(Tr("Add-ons"));
+
+	for (int i = 0; i < static_cast<int>(addons.size()); ++i)
+		DrawAddonRow(i, addons[i], textWidth);
+}
+
+void ModsPanel::DrawAddonRow(int index, const AddonManager::Record& record, float textWidth)
+{
+	if (!MatchesAddon(record))
+		return;
+
+	const ImVec2 cover = RowCover();
+	const bool selected = m_pick == Pick::Addon && TextList::SameNoCase(m_selected, record.manifest.id);
+
+	ImGui::PushID(100000 + index);
+
+	if (ListRow::Begin(selected, cover.y))
+	{
+		m_pick = Pick::Addon;
+		m_selected = record.manifest.id;
+	}
+
+	DrawAddonMenu(record);
+
+	bool enabled = record.enabled;
+
+	if (DrawRowSwitch(cover.y, enabled))
+		AddonManager::SetEnabled(record.manifest.id, enabled);
+
+	ImGui::SameLine();
+	m_art.DrawFile(record.preview, record.manifest.name, cover);
+	ImGui::SameLine();
+
+	ImGui::BeginGroup();
+
+	if (!record.enabled)
+		ImGui::PushStyleColor(ImGuiCol_Text, ImGui::GetStyle().Colors[ImGuiCol_TextDisabled]);
+
+	ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + textWidth);
+	ImGui::TextUnformatted(record.manifest.name.c_str());
+	ImGui::PopTextWrapPos();
+
+	if (!record.enabled)
+		ImGui::PopStyleColor();
+
+	const char* const state = !record.error.empty() ? Tr("error")
+		: !record.enabled ? Tr("off")
+		: record.loaded ? Tr("loaded")
+		: Tr("on");
+
+	if (!record.manifest.version.empty())
+		ImGui::TextDisabled("%s - %s", record.manifest.version.c_str(), state);
+	else
+		ImGui::TextDisabled("%s", state);
+
+	if (!record.error.empty())
+	{
+		ImGui::SameLine();
+		ImGui::TextColored(kProblemColour, "(!)");
+		HoverTip("Needs attention. Select it to see why.");
+	}
+
+	ImGui::EndGroup();
+	ImGui::PopID();
+}
+
+void ModsPanel::DrawAddonMenu(const AddonManager::Record& record)
+{
+	if (!ImGui::BeginPopup(ListRow::kMenu))
+		return;
+
+	if (ImGui::MenuItem(record.enabled ? TrLabel("Turn off") : TrLabel("Turn on")))
+		AddonManager::SetEnabled(record.manifest.id, !record.enabled);
+
+	if (ImGui::MenuItem(TrLabel("Reload Lua"), nullptr, false, record.manifest.IsLua()))
+		AddonManager::ReloadLua();
+
+	if (ImGui::MenuItem(TrLabel("Open its folder")))
+		ShellOpen::Open(record.folder);
 
 	ImGui::EndPopup();
 }
@@ -393,6 +533,37 @@ void ModsPanel::DrawDragAndDrop(int index, const ModPacks::Pack& pack)
 	ImGui::EndDragDropTarget();
 }
 
+void ModsPanel::DrawRemovePopup()
+{
+	if (m_openRemove)
+	{
+		m_openRemove = false;
+		ImGui::OpenPopup(kRemovePopup);
+	}
+
+	if (!ImGui::BeginPopup(kRemovePopup))
+		return;
+
+	ImGui::TextUnformatted(TrFormat("Move %s to the Recycle Bin?", m_removeName.c_str()).c_str());
+
+	if (ImGui::Button(TrLabel("Yes, remove it")))
+	{
+		const int index = IndexOfId(m_removeId);
+
+		if (index != kNoIndex && ModPacks::Uninstall(index, m_status, sizeof(m_status)))
+			MarkChanged();
+
+		ImGui::CloseCurrentPopup();
+	}
+
+	ImGui::SameLine();
+
+	if (ImGui::Button(TrLabel("Cancel")))
+		ImGui::CloseCurrentPopup();
+
+	ImGui::EndPopup();
+}
+
 void ModsPanel::ApplyMove()
 {
 	if (m_moveFrom != kNoIndex && m_moveTo != kNoIndex && ModPacks::MoveTo(m_moveFrom, m_moveTo))
@@ -404,25 +575,40 @@ void ModsPanel::ApplyMove()
 
 void ModsPanel::DrawDetails()
 {
+	if (m_pick == Pick::Addon)
+	{
+		const AddonManager::Record* const record = AddonManager::Find(m_selected);
+
+		if (record != nullptr)
+		{
+			m_addonDetails.Draw(*record);
+			return;
+		}
+
+		UiText::Muted("Pick a mod or add-on in the list to see its details.");
+		return;
+	}
+
 	if (m_details.Draw(SelectedIndex(), m_status, sizeof(m_status)))
 		MarkChanged();
 }
 
 void ModsPanel::DrawFooter()
 {
-	if (ModPacks::Count() == 0)
+	if (ModPacks::Count() == 0 && AddonManager::Count() == 0)
 	{
 		UiText::Muted("No mods installed. Install a zip, or drop a mod's folder into %s.",
 			ModPacks::Root().c_str());
 		return;
 	}
 
-	UiText::Good("%d file(s) from %d mod(s) are in use.", ModPacks::FileCount(), ModPacks::EnabledCount());
+	if (ModPacks::Count() > 0)
+		UiText::Good("%d file(s) from %d mod(s) are in use.", ModPacks::FileCount(), ModPacks::EnabledCount());
 
 	if (ModPacks::IssueCount() > 0)
 		UiText::Warn("%d problem(s) need attention. The mods marked (!) say why.", ModPacks::IssueCount());
 
-	if (!m_changed)
+	if (!m_changed && !AddonManager::NeedsRestart())
 		return;
 
 	RestartPrompt::Draw("The music, the stage list and some sound effects are only read when the "
@@ -536,11 +722,30 @@ bool ModsPanel::Matches(const ModPacks::Pack& pack) const
 		m_search.PassFilter(manifest.category.c_str()) || m_search.PassFilter(pack.id.c_str());
 }
 
+bool ModsPanel::MatchesAddon(const AddonManager::Record& record) const
+{
+	if (!m_search.IsActive())
+		return true;
+
+	const AddonManifest& manifest = record.manifest;
+
+	return m_search.PassFilter(manifest.name.c_str()) || m_search.PassFilter(manifest.author.c_str()) ||
+		m_search.PassFilter(manifest.id.c_str());
+}
+
 int ModsPanel::SelectedIndex() const
+{
+	if (m_pick != Pick::Mod)
+		return kNoIndex;
+
+	return IndexOfId(m_selected);
+}
+
+int ModsPanel::IndexOfId(const std::string& id) const
 {
 	for (int i = 0; i < ModPacks::Count(); ++i)
 	{
-		if (TextList::SameNoCase(ModPacks::At(i)->id, m_selected))
+		if (TextList::SameNoCase(ModPacks::At(i)->id, id))
 			return i;
 	}
 

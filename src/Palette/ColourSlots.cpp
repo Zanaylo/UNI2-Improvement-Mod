@@ -449,6 +449,7 @@ void ColourSlots::SetExtendedOrder(ExtendedOrder order)
 
 	g_extendedOrder = order;
 	Settings::SaveString(kSection, kOrderKey, OrderToString(order));
+	Ini::Flush();
 }
 
 int ColourSlots::CustomOrderRank(int chara, const char* file)
@@ -472,6 +473,7 @@ void ColourSlots::SetCustomOrder(int chara, const std::vector<std::string>& file
 
 	const std::string joined = JoinOrder(files);
 	Settings::SaveString(kSection, key, joined.empty() ? nullptr : joined.c_str());
+	Ini::Flush();
 }
 
 void ColourSlots::Reload()

@@ -1,6 +1,7 @@
 #include "Overlay/Widgets/PlatePreview.h"
 
 #include "D3D9/Draw/DdsTexture.h"
+#include "D3D9/Draw/TextureGraveyard.h"
 #include "D3D9/Device/DeviceHooks.h"
 #include "Game/Files/DataArchive.h"
 #include "Core/Text/Language.h"
@@ -55,9 +56,7 @@ void PlatePreview::Release()
 {
 	for (Layer& slot : m_layers)
 	{
-		if (slot.texture != nullptr)
-			slot.texture->Release();
-
+		TextureGraveyard::Bury(slot.texture);
 		slot.texture = nullptr;
 		slot.id = -1;
 		slot.resolved = false;
@@ -87,11 +86,8 @@ bool PlatePreview::Ensure(PlayerCard::PlateLayer layer, int id)
 	if (DeviceHooks::GetDevice() == nullptr)
 		return false;
 
-	if (slot.texture != nullptr)
-	{
-		slot.texture->Release();
-		slot.texture = nullptr;
-	}
+	TextureGraveyard::Bury(slot.texture);
+	slot.texture = nullptr;
 
 	Load(slot, layer, id);
 	return slot.texture != nullptr;

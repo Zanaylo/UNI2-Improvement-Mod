@@ -1,5 +1,7 @@
 #include "Addons/LuaHost.h"
 
+#include "Addons/AddonManager.h"
+#include "Addons/AddonSettings.h"
 #include "Core/Config/IniStore.h"
 #include "Core/Config/Settings.h"
 #include "Core/FileSystem.h"
@@ -228,6 +230,66 @@ int LuaConfigSetInt(lua_State* L)
 	const int value = static_cast<int>(luaL_checkinteger(L, 3));
 	Settings::SaveInt(section, key, value);
 	return 0;
+}
+
+int LuaSetting(lua_State* L)
+{
+	static constexpr const char* kMissing = "\x01__UNI2_UNSET__\x01";
+
+	const LuaHost::Instance* const owner = LuaHost::InstanceOf(L);
+	const char* const key = luaL_checkstring(L, 1);
+
+	if (owner == nullptr)
+	{
+		lua_pushnil(L);
+		return 1;
+	}
+
+	const AddonManager::Record* const record = AddonManager::Find(owner->id);
+
+	if (record == nullptr)
+	{
+		lua_pushnil(L);
+		return 1;
+	}
+
+	const AddonSetting* const setting = AddonSettings::Find(record->manifest.settings, key);
+
+	if (setting == nullptr)
+	{
+		lua_pushnil(L);
+		return 1;
+	}
+
+	char buffer[2048] = {};
+	const std::string section = AddonSettings::SectionName(record->manifest.id);
+	Ini::GetString(section.c_str(), setting->key.c_str(), kMissing, buffer, sizeof(buffer),
+		Settings::GetIniPath().c_str());
+
+	const bool hasStored = strcmp(buffer, kMissing) != 0;
+	const std::string raw = hasStored ? std::string(buffer) : std::string();
+
+	switch (setting->type)
+	{
+	case AddonSetting::Type::Toggle:
+		lua_pushboolean(L, AddonSettings::ResolveToggle(*setting, raw, hasStored) ? 1 : 0);
+		return 1;
+	case AddonSetting::Type::Choice:
+		lua_pushstring(L, AddonSettings::ResolveChoice(*setting, raw, hasStored).c_str());
+		return 1;
+	case AddonSetting::Type::Int:
+		lua_pushinteger(L, AddonSettings::ResolveInt(*setting, raw, hasStored));
+		return 1;
+	case AddonSetting::Type::Float:
+		lua_pushnumber(L, AddonSettings::ResolveFloat(*setting, raw, hasStored));
+		return 1;
+	case AddonSetting::Type::Text:
+		lua_pushstring(L, AddonSettings::ResolveText(*setting, raw, hasStored).c_str());
+		return 1;
+	}
+
+	lua_pushnil(L);
+	return 1;
 }
 
 int LuaCommandLine(lua_State* L)
@@ -1083,6 +1145,7 @@ void LuaHost::RegisterCoreBindings(lua_State* L)
 		{ "toast", LuaToast },
 		{ "notify", LuaNotify },
 		{ "on", LuaOn },
+		{ "setting", LuaSetting },
 		{ nullptr, nullptr }
 	};
 

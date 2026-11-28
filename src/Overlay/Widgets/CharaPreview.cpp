@@ -1,6 +1,7 @@
 #include "Overlay/Widgets/CharaPreview.h"
 
 #include "D3D9/Device/DeviceHooks.h"
+#include "D3D9/Draw/TextureGraveyard.h"
 #include "Game/Customize/CgImage.h"
 
 #include <d3d9.h>
@@ -24,9 +25,7 @@ CharaPreview::~CharaPreview()
 
 void CharaPreview::Release()
 {
-	if (m_texture != nullptr)
-		m_texture->Release();
-
+	TextureGraveyard::Bury(m_texture);
 	m_texture = nullptr;
 	m_chara = -1;
 	m_frame = -1;
@@ -49,11 +48,8 @@ bool CharaPreview::Create(int width, int height)
 	if (device == nullptr)
 		return false;
 
-	if (m_texture != nullptr)
-	{
-		m_texture->Release();
-		m_texture = nullptr;
-	}
+	TextureGraveyard::Bury(m_texture);
+	m_texture = nullptr;
 
 	if (FAILED(device->CreateTexture(width, height, 1, 0, D3DFMT_A8R8G8B8, D3DPOOL_MANAGED,
 		&m_texture, nullptr)))

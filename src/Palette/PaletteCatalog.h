@@ -22,6 +22,7 @@ namespace PaletteCatalog
 		uint64_t created = 0;
 		PaletteFile::Info info;
 		std::vector<uint8_t> colours;
+		std::vector<uint8_t> companionColours;
 	};
 
 	struct Character

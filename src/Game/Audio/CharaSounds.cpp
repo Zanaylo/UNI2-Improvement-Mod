@@ -6,6 +6,7 @@
 #include "Core/Formats/ZipArchive.h"
 #include "Core/logger.h"
 #include "Core/utils.h"
+#include "Game/Audio/AnnouncerImport.h"
 #include "Game/Audio/AudioFile.h"
 #include "Game/Files/DataArchive.h"
 #include "Game/Files/ModFiles.h"
@@ -246,12 +247,70 @@ std::string TalkFolder(const std::vector<std::string>& folders, const std::strin
 	return partials == 1 ? partial : std::string();
 }
 
+void AddDiskFolder(Entries& entries, const std::string& diskRoot, const std::string& folder,
+	const std::string& group)
+{
+	const std::string full = FileIndex::Join(diskRoot, folder);
+	WIN32_FIND_DATAA found = {};
+	const HANDLE search = FindFirstFileA(FileIndex::Join(full, "*").c_str(), &found);
+
+	if (search == INVALID_HANDLE_VALUE)
+		return;
+
+	do
+	{
+		if (found.cFileName[0] == '.' || (found.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) != 0)
+			continue;
+
+		CharaSounds::Entry entry = {};
+		entry.group = group;
+		entry.folder = folder;
+		entry.file = found.cFileName;
+		entry.stem = WithoutExtension(entry.file);
+		entry.state = CharaSounds::State_Game;
+		entry.shared = false;
+
+		entries.push_back(entry);
+	}
+	while (FindNextFileA(search, &found) != 0);
+
+	FindClose(search);
+}
+
+bool ReadGameOrPackSound(const CharaSounds::Entry& entry, std::vector<uint8_t>& bytes)
+{
+	if (DataArchive::Read(entry.folder.c_str(), entry.file.c_str(), bytes))
+		return true;
+
+	const std::string rel = FileIndex::Join(entry.folder, entry.file);
+	std::string modPath;
+
+	if (ModFiles::Find(rel.c_str(), modPath) && ReadWholeFile(modPath, bytes))
+		return true;
+
+	const std::string mbtlPath = FileIndex::Join(AnnouncerImport::PackFolder(), rel);
+	return ReadWholeFile(mbtlPath, bytes);
+}
+
 void AddOwned(Entries& entries, int chara)
 {
+	const std::string tail = CharaFolder(chara);
+
+	if (SoundOwners::IsMbtlAnnouncer(chara))
+	{
+		const std::string root = AnnouncerImport::PackFolder();
+
+		for (const GroupName& group : kGroups)
+		{
+			const std::string folder = FileIndex::Join(group.prefix, tail);
+			AddDiskFolder(entries, root, folder, group.name);
+		}
+
+		return;
+	}
+
 	std::vector<std::string> folders;
 	DataArchive::Folders(folders);
-
-	const std::string tail = CharaFolder(chara);
 
 	for (const GroupName& group : kGroups)
 	{
@@ -578,7 +637,7 @@ bool CharaSounds::Play(int index, char* status, int statusSize)
 	{
 		std::vector<uint8_t> bytes;
 
-		if (!DataArchive::Read(entry->folder.c_str(), entry->file.c_str(), bytes))
+		if (!ReadGameOrPackSound(*entry, bytes))
 		{
 			sprintf_s(status, statusSize, "%s is not in UNI2's files", entry->file.c_str());
 			return false;
@@ -614,7 +673,7 @@ bool CharaSounds::Save(int index, const std::string& target, char* status, int s
 
 	const bool read = fromPack
 		? ReadWholeFile(entry->yours, bytes)
-		: DataArchive::Read(entry->folder.c_str(), entry->file.c_str(), bytes);
+		: ReadGameOrPackSound(*entry, bytes);
 
 	if (!read)
 	{

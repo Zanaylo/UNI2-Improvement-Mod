@@ -33,6 +33,12 @@ void ReadPalette(const std::string& folder, const char* file, uint64_t created, 
 	if (!PaletteFile::Load(folder + "\\" + file, palette.colours.data(), palette.info))
 		return;
 
+	PaletteFile::Info companionInfo = {};
+	std::vector<uint8_t> companion(PaletteFile::kBytes);
+
+	if (PaletteFile::Load(folder + "\\" + PaletteFile::CompanionOf(file), companion.data(), companionInfo))
+		palette.companionColours = std::move(companion);
+
 	palette.title = TitleOf(file, palette.info);
 	out.palettes.push_back(std::move(palette));
 }

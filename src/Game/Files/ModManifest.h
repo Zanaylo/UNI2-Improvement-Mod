@@ -1,5 +1,7 @@
 #pragma once
 
+#include "Game/Files/ModOptions.h"
+
 #include <string>
 #include <vector>
 
@@ -16,6 +18,7 @@ struct ModManifest
 	std::vector<std::string> conflicts;
 	std::vector<std::string> above;
 	std::vector<std::string> below;
+	std::vector<ModOption> options;
 	bool described = false;
 
 	static ModManifest Parse(const std::string& text, const std::string& folder);

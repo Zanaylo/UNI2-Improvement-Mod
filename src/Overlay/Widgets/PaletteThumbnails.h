@@ -22,7 +22,7 @@ public:
 	void ForgetPalettes();
 
 	bool DrawCard(ImDrawList* draw, int chara, const uint8_t* rgba, const ImVec2& corner, const ImVec2& size);
-	bool DrawSheet(int chara, const uint8_t* rgba, float maxWidth);
+	bool DrawSheet(int chara, const uint8_t* rgba, float maxWidth, int set = 0);
 
 private:
 	enum class SheetState
@@ -43,6 +43,7 @@ private:
 	struct Decoded
 	{
 		int chara = -1;
+		int set = 0;
 		SheetSamples::Samples card;
 		SheetSamples::Samples large;
 	};
@@ -53,21 +54,22 @@ private:
 		int lastFrame = 0;
 	};
 
-	Sheet* SheetFor(int chara);
+	Sheet* SheetFor(int chara, int set);
 	void TakeDecoded();
-	void StartDecoding(int chara);
+	void StartDecoding(int chara, int set);
 
 	IDirect3DTexture9* TextureFor(const uint8_t* rgba, const SheetSamples::Samples& samples);
 	void MakeRoom();
 
-	IDirect3DTexture9* LargeFor(int chara, const uint8_t* rgba, const SheetSamples::Samples& samples);
+	IDirect3DTexture9* LargeFor(int chara, int set, const uint8_t* rgba, const SheetSamples::Samples& samples);
 
 	std::vector<Sheet> m_sheets;
 	std::unordered_map<const uint8_t*, Thumbnail> m_cards;
 
 	IDirect3DTexture9* m_large = nullptr;
-	const uint8_t* m_largeColours = nullptr;
+	uint8_t m_largePalette[256 * 4] = {};
 	int m_largeChara = -1;
+	int m_largeSet = -1;
 
 	std::shared_ptr<Decoded> m_decoded;
 	BackgroundJob m_decodeJob;

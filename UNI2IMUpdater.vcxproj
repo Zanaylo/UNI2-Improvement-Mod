@@ -47,6 +47,7 @@
     <IntDir>$(SolutionDir)build\$(Configuration)\Updater\</IntDir>
     <IncludePath>$(ProjectDir)src;$(IncludePath)</IncludePath>
     <GameDir Condition="'$(GameDir)'==''">D:\Jogos\steam\steamapps\common\UNDER NIGHT IN-BIRTH II Sys Celes\</GameDir>
+    <DeployToGame Condition="'$(DeployToGame)'==''">true</DeployToGame>
   </PropertyGroup>
 
   <ItemDefinitionGroup>

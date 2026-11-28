@@ -25,5 +25,8 @@ enum WindowType
 	WindowType_Log,
 	WindowType_UpdateNotifier,
 	WindowType_PaletteLibrary,
+	WindowType_NativePalette,
+	WindowType_PlayerCard,
+	WindowType_Replays,
 	WindowType_COUNT
 };

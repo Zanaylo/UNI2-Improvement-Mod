@@ -8,14 +8,22 @@
 
 #include <d3d9.h>
 
+#include <cstring>
+
 namespace {
 
+constexpr int kSets = 2;
 constexpr SheetSamples::Rect kCardCrop = { 150, 500, 800, 800 };
 constexpr int kCardSide = 128;
 constexpr int kLargeWidth = 400;
 constexpr int kLargeHeight = 347;
 constexpr int kUploadsPerFrame = 2;
 constexpr size_t kMostCards = 96;
+
+size_t SheetSlot(int chara, int set)
+{
+	return static_cast<size_t>(chara) * kSets + (set == BasePals::kSummonSet ? 1 : 0);
+}
 
 ImTextureID Handle(IDirect3DTexture9* texture)
 {
@@ -83,22 +91,23 @@ void PaletteThumbnails::ForgetPalettes()
 	TextureGraveyard::Bury(m_large);
 
 	m_large = nullptr;
-	m_largeColours = nullptr;
 	m_largeChara = -1;
+	m_largeSet = -1;
 }
 
-PaletteThumbnails::Sheet* PaletteThumbnails::SheetFor(int chara)
+PaletteThumbnails::Sheet* PaletteThumbnails::SheetFor(int chara, int set)
 {
 	if (chara < 0 || chara >= CharaTables::GetCharaCount())
 		return nullptr;
 
 	if (m_sheets.empty())
-		m_sheets.resize(static_cast<size_t>(CharaTables::GetCharaCount()));
+		m_sheets.resize(static_cast<size_t>(CharaTables::GetCharaCount()) * kSets);
 
-	Sheet& sheet = m_sheets[static_cast<size_t>(chara)];
+	const size_t slot = SheetSlot(chara, set);
+	Sheet& sheet = m_sheets[slot];
 
 	if (sheet.state == SheetState::Unknown)
-		StartDecoding(chara);
+		StartDecoding(chara, set);
 
 	return &sheet;
 }
@@ -113,10 +122,15 @@ void PaletteThumbnails::TakeDecoded()
 	const std::shared_ptr<Decoded> decoded = std::move(m_decoded);
 	const bool finished = m_decodeJob.ConsumeFinished();
 
-	if (decoded == nullptr || decoded->chara < 0 || static_cast<size_t>(decoded->chara) >= m_sheets.size())
+	if (decoded == nullptr || decoded->chara < 0)
 		return;
 
-	Sheet& sheet = m_sheets[static_cast<size_t>(decoded->chara)];
+	const size_t slot = SheetSlot(decoded->chara, decoded->set);
+
+	if (slot >= m_sheets.size())
+		return;
+
+	Sheet& sheet = m_sheets[slot];
 
 	if (!finished)
 	{
@@ -129,23 +143,25 @@ void PaletteThumbnails::TakeDecoded()
 	sheet.state = SheetState::Ready;
 }
 
-void PaletteThumbnails::StartDecoding(int chara)
+void PaletteThumbnails::StartDecoding(int chara, int set)
 {
 	if (m_decoding)
 		return;
 
+	const size_t slot = SheetSlot(chara, set);
 	const uint8_t* data = nullptr;
 	size_t size = 0;
 
-	if (!BasePals::Get(chara, BasePals::kCharacterSet, data, size))
+	if (!BasePals::Get(chara, set, data, size))
 	{
-		m_sheets[static_cast<size_t>(chara)].state = SheetState::Missing;
+		m_sheets[slot].state = SheetState::Missing;
 		return;
 	}
 
 	std::shared_ptr<Decoded> decoded = std::make_shared<Decoded>();
 
 	decoded->chara = chara;
+	decoded->set = set;
 	m_decoded = decoded;
 
 	const bool started = m_decodeJob.Start([decoded, data, size]()
@@ -172,7 +188,7 @@ void PaletteThumbnails::StartDecoding(int chara)
 	}
 
 	m_decoding = true;
-	m_sheets[static_cast<size_t>(chara)].state = SheetState::Decoding;
+	m_sheets[slot].state = SheetState::Decoding;
 }
 
 void PaletteThumbnails::MakeRoom()
@@ -224,7 +240,7 @@ IDirect3DTexture9* PaletteThumbnails::TextureFor(const uint8_t* rgba, const Shee
 
 bool PaletteThumbnails::DrawCard(ImDrawList* draw, int chara, const uint8_t* rgba, const ImVec2& corner, const ImVec2& size)
 {
-	const Sheet* const sheet = SheetFor(chara);
+	const Sheet* const sheet = SheetFor(chara, BasePals::kCharacterSet);
 
 	if (sheet == nullptr || sheet->state != SheetState::Ready)
 		return false;
@@ -239,10 +255,13 @@ bool PaletteThumbnails::DrawCard(ImDrawList* draw, int chara, const uint8_t* rgb
 	return true;
 }
 
-IDirect3DTexture9* PaletteThumbnails::LargeFor(int chara, const uint8_t* rgba, const SheetSamples::Samples& samples)
+IDirect3DTexture9* PaletteThumbnails::LargeFor(int chara, int set, const uint8_t* rgba, const SheetSamples::Samples& samples)
 {
-	if (m_large != nullptr && m_largeColours == rgba && m_largeChara == chara)
+	if (m_large != nullptr && m_largeChara == chara && m_largeSet == set &&
+		memcmp(m_largePalette, rgba, sizeof(m_largePalette)) == 0)
+	{
 		return m_large;
+	}
 
 	IDirect3DTexture9* const texture = Upload(samples, rgba);
 
@@ -252,20 +271,21 @@ IDirect3DTexture9* PaletteThumbnails::LargeFor(int chara, const uint8_t* rgba, c
 	TextureGraveyard::Bury(m_large);
 
 	m_large = texture;
-	m_largeColours = rgba;
+	memcpy(m_largePalette, rgba, sizeof(m_largePalette));
 	m_largeChara = chara;
+	m_largeSet = set;
 
 	return m_large;
 }
 
-bool PaletteThumbnails::DrawSheet(int chara, const uint8_t* rgba, float maxWidth)
+bool PaletteThumbnails::DrawSheet(int chara, const uint8_t* rgba, float maxWidth, int set)
 {
-	const Sheet* const sheet = SheetFor(chara);
+	const Sheet* const sheet = SheetFor(chara, set);
 
 	if (sheet == nullptr || sheet->state != SheetState::Ready)
 		return false;
 
-	IDirect3DTexture9* const texture = LargeFor(chara, rgba, sheet->large);
+	IDirect3DTexture9* const texture = LargeFor(chara, set, rgba, sheet->large);
 
 	if (texture == nullptr)
 		return false;

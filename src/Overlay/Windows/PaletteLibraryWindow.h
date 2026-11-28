@@ -2,6 +2,8 @@
 
 #include "Core/BackgroundJob.h"
 #include "Overlay/Framework/IWindow.h"
+#include "Overlay/Widgets/CharaArtThumbnails.h"
+#include "Overlay/Widgets/CharaPreview.h"
 #include "Overlay/Widgets/PaletteThumbnails.h"
 #include "Palette/PaletteCatalog.h"
 
@@ -27,21 +29,29 @@ private:
 	void SortCharacter(PaletteCatalog::Character& character);
 	void SortAllCharacters();
 	void ApplyPendingMove();
+	void EnsureActiveCharacter();
 	void FindSelected();
 	void ReadWorn();
 
 	void DrawToolbar();
-	void DrawCharacters();
-	void DrawCharacter(const PaletteCatalog::Character& character);
+	void DrawCharacterList(float width, float height);
+	void DrawCharacterRow(const PaletteCatalog::Character& character, int matchingCount, float textWidth);
+	void DrawCharacterThumb(const PaletteCatalog::Character& character, const ImVec2& box);
+	void DrawRightPane(float height);
 	void DrawCards(const PaletteCatalog::Character& character);
 	void DrawRow(const PaletteCatalog::Character& character, int first, int end, const ImVec2& cell);
 	void DrawCard(const PaletteCatalog::Character& character, const PaletteCatalog::Palette& palette, const ImVec2& cell);
+	void DrawCardMenu(const PaletteCatalog::Character& character, const PaletteCatalog::Palette& palette);
 	void DrawBadge(ImDrawList* draw, int chara, const char* file, const ImVec2& corner, float width) const;
 
 	void DrawDetails();
+	void DrawPreviews(const PaletteCatalog::Character& character, const PaletteCatalog::Palette& palette);
+	void DrawPosePicker(int chara);
 	void DrawWearButtons(const PaletteCatalog::Character& character, const PaletteCatalog::Palette& palette);
 
+	const PaletteCatalog::Character* ActiveCharacter() const;
 	void CollectMatches(const PaletteCatalog::Character& character);
+	int CountMatches(const PaletteCatalog::Character& character) const;
 	bool IsWorn(int chara, const char* file) const;
 
 	std::vector<PaletteCatalog::Character> m_characters;
@@ -53,7 +63,14 @@ private:
 	bool m_scanStarted = false;
 
 	PaletteThumbnails m_thumbnails;
+	CharaArtThumbnails m_charaArt;
+	CharaPreview m_preview;
+	int m_previewChara = -1;
+	int m_previewFrame = 0;
+	bool m_showDoppel = false;
+	uint8_t m_previewPalette[PaletteFile::kBytes] = {};
 
+	int m_activeChara = -1;
 	const PaletteCatalog::Character* m_selectedCharacter = nullptr;
 	const PaletteCatalog::Palette* m_selected = nullptr;
 	int m_selectedChara = -1;

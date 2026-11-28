@@ -16,6 +16,7 @@ public:
 	void Release();
 
 	void Draw(CoverPaths::Kind kind, const std::string& name, const ImVec2& box);
+	void DrawFile(const std::string& path, const std::string& fallbackName, const ImVec2& box);
 	void DrawPlaceholder(const std::string& name, const ImVec2& box);
 	bool Has(CoverPaths::Kind kind, const std::string& name);
 

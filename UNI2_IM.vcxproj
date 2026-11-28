@@ -56,6 +56,7 @@
 
   <PropertyGroup Label="Debugging">
     <GameDir Condition="'$(GameDir)'==''">D:\Jogos\steam\steamapps\common\UNDER NIGHT IN-BIRTH II Sys Celes\</GameDir>
+    <DeployToGame Condition="'$(DeployToGame)'==''">true</DeployToGame>
     <SteamAppId Condition="'$(SteamAppId)'==''">2076010</SteamAppId>
     <DebuggerFlavor>WindowsLocalDebugger</DebuggerFlavor>
     <LocalDebuggerCommand>$(GameDir)uni2.exe</LocalDebuggerCommand>
@@ -556,6 +557,8 @@
     <ClCompile Include="src\Overlay\Widgets\OverlayFont.cpp" />
     <ClCompile Include="src\Overlay\Widgets\PlatePreview.cpp" />
     <ClCompile Include="src\Overlay\Widgets\ComboNav.cpp" />
+    <ClCompile Include="src\Overlay\Widgets\CharaArtThumbnails.cpp" />
+    <ClCompile Include="src\Overlay\Widgets\StageThumbnails.cpp" />
     <ClCompile Include="src\Overlay\Widgets\PaletteThumbnails.cpp" />
     <ClCompile Include="src\Overlay\Widgets\ColourSlotCombo.cpp" />
     <ClCompile Include="src\Overlay\Widgets\EntryPicker.cpp" />
@@ -568,6 +571,7 @@
     <ClCompile Include="src\Overlay\Panels\ColorCustomizePanel.cpp" />
     <ClCompile Include="src\Overlay\Windows\PaletteWindow.cpp" />
     <ClCompile Include="src\Overlay\Windows\PaletteLibraryWindow.cpp" />
+    <ClCompile Include="src\Overlay\Windows\ReplaysWindow.cpp" />
     <ClCompile Include="src\Overlay\Windows\DebugWindow.cpp" />
     <ClCompile Include="src\Game\Engine\MemoryMap.cpp" />
     <ClCompile Include="src\Game\Engine\CharaTracker.cpp" />
@@ -806,7 +810,6 @@
     <ClCompile Include="src\Overlay\Panels\ModulesPanel.cpp" />
     <ClCompile Include="src\Overlay\Panels\PalettesPanel.cpp" />
     <ClCompile Include="src\Overlay\Panels\NetworkPalettePanel.cpp" />
-    <ClCompile Include="src\Overlay\Panels\ReplayPanel.cpp" />
     <ClCompile Include="src\Overlay\Panels\TrainingPanel.cpp" />
     <ClCompile Include="src\Overlay\Windows\DebugWindowMeter.cpp" />
     <ClCompile Include="src\Overlay\Windows\DebugWindowPalette.cpp" />
@@ -840,6 +843,11 @@
     <ClCompile Include="src\Training\Setups\SetupStore.cpp" />
     <ClCompile Include="src\Training\Setups\TrainingSetups.cpp" />
     <ClCompile Include="src\Overlay\Panels\TrainingSetupsPanel.cpp" />
+    <ClCompile Include="src\Overlay\Windows\NativePaletteWindow.cpp" />
+    <ClCompile Include="src\Overlay\Windows\PlayerCardWindow.cpp" />
+    <ClCompile Include="src\Game\Files\ModOptions.cpp" />
+    <ClCompile Include="src\Addons\AddonSettings.cpp" />
+    <ClCompile Include="src\Overlay\Panels\AddonDetails.cpp" />
   </ItemGroup>
 
   <ItemGroup>
@@ -1239,6 +1247,8 @@
     <ClInclude Include="src\Overlay\Widgets\OverlayFont.h" />
     <ClInclude Include="src\Overlay\Widgets\PlatePreview.h" />
     <ClInclude Include="src\Overlay\Widgets\ComboNav.h" />
+    <ClInclude Include="src\Overlay\Widgets\CharaArtThumbnails.h" />
+    <ClInclude Include="src\Overlay\Widgets\StageThumbnails.h" />
     <ClInclude Include="src\Overlay\Widgets\PaletteThumbnails.h" />
     <ClInclude Include="src\Overlay\Widgets\ColourSlotCombo.h" />
     <ClInclude Include="src\Overlay\Widgets\EntryPicker.h" />
@@ -1251,6 +1261,7 @@
     <ClInclude Include="src\Overlay\Panels\ColorCustomizePanel.h" />
     <ClInclude Include="src\Overlay\Windows\PaletteWindow.h" />
     <ClInclude Include="src\Overlay\Windows\PaletteLibraryWindow.h" />
+    <ClInclude Include="src\Overlay\Windows\ReplaysWindow.h" />
     <ClInclude Include="src\Game\Customize\PlayerCard.h" />
     <ClInclude Include="src\Game\Customize\PlateCatalog.h" />
     <ClInclude Include="src\Game\Customize\ColorCustomize.h" />
@@ -1533,7 +1544,6 @@
     <ClInclude Include="src\Overlay\Panels\ModulesPanel.h" />
     <ClInclude Include="src\Overlay\Panels\PalettesPanel.h" />
     <ClInclude Include="src\Overlay\Panels\NetworkPalettePanel.h" />
-    <ClInclude Include="src\Overlay\Panels\ReplayPanel.h" />
     <ClInclude Include="src\Overlay\Panels\TrainingPanel.h" />
     <ClInclude Include="src\Training\Meter\MeterTrace.h" />
     <ClInclude Include="src\Core\Formats\ImageDecode.h" />
@@ -1563,6 +1573,11 @@
     <ClInclude Include="src\Game\Audio\MusicCovers.h" />
     <ClInclude Include="src\Core\Boot\LifecycleRules.h" />
     <ClInclude Include="src\Core\Boot\LifecycleWatchdog.h" />
+    <ClInclude Include="src\Overlay\Windows\NativePaletteWindow.h" />
+    <ClInclude Include="src\Overlay\Windows\PlayerCardWindow.h" />
+    <ClInclude Include="src\Game\Files\ModOptions.h" />
+    <ClInclude Include="src\Addons\AddonSettings.h" />
+    <ClInclude Include="src\Overlay\Panels\AddonDetails.h" />
   </ItemGroup>
 
   <ItemGroup Label="Dependencies">

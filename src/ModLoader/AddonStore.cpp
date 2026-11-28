@@ -69,6 +69,7 @@ std::deque<PendingInstall> g_pendingQueue;
 std::mutex g_pendingLock;
 
 std::atomic<bool> g_busy{ false };
+std::atomic<bool> g_installing{ false };
 std::atomic<bool> g_refreshNeeded{ false };
 std::mutex g_statusLock;
 std::string g_busyStatus;
@@ -1644,6 +1645,11 @@ bool AddonStore::IsBusy()
 	return g_busy.load();
 }
 
+bool AddonStore::IsInstalling()
+{
+	return g_installing.load();
+}
+
 std::string AddonStore::BusyStatus()
 {
 	std::lock_guard<std::mutex> lock(g_statusLock);
@@ -1703,6 +1709,7 @@ void AddonStore::ConfirmPendingInstall(bool allow)
 		return;
 	}
 
+	g_installing.store(true);
 	std::thread([job]()
 	{
 		std::string summary;
@@ -1710,6 +1717,7 @@ void AddonStore::ConfirmPendingInstall(bool allow)
 		LoaderLog::Add(summary);
 		SetStatus(std::string());
 		g_refreshNeeded.store(true);
+		g_installing.store(false);
 		g_busy.store(false);
 	}).detach();
 }
@@ -1719,6 +1727,7 @@ void AddonStore::BeginInstallFromUrl(const std::string& gameDir, const std::stri
 	if (g_busy.exchange(true))
 		return;
 
+	g_installing.store(true);
 	std::thread([gameDir, url]()
 	{
 		std::string summary;
@@ -1726,6 +1735,7 @@ void AddonStore::BeginInstallFromUrl(const std::string& gameDir, const std::stri
 		LoaderLog::Add(summary);
 		SetStatus(std::string());
 		g_refreshNeeded.store(true);
+		g_installing.store(false);
 		g_busy.store(false);
 	}).detach();
 }
@@ -1776,6 +1786,7 @@ void AddonStore::BeginInstallCatalogItem(const std::string& gameDir, int catalog
 	if (g_busy.exchange(true))
 		return;
 
+	g_installing.store(true);
 	const Entry* const installed = FindInstalledById(item.id);
 	const std::string existingFolder = installed != nullptr ? installed->folder : std::string();
 
@@ -1823,6 +1834,7 @@ void AddonStore::BeginInstallCatalogItem(const std::string& gameDir, int catalog
 		LoaderLog::Add(summary);
 		SetStatus(std::string());
 		g_refreshNeeded.store(true);
+		g_installing.store(false);
 		g_busy.store(false);
 	}).detach();
 }
@@ -1832,6 +1844,7 @@ void AddonStore::BeginUpdateLinked(const std::string& gameDir)
 	if (g_busy.exchange(true))
 		return;
 
+	g_installing.store(true);
 	const std::vector<Entry> snapshot = g_addons;
 
 	std::thread([gameDir, snapshot]()
@@ -1917,6 +1930,7 @@ void AddonStore::BeginUpdateLinked(const std::string& gameDir)
 
 		SetStatus(std::string());
 		g_refreshNeeded.store(true);
+		g_installing.store(false);
 		g_busy.store(false);
 	}).detach();
 }
@@ -1930,8 +1944,14 @@ void AddonStore::BeginBootstrapOfficialBundle(const std::string& gameDir)
 	if (g_busy.exchange(true))
 		return;
 
+	g_installing.store(true);
 	std::thread([gameDir]()
 	{
+		struct ClearInstall
+		{
+			~ClearInstall() { g_installing.store(false); }
+		} clearInstall;
+
 		SetStatus("Checking IM Assets package on GitHub Release...");
 
 		GitHubRelease::Release hostRelease;

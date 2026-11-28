@@ -25,6 +25,7 @@ namespace {
 
 constexpr const char* kFolder = "Packs";
 constexpr const char* kDescription = "mod.ini";
+constexpr const char* kOptionsFile = "Config\\ModOptions.ini";
 constexpr const char* kSection = "Mods";
 constexpr const char* kOrderKey = "Order";
 constexpr const char* kOffKey = "Off";
@@ -35,6 +36,20 @@ constexpr const char* kStageNameKey = "Name";
 constexpr const char* kStageCardKey = "Card";
 constexpr int kNoCard = -1;
 constexpr int kNoIndex = -1;
+const char* const kPreviewNames[] = { "preview.png", "preview.jpg", "preview.jpeg" };
+
+class BaseModNaming final : public FileIndexNaming
+{
+public:
+	bool Folder(const std::string&, const std::string& relative, std::string& renamed) override
+	{
+		if (relative == ModOptions::kFolder)
+			return false;
+
+		renamed = relative;
+		return true;
+	}
+};
 
 struct Entry
 {
@@ -159,16 +174,65 @@ ModManifest ReadManifest(const std::string& folder, const std::string& id)
 	return ModManifest::Parse(std::string(bytes.begin(), bytes.end()), id);
 }
 
-Entry Take(const std::string& folder, const std::string& id)
+std::string OptionsIniPath()
 {
-	Entry pack;
+	return GetModRootPath(kOptionsFile);
+}
 
-	pack.info.id = id;
-	pack.info.path = folder;
-	pack.info.manifest = ReadManifest(folder, id);
+std::string FindPreview(const std::string& folder)
+{
+	for (const char* name : kPreviewNames)
+	{
+		const std::string candidate = folder + "\\" + name;
 
-	pack.files.Walk(folder);
+		if (Exists(candidate) && !IsFolder(candidate))
+			return candidate;
+	}
+
+	return std::string();
+}
+
+std::map<std::string, std::string> ReadOptionValues(const std::string& id, const std::vector<ModOption>& options)
+{
+	std::map<std::string, std::string> values;
+
+	if (options.empty())
+		return values;
+
+	const std::string iniPath = OptionsIniPath();
+	char buffer[256] = {};
+
+	for (const ModOption& option : options)
+	{
+		buffer[0] = '\0';
+		Ini::GetString(id.c_str(), option.key.c_str(), "", buffer, sizeof(buffer), iniPath.c_str());
+		values[option.key] = ModOptions::Resolve(option, buffer);
+	}
+
+	return values;
+}
+
+void IndexPack(Entry& pack)
+{
+	pack.files.Clear();
+
+	if (pack.info.manifest.options.empty())
+	{
+		pack.files.Walk(pack.info.path);
+	}
+	else
+	{
+		BaseModNaming base;
+		pack.files.Walk(pack.info.path, base);
+
+		for (const std::string& folder : ModOptions::ActiveFolders(pack.info.manifest.options, pack.info.optionValues))
+			pack.files.Walk(pack.info.path + "\\" + folder);
+	}
+
 	pack.files.Remove(FileIndex::Key(kDescription));
+
+	if (!pack.info.preview.empty())
+		pack.files.Remove(FileIndex::Key(LeafOf(pack.info.preview)));
 
 	const std::vector<std::string> keys = KeysOf(pack.files);
 
@@ -176,7 +240,19 @@ Entry Take(const std::string& folder, const std::string& id)
 	pack.info.stages = PackStages::Find(keys);
 	pack.info.wrapper = ModLayout::WrapperFolder(keys);
 	pack.info.gameplayFiles = CountGameplay(keys);
+}
 
+Entry Take(const std::string& folder, const std::string& id)
+{
+	Entry pack;
+
+	pack.info.id = id;
+	pack.info.path = folder;
+	pack.info.preview = FindPreview(folder);
+	pack.info.manifest = ReadManifest(folder, id);
+	pack.info.optionValues = ReadOptionValues(id, pack.info.manifest.options);
+
+	IndexPack(pack);
 	return pack;
 }
 
@@ -666,6 +742,43 @@ void ModPacks::SetAllEnabled(bool enabled)
 
 	LOG("ModPacks: every mod is %s", enabled ? "on" : "off");
 	Changed();
+}
+
+bool ModPacks::SetOption(int index, const std::string& key, const std::string& value)
+{
+	if (!Valid(index))
+		return false;
+
+	Entry& pack = g_packs[index];
+	const ModOption* target = nullptr;
+
+	for (const ModOption& option : pack.info.manifest.options)
+	{
+		if (TextList::SameNoCase(option.key, key))
+		{
+			target = &option;
+			break;
+		}
+	}
+
+	if (target == nullptr)
+		return false;
+
+	const std::string resolved = ModOptions::Resolve(*target, value);
+	const auto existing = pack.info.optionValues.find(target->key);
+
+	if (existing != pack.info.optionValues.end() && existing->second == resolved)
+		return false;
+
+	CreateDirectoryTree(GetModRootPath("Config"));
+	Ini::Write(pack.info.id.c_str(), target->key.c_str(), resolved.c_str(), OptionsIniPath().c_str());
+
+	pack.info.optionValues[target->key] = resolved;
+	IndexPack(pack);
+	Refresh();
+
+	LOG("ModPacks: %s option %s = %s", pack.info.manifest.name.c_str(), target->key.c_str(), resolved.c_str());
+	return true;
 }
 
 bool ModPacks::Move(int index, int delta)

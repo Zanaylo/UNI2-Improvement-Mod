@@ -106,6 +106,7 @@
     <ClCompile Include="src\ModLoader\RmlRenderGDI.cpp" />
     <ClCompile Include="depends\rmlui\Backends\RmlUi_Platform_Win32.cpp" />
     <ClCompile Include="src\Addons\AddonManifest.cpp" />
+    <ClCompile Include="src\Addons\AddonSettings.cpp" />
     <ClCompile Include="src\Core\Config\FeatureCatalog.cpp" />
     <ClCompile Include="src\Core\FileSystem.cpp" />
     <ClCompile Include="src\Core\Formats\Deflate.cpp" />

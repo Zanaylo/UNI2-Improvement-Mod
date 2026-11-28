@@ -1,24 +1,16 @@
 #include "Overlay/Panels/PalettesPanel.h"
 
-#include "Overlay/Widgets/UiScale.h"
-
-#include "Core/Config/Hotkeys.h"
 #include "Core/Config/Settings.h"
 #include "Core/Config/interfaces.h"
-#include "Core/Config/keycodes.h"
-#include "Core/Input/KeyboardCapture.h"
-#include "Core/Input/PadInput.h"
-#include "Core/info.h"
-#include "Core/utils.h"
+#include "Core/Text/Language.h"
 #include "Game/Engine/GameState.h"
 #include "Game/Menus/ColourPicker.h"
 #include "Game/Tables/GameTables.h"
 #include "Network/PaletteShare.h"
 #include "Overlay/Framework/WindowManager.h"
 #include "Overlay/Hud/NotificationBar.h"
-#include "Overlay/Panels/ColorCustomizePanel.h"
-#include "Overlay/Panels/PlayerCardPanel.h"
 #include "Overlay/Widgets/ComboNav.h"
+#include "Overlay/Widgets/UiScale.h"
 #include "Palette/PaletteChoice.h"
 #include "Palette/PaletteControl.h"
 #include "Palette/PaletteLibrary.h"
@@ -26,56 +18,39 @@
 #include "Palette/PaletteMemory.h"
 #include "Palette/PaletteReport.h"
 #include "Palette/PaletteTexture.h"
-#include "Core/Text/Language.h"
 
-#include <Windows.h>
 #include <imgui.h>
+
+#include <cstring>
 #include <string>
 
 namespace {
 
 constexpr const char* kDefaultPalette = "Default";
 
-ColorCustomizePanel g_colorCustomize;
-PlayerCardPanel g_playerCard;
-
-void DrawLivePaletteSection();
-void DrawPaletteChoosers();
-void DrawPaletteChooser(int player);
-void DrawPaletteOptions();
-void DrawPalettesTab();
-void StepPalette(int player, int applied, int count, int steps);
-
-void DrawLivePaletteSection()
+void StepPalette(int player, int applied, int count, int steps)
 {
-	WindowContainer* const container = WindowManager::GetInstance().GetContainer();
-	IWindow* const window = container != nullptr
-		? container->GetWindow(WindowType_Palette) : nullptr;
+	if (steps == 0 || count == 0)
+		return;
 
-	if (window != nullptr && ImGui::Button(window->IsOpen() ? "Close editor" : "Open editor"))
-		window->Toggle();
+	int target = applied + steps;
 
-	IWindow* const library = container != nullptr
-		? container->GetWindow(WindowType_PaletteLibrary) : nullptr;
+	if (target < -1)
+		target = -1;
 
-	ImGui::SameLine();
+	if (target >= count)
+		target = count - 1;
 
-	if (library != nullptr && ImGui::Button(TrLabel("Palette library")))
-		library->Toggle();
+	if (target == applied)
+		return;
 
-	if (ImGui::IsItemHovered())
-		ImGui::SetTooltip("%s", Tr("Every saved palette of every character. Put one on a colour or wear it from there."));
+	if (target < 0)
+	{
+		PaletteManager::Restore(player);
+		return;
+	}
 
-	DrawPaletteChoosers();
-	DrawPaletteOptions();
-}
-
-void DrawPaletteChoosers()
-{
-	ImGui::SeparatorText(Tr("Character Palette"));
-
-	for (int player = 0; player < PaletteControl::kPlayers; ++player)
-		DrawPaletteChooser(player);
+	PaletteManager::Apply(player, target);
 }
 
 void DrawPaletteChooser(int player)
@@ -141,7 +116,28 @@ void DrawPaletteChooser(int player)
 	ImGui::PopID();
 }
 
-void DrawPaletteOptions()
+}
+
+void PalettesPanel::DrawChoosers()
+{
+	bool anyLoaded = false;
+
+	for (int player = 0; player < PaletteControl::kPlayers; ++player)
+	{
+		if (PaletteMemory::GetCharaNumber(player) >= 0)
+			anyLoaded = true;
+	}
+
+	if (!anyLoaded)
+		return;
+
+	ImGui::Spacing();
+
+	for (int player = 0; player < PaletteControl::kPlayers; ++player)
+		DrawPaletteChooser(player);
+}
+
+void PalettesPanel::DrawSettings()
 {
 	if (ImGui::Checkbox(TrLabel("Group by part"), &g_modVals.paletteGroupByPart))
 		Settings::SaveInt("Palette", "GroupByPart", g_modVals.paletteGroupByPart ? 1 : 0);
@@ -190,6 +186,7 @@ void DrawPaletteOptions()
 			"character keeps the game's colours. Yours is sent either way."));
 	}
 
+	ImGui::Spacing();
 	ImGui::TextDisabled("%s", PaletteControl::IsSpectating()
 		? "watching: the colours are the ones the players picked"
 		: (PaletteControl::LocalPlayer() >= 0
@@ -197,7 +194,7 @@ void DrawPaletteOptions()
 			: "both characters are yours to dress"));
 }
 
-void DrawPalettesTab()
+void PalettesPanel::DrawLegacy()
 {
 	if (!GameState::AllowsPalettes())
 	{
@@ -317,63 +314,4 @@ void DrawPalettesTab()
 
 		ImGui::PopID();
 	}
-}
-
-void StepPalette(int player, int applied, int count, int steps)
-{
-	if (steps == 0 || count == 0)
-		return;
-
-	int target = applied + steps;
-
-	if (target < -1)
-		target = -1;
-
-	if (target >= count)
-		target = count - 1;
-
-	if (target == applied)
-		return;
-
-	if (target < 0)
-	{
-		PaletteManager::Restore(player);
-		return;
-	}
-
-	PaletteManager::Apply(player, target);
-}
-
-}
-
-void PalettesPanel::DrawSection(Section section)
-{
-	switch (section)
-	{
-	case Section_Palette:
-		DrawLivePaletteSection();
-		return;
-	case Section_Native:
-		g_colorCustomize.Draw();
-		return;
-	case Section_Legacy:
-		DrawPalettesTab();
-		return;
-	case Section_PlayerCard:
-		g_playerCard.Draw();
-		return;
-	default:
-		return;
-	}
-}
-
-bool PalettesPanel::Shows(Section section)
-{
-	return section != Section_Legacy || g_modVals.showLegacyPalettes;
-}
-
-void PalettesPanel::Release()
-{
-	g_colorCustomize.Release();
-	g_playerCard.Release();
 }

@@ -15,6 +15,9 @@
 #include "Game/Stages/StageReplacements.h"
 #include "Core/Config/Settings.h"
 #include "Core/Config/interfaces.h"
+#include "Overlay/Widgets/BoldText.h"
+#include "Overlay/Widgets/ListRow.h"
+#include "Overlay/Widgets/ModStyle.h"
 #include "Overlay/Widgets/UiScale.h"
 #include "Overlay/Widgets/UiText.h"
 #include "Overlay/Panels/RestartPrompt.h"
@@ -61,6 +64,70 @@ constexpr float kLeastSize = 10.0f;
 constexpr float kMostSize = 400.0f;
 
 const ImVec4 kPlayingText(0.45f, 0.90f, 0.50f, 1.0f);
+constexpr float kStageSidebarWidth = 340.0f;
+constexpr float kStageThumbW = 74.0f;
+constexpr float kStageThumbH = 44.0f;
+constexpr float kStagePreviewW = 108.0f;
+constexpr float kStagePreviewH = 220.0f;
+constexpr float kStageRounding = 4.0f;
+constexpr ImU32 kStageThumbBackdrop = IM_COL32(0x18, 0x18, 0x1c, 255);
+
+bool ContainsNoCase(const std::string& haystack, const char* needle)
+{
+	if (needle == nullptr || needle[0] == '\0')
+		return true;
+
+	const size_t needleLen = strlen(needle);
+
+	if (needleLen > haystack.size())
+		return false;
+
+	for (size_t at = 0; at + needleLen <= haystack.size(); ++at)
+	{
+		if (_strnicmp(haystack.c_str() + at, needle, needleLen) == 0)
+			return true;
+	}
+
+	return false;
+}
+
+bool DrawFilterPill(const char* label, bool active)
+{
+	if (active)
+	{
+		ImGui::PushStyleColor(ImGuiCol_Button, ModStyle::kAccent);
+		ImGui::PushStyleColor(ImGuiCol_ButtonHovered, ModStyle::kAccentBright);
+		ImGui::PushStyleColor(ImGuiCol_ButtonActive, ModStyle::kAccent);
+		ImGui::PushStyleColor(ImGuiCol_Text, ModStyle::kAccentText);
+	}
+	else
+	{
+		ImGui::PushStyleColor(ImGuiCol_Button, ModStyle::kCard);
+		ImGui::PushStyleColor(ImGuiCol_ButtonHovered, ModStyle::kCardEdge);
+		ImGui::PushStyleColor(ImGuiCol_ButtonActive, ModStyle::kCardEdge);
+		ImGui::PushStyleColor(ImGuiCol_Text, ModStyle::kText);
+	}
+
+	const bool clicked = ImGui::Button(label);
+	ImGui::PopStyleColor(4);
+	return clicked;
+}
+
+void DrawThumbFallback(ImDrawList* draw, const ImVec2& corner, const ImVec2& bottomRight, int slot, int key)
+{
+	char badge[16] = {};
+
+	if (slot >= 0)
+		sprintf_s(badge, "#%d", slot);
+	else
+		sprintf_s(badge, "%d", key);
+
+	const ImVec2 size = ImGui::CalcTextSize(badge);
+	draw->AddText(
+		ImVec2(corner.x + (bottomRight.x - corner.x - size.x) * 0.5f,
+			corner.y + (bottomRight.y - corner.y - size.y) * 0.5f),
+		ImGui::GetColorU32(ModStyle::kMuted), badge);
+}
 
 void Resize(StagePlacement::Place& place, float size)
 {
@@ -225,7 +292,9 @@ bool Percent(const char* id, float* value, float base, float low, float high, co
 	}
 
 	ImGui::SameLine(0.0f, gap);
-	ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x - button - gap);
+	const float dragWidth = (std::max)(Ui::Scaled(60.0f),
+		(std::min)(Ui::Scaled(160.0f), ImGui::GetContentRegionAvail().x) - button - gap);
+	ImGui::SetNextItemWidth(dragWidth);
 	changed = ImGui::DragFloat("##value", &percent, kDragSpeed, low, high, "%.0f%%") || changed;
 
 	if (ImGui::IsItemHovered())
@@ -313,8 +382,14 @@ void StagesPanel::PumpQueue()
 	StageImport::InstallMany(indices.data(), names.data(), static_cast<int>(indices.size()));
 }
 
+void StagesPanel::OnClosed()
+{
+	m_thumbs.Release();
+}
+
 void StagesPanel::Draw()
 {
+	m_thumbs.BeginFrame();
 	SyncRows();
 	PumpQueue();
 
@@ -322,11 +397,7 @@ void StagesPanel::Draw()
 	{
 		if (ImGui::BeginTabItem(TrLabel("Installed stages")))
 		{
-			DrawHidden();
-
-			ImGui::Separator();
 			DrawPorted();
-
 			ImGui::EndTabItem();
 		}
 
@@ -768,11 +839,9 @@ void StagesPanel::DrawPlacement()
 
 void StagesPanel::DrawTuning(int key, int slot)
 {
-	ImGui::TableNextColumn();
-
 	bool graded = !BgGrade::IsOff(key);
 
-	if (ImGui::Checkbox("##graded", &graded))
+	if (ImGui::Checkbox(TrLabel("Use custom colour"), &graded))
 		BgGrade::SetOff(key, !graded);
 
 	if (ImGui::IsItemHovered())
@@ -783,10 +852,14 @@ void StagesPanel::DrawTuning(int key, int slot)
 
 	BgGrade::Grade grade = BgGrade::Of(key);
 	float glow = BgGrade::GlowOf(key);
+	const float controlWidth = Ui::Scaled(190.0f);
 
 	ImGui::BeginDisabled(!graded);
 
-	ImGui::TableNextColumn();
+	ImGui::TextUnformatted(Tr("Brightness"));
+	ImGui::SameLine(Ui::Scaled(110.0f));
+	ImGui::BeginGroup();
+	ImGui::SetNextItemWidth(controlWidth);
 
 	if (Percent("##brightness", &grade.contrast, BgGrade::DefaultOf(key).contrast,
 		kLeastBrightness, kMostBrightness, "How bright the whole stage is."))
@@ -794,7 +867,12 @@ void StagesPanel::DrawTuning(int key, int slot)
 		BgGrade::Set(key, grade);
 	}
 
-	ImGui::TableNextColumn();
+	ImGui::EndGroup();
+
+	ImGui::TextUnformatted(Tr("Glow"));
+	ImGui::SameLine(Ui::Scaled(110.0f));
+	ImGui::BeginGroup();
+	ImGui::SetNextItemWidth(controlWidth);
 
 	if (Percent("##glow", &glow, BgGrade::DefaultGlowOf(key), 0.0f, kMostGlow,
 		"How strong the glowing parts are: lamps, glows, flares and light beams. The rest of the "
@@ -803,18 +881,20 @@ void StagesPanel::DrawTuning(int key, int slot)
 		BgGrade::SetGlow(key, glow);
 	}
 
-	ImGui::EndDisabled();
+	ImGui::EndGroup();
 
-	ImGui::TableNextColumn();
+	ImGui::EndDisabled();
 
 	StagePlacement::Place place = {};
 	StagePlacement::Place shipped = {};
 
 	if (slot < 0 || !StagePlacement::Of(slot, place) || !StagePlacement::Shipped(slot, shipped))
-	{
-		ImGui::TextDisabled("-");
 		return;
-	}
+
+	ImGui::TextUnformatted(Tr("Size"));
+	ImGui::SameLine(Ui::Scaled(110.0f));
+	ImGui::BeginGroup();
+	ImGui::SetNextItemWidth(controlWidth);
 
 	float size = place.scale[0];
 
@@ -824,170 +904,332 @@ void StagesPanel::DrawTuning(int key, int slot)
 		Resize(place, size);
 		StagePlacement::Set(slot, place);
 	}
+
+	ImGui::EndGroup();
 }
 
 void StagesPanel::DrawPorted()
 {
+	DrawHidden();
+	ImGui::Separator();
+
 	if (ExtraStages::StageCount() == 0 && StageLibrary::Count() == 0)
 	{
-		ImGui::BeginChild("##noports", ImVec2(0.0f, Ui::Scaled(kPortedHeight)), false);
-		ImGui::TextDisabled(Tr("None yet."));
-		ImGui::EndChild();
+		UiText::Muted("None yet.");
 		return;
 	}
-
-	DrawRoom();
-
-	const bool advanced = g_modVals.advancedStages != 0;
-
-	if (!ImGui::BeginTable("##stageports", advanced ? 8 : 4,
-		ImGuiTableFlags_Borders | ImGuiTableFlags_RowBg | ImGuiTableFlags_SizingStretchProp |
-		ImGuiTableFlags_ScrollY, ImVec2(0.0f, Ui::Scaled(kPortedHeight))))
-	{
-		return;
-	}
-
-	ImGui::TableSetupColumn(Tr("Stage"), ImGuiTableColumnFlags_WidthFixed, Ui::Scaled(kNumberColumn));
-	ImGui::TableSetupColumn(Tr("Name"), ImGuiTableColumnFlags_WidthStretch, 0.0f);
-	ImGui::TableSetupColumn(Tr("Enabled"), ImGuiTableColumnFlags_WidthFixed,
-		Ui::Scaled(kInGameColumn));
-	if (advanced)
-	{
-		ImGui::TableSetupColumn(Tr("Colour"), ImGuiTableColumnFlags_WidthFixed,
-			Ui::Scaled(kInGameColumn));
-		ImGui::TableSetupColumn(Tr("Brightness"), ImGuiTableColumnFlags_WidthFixed,
-			Ui::Scaled(kStepperColumn));
-		ImGui::TableSetupColumn(Tr("Glow"), ImGuiTableColumnFlags_WidthFixed,
-			Ui::Scaled(kStepperColumn));
-		ImGui::TableSetupColumn(Tr("Size"), ImGuiTableColumnFlags_WidthFixed,
-			Ui::Scaled(kStepperColumn));
-	}
-
-	ImGui::TableSetupColumn("", ImGuiTableColumnFlags_WidthFixed, Ui::Scaled(kPortedActionColumn));
-	ImGui::TableSetupScrollFreeze(0, 1);
-	ImGui::TableHeadersRow();
 
 	std::vector<Listed> rows;
 	Gather(rows);
 
-	const int playing = ExtraStages::LoadedStage();
+	int gameCount = 0;
+	int addedCount = 0;
 
 	for (const Listed& row : rows)
 	{
-		ImGui::PushID(row.key);
-		ImGui::TableNextRow();
-
-		const bool inMatch = row.slot >= 0 && row.slot == playing;
-
-		ImGui::TableNextColumn();
-
-		if (row.slot >= 0)
-			ImGui::Text("%d", row.slot);
-		else
-			ImGui::TextDisabled("-");
-
-		ImGui::TableNextColumn();
-
-		const bool renaming = row.yours && row.id == m_renaming;
-
-		if (renaming)
-			DrawRename(row.id);
-		else if (inMatch)
-			ImGui::TextColored(kPlayingText, "%s", row.name.c_str());
-		else
-			ImGui::TextUnformatted(row.name.c_str());
-
-		if (!renaming && ImGui::IsItemHovered())
-			ImGui::SetTooltip("%s", row.from.c_str());
-
-		ImGui::TableNextColumn();
-
-		bool shown = row.shown;
-
-		ImGui::BeginDisabled(!row.yours || StageImport::IsBusy());
-
-		if (ImGui::Checkbox("##ingame", &shown))
-			StageImport::SetInGame(row.id, shown);
-
-		ImGui::EndDisabled();
-
-		if (advanced)
-			DrawTuning(row.key, row.slot);
-
-		ImGui::TableNextColumn();
-
 		if (row.yours)
-		{
-			ImGui::BeginDisabled(StageImport::IsBusy());
-
-			if (ImGui::SmallButton(TrLabel("Rename")))
-				BeginRename(row.id, row.name);
-
-			if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
-				ImGui::SetTooltip(Tr("Changes the name the stage list shows.\nThe game's stage select picks it up after a restart."));
-
-			ImGui::SameLine();
-			AdvancedButton(row.id, row.slot, row.name);
-			ImGui::SameLine();
-
-			if (ImGui::SmallButton(TrLabel("Remove")))
-				StageImport::Remove(row.id);
-
-			ImGui::EndDisabled();
-			ImGui::SameLine();
-		}
-
-		if (!row.yours)
-		{
-			ImGui::BeginDisabled(StageImport::IsBusy());
-			AdvancedButton(row.slot, row.slot, row.name);
-			ImGui::EndDisabled();
-			ImGui::SameLine();
-		}
-
-		if (row.replaced)
-		{
-			ImGui::BeginDisabled(StageImport::IsBusy());
-
-			if (ImGui::SmallButton(TrLabel("Restore")))
-				StageImport::Restore(row.slot);
-
-			ImGui::EndDisabled();
-
-			if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
-				ImGui::SetTooltip(Tr("Deletes Mods\\bg\\bg%03d, so UNI2's stage comes back."), row.slot);
-
-			ImGui::SameLine();
-		}
-
-		const BgGrade::Grade grade = BgGrade::Of(row.key);
-		const BgGrade::Grade untouched = BgGrade::DefaultOf(row.key);
-		const bool moved = row.slot >= 0 && StagePlacement::Edited(row.slot);
-
-		ImGui::BeginDisabled(grade.contrast == untouched.contrast
-			&& BgGrade::GlowOf(row.key) == BgGrade::DefaultGlowOf(row.key) && !moved);
-
-		if (ImGui::SmallButton(TrLabel("Default")))
-		{
-			BgGrade::Forget(row.key);
-
-			if (moved)
-				StagePlacement::Forget(row.slot);
-		}
-
-		ImGui::EndDisabled();
-		ImGui::PopID();
+			++addedCount;
+		else
+			++gameCount;
 	}
 
-	ImGui::EndTable();
+	ImGui::SetNextItemWidth(Ui::Scaled(200.0f));
+	ImGui::InputTextWithHint("##stagesearch", Tr("Search stages"), m_search, sizeof(m_search));
 
-	if (StageObjects::Loads() == 0)
-		return;
+	char allLabel[48] = {};
+	char gameLabel[48] = {};
+	char addedLabel[48] = {};
+	sprintf_s(allLabel, "%s (%d)###stAll", Tr("All"), static_cast<int>(rows.size()));
+	sprintf_s(gameLabel, "UNI2 (%d)###stUni2", gameCount);
+	sprintf_s(addedLabel, "%s (%d)###stAdded", Tr("Added"), addedCount);
 
-	if (StageObjects::Failures() == 0)
-		UiText::Muted("Object layer: %s", StageObjects::StatusText());
-	else
-		UiText::Warn("Object layer: %s", StageObjects::StatusText());
+	ImGui::SameLine();
+	if (DrawFilterPill(allLabel, m_filterMode == FilterMode::All))
+		m_filterMode = FilterMode::All;
+
+	ImGui::SameLine();
+	if (DrawFilterPill(gameLabel, m_filterMode == FilterMode::Game))
+		m_filterMode = FilterMode::Game;
+
+	ImGui::SameLine();
+	if (DrawFilterPill(addedLabel, m_filterMode == FilterMode::Added))
+		m_filterMode = FilterMode::Added;
+
+	ImGui::SameLine();
+	UiText::Muted("%d/%d stages.", StageLibrary::Total(), BgCeiling::Numbers());
+
+	const int budget = StageLibrary::SlotBudget();
+
+	if (StageLibrary::ShownCount() >= budget)
+		UiText::Warn("The picker is full at %d stage(s). Untick one to make room.", budget);
+
+	std::vector<const Listed*> filtered;
+	filtered.reserve(rows.size());
+
+	for (const Listed& row : rows)
+	{
+		if (m_filterMode == FilterMode::Game && row.yours)
+			continue;
+
+		if (m_filterMode == FilterMode::Added && !row.yours)
+			continue;
+
+		if (!ContainsNoCase(row.name, m_search) && !ContainsNoCase(row.from, m_search))
+			continue;
+
+		filtered.push_back(&row);
+	}
+
+	const Listed* selectedRow = nullptr;
+
+	for (const Listed* row : filtered)
+	{
+		if (row->key == m_selectedKey)
+		{
+			selectedRow = row;
+			break;
+		}
+	}
+
+	if (selectedRow == nullptr && !filtered.empty())
+	{
+		selectedRow = filtered.front();
+		m_selectedKey = selectedRow->key;
+	}
+
+	ImGui::Spacing();
+
+	const float restartReserve = StageImport::NeedsRestart() ? Ui::Scaled(52.0f) : 0.0f;
+	const float bodyHeight = (std::max)(Ui::Scaled(240.0f),
+		ImGui::GetContentRegionAvail().y - restartReserve);
+	const int playing = ExtraStages::LoadedStage();
+
+	if (ImGui::BeginChild("##stagelist", ImVec2(Ui::Scaled(kStageSidebarWidth), bodyHeight), ImGuiChildFlags_Borders))
+	{
+		if (filtered.empty())
+		{
+			UiText::Muted("No stages match the current filter.");
+		}
+		else
+		{
+			const ImVec2 thumb = Ui::Scaled(kStageThumbW, kStageThumbH);
+			const float wrap = (std::max)(Ui::Scaled(100.0f),
+				ImGui::GetContentRegionAvail().x - thumb.x - Ui::Scaled(20.0f));
+
+			for (const Listed* row : filtered)
+			{
+				const bool selected = row->key == m_selectedKey;
+				const bool inMatch = row->slot >= 0 && row->slot == playing;
+
+				ImGui::PushID(row->key);
+
+				if (ListRow::Begin(selected, thumb.y))
+					m_selectedKey = row->key;
+
+				ImDrawList* const draw = ImGui::GetWindowDrawList();
+				const ImVec2 corner = ImGui::GetCursorScreenPos();
+				const ImVec2 bottomRight(corner.x + thumb.x, corner.y + thumb.y);
+
+				draw->AddRectFilled(corner, bottomRight, kStageThumbBackdrop, Ui::Scaled(kStageRounding));
+
+				if (!m_thumbs.Draw(draw, row->key, row->slot, row->id, row->yours, row->replaced, corner, thumb, false))
+					DrawThumbFallback(draw, corner, bottomRight, row->slot, row->key);
+
+				draw->AddRect(corner, bottomRight,
+					ImGui::GetColorU32(inMatch ? ModStyle::kAccent : ModStyle::kCardEdge),
+					Ui::Scaled(kStageRounding));
+				ImGui::Dummy(thumb);
+
+				ImGui::SameLine();
+
+				char detail[96] = {};
+
+				if (row->slot >= 0)
+				{
+					sprintf_s(detail, "#%d  %s%s", row->slot,
+						row->yours ? (row->shown ? "" : "off - ") : (row->replaced ? "replaced - " : "UNI2"),
+						inMatch ? "  [Live]" : "");
+				}
+				else
+				{
+					sprintf_s(detail, "%s", Tr("Off"));
+				}
+
+				ListRow::Texts(row->name.c_str(), detail, wrap);
+
+				if (ImGui::BeginPopup(ListRow::kMenu))
+				{
+					m_selectedKey = row->key;
+
+					if (row->yours)
+					{
+						bool shown = row->shown;
+
+						if (ImGui::MenuItem(TrLabel("Enabled"), nullptr, shown, !StageImport::IsBusy()))
+							StageImport::SetInGame(row->id, !shown);
+
+						if (ImGui::MenuItem(TrLabel("Rename"), nullptr, false, !StageImport::IsBusy()))
+							BeginRename(row->id, row->name);
+					}
+
+					if (ImGui::MenuItem(TrLabel("Advanced"), nullptr, false, !StageImport::IsBusy()))
+						ShowFields(row->yours ? row->id : row->slot, row->slot, row->name);
+
+					if (row->replaced && ImGui::MenuItem(TrLabel("Restore"), nullptr, false, !StageImport::IsBusy()))
+						StageImport::Restore(row->slot);
+
+					if (row->yours && ImGui::MenuItem(TrLabel("Remove"), nullptr, false, !StageImport::IsBusy()))
+						StageImport::Remove(row->id);
+
+					ImGui::EndPopup();
+				}
+
+				ImGui::PopID();
+			}
+		}
+	}
+
+	ImGui::EndChild();
+	ImGui::SameLine();
+
+	if (ImGui::BeginChild("##stagedetail", ImVec2(0.0f, bodyHeight), ImGuiChildFlags_Borders))
+	{
+		if (selectedRow == nullptr)
+		{
+			UiText::Muted("Pick a stage on the left.");
+		}
+		else
+		{
+			const Listed& row = *selectedRow;
+			const bool inMatch = row.slot >= 0 && row.slot == playing;
+			const ImVec2 previewBox = Ui::Scaled(kStagePreviewW, kStagePreviewH);
+
+			ImGui::PushID(row.key);
+
+			ImDrawList* const draw = ImGui::GetWindowDrawList();
+			const ImVec2 corner = ImGui::GetCursorScreenPos();
+			const ImVec2 bottomRight(corner.x + previewBox.x, corner.y + previewBox.y);
+
+			draw->AddRectFilled(corner, bottomRight, kStageThumbBackdrop, Ui::Scaled(6.0f));
+
+			if (!m_thumbs.Draw(draw, row.key, row.slot, row.id, row.yours, row.replaced, corner, previewBox, true))
+				DrawThumbFallback(draw, corner, bottomRight, row.slot, row.key);
+
+			draw->AddRect(corner, bottomRight,
+				ImGui::GetColorU32(inMatch ? ModStyle::kAccent : ModStyle::kCardEdge),
+				Ui::Scaled(6.0f));
+			ImGui::Dummy(previewBox);
+
+			ImGui::SameLine(0.0f, Ui::Scaled(14.0f));
+			ImGui::BeginGroup();
+
+			const bool renaming = row.yours && row.id == m_renaming;
+
+			if (renaming)
+			{
+				DrawRename(row.id);
+			}
+			else
+			{
+				BoldText::Draw(draw, ImGui::GetCursorScreenPos(),
+					ImGui::GetColorU32(inMatch ? kPlayingText : ModStyle::kText), row.name.c_str());
+				ImGui::Dummy(BoldText::Size(row.name.c_str()));
+			}
+
+			if (row.slot >= 0)
+				UiText::Muted("Stage #%d - %s", row.slot, row.from.c_str());
+			else
+				UiText::Muted("%s", row.from.c_str());
+
+			if (inMatch)
+				UiText::Good("Currently loaded in battle.");
+
+			ImGui::Spacing();
+
+			if (row.yours)
+			{
+				bool shown = row.shown;
+				ImGui::BeginDisabled(StageImport::IsBusy());
+
+				if (ImGui::Checkbox(TrLabel("Enabled in stage select"), &shown))
+					StageImport::SetInGame(row.id, shown);
+
+				ImGui::EndDisabled();
+				ImGui::Spacing();
+			}
+
+			ImGui::BeginDisabled(StageImport::IsBusy());
+			AdvancedButton(row.yours ? row.id : row.slot, row.slot, row.name);
+
+			if (row.yours)
+			{
+				ImGui::SameLine();
+
+				if (ImGui::SmallButton(TrLabel("Rename")))
+					BeginRename(row.id, row.name);
+
+				if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
+					ImGui::SetTooltip(Tr("Changes the name the stage list shows.\nThe game's stage select picks it up after a restart."));
+
+				ImGui::SameLine();
+
+				if (ImGui::SmallButton(TrLabel("Remove")))
+					StageImport::Remove(row.id);
+			}
+
+			if (row.replaced)
+			{
+				ImGui::SameLine();
+
+				if (ImGui::SmallButton(TrLabel("Restore")))
+					StageImport::Restore(row.slot);
+
+				if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
+					ImGui::SetTooltip(Tr("Deletes Mods\\bg\\bg%03d, so UNI2's stage comes back."), row.slot);
+			}
+
+			ImGui::EndDisabled();
+
+			const BgGrade::Grade grade = BgGrade::Of(row.key);
+			const BgGrade::Grade untouched = BgGrade::DefaultOf(row.key);
+			const bool moved = row.slot >= 0 && StagePlacement::Edited(row.slot);
+
+			ImGui::SameLine();
+			ImGui::BeginDisabled(grade.contrast == untouched.contrast
+				&& BgGrade::GlowOf(row.key) == BgGrade::DefaultGlowOf(row.key) && !moved);
+
+			if (ImGui::SmallButton(TrLabel("Default")))
+			{
+				BgGrade::Forget(row.key);
+
+				if (moved)
+					StagePlacement::Forget(row.slot);
+			}
+
+			ImGui::EndDisabled();
+
+			ImGui::Spacing();
+			ImGui::SeparatorText(Tr("Colour and size"));
+			DrawTuning(row.key, row.slot);
+
+			ImGui::EndGroup();
+			ImGui::PopID();
+
+			ImGui::Spacing();
+			ImGui::Separator();
+			DrawRoom();
+
+			if (StageObjects::Loads() != 0)
+			{
+				if (StageObjects::Failures() == 0)
+					UiText::Muted("Object layer: %s", StageObjects::StatusText());
+				else
+					UiText::Warn("Object layer: %s", StageObjects::StatusText());
+			}
+		}
+	}
+
+	ImGui::EndChild();
 }
 
 void StagesPanel::BeginRename(int id, const std::string& name)

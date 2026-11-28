@@ -1485,6 +1485,12 @@
     <ClCompile Include="src\Overlay\Widgets\ComboNav.cpp">
       <Filter>Overlay\Widgets</Filter>
     </ClCompile>
+    <ClCompile Include="src\Overlay\Widgets\CharaArtThumbnails.cpp">
+      <Filter>Overlay\Widgets</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Overlay\Widgets\StageThumbnails.cpp">
+      <Filter>Overlay\Widgets</Filter>
+    </ClCompile>
     <ClCompile Include="src\Overlay\Widgets\PaletteThumbnails.cpp">
       <Filter>Overlay\Widgets</Filter>
     </ClCompile>
@@ -1519,6 +1525,9 @@
       <Filter>Overlay\Windows</Filter>
     </ClCompile>
     <ClCompile Include="src\Overlay\Windows\PaletteLibraryWindow.cpp">
+      <Filter>Overlay\Windows</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Overlay\Windows\ReplaysWindow.cpp">
       <Filter>Overlay\Windows</Filter>
     </ClCompile>
     <ClCompile Include="src\Overlay\Windows\DebugWindow.cpp">
@@ -2235,9 +2244,6 @@
     <ClCompile Include="src\Overlay\Panels\NetworkPalettePanel.cpp">
       <Filter>Overlay\Panels</Filter>
     </ClCompile>
-    <ClCompile Include="src\Overlay\Panels\ReplayPanel.cpp">
-      <Filter>Overlay\Panels</Filter>
-    </ClCompile>
     <ClCompile Include="src\Overlay\Panels\TrainingPanel.cpp">
       <Filter>Overlay\Panels</Filter>
     </ClCompile>
@@ -2291,6 +2297,21 @@
     </ClCompile>
     <ClCompile Include="src\Overlay\Widgets\ListRow.cpp">
       <Filter>Overlay\Widgets</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Overlay\Windows\NativePaletteWindow.cpp">
+      <Filter>Overlay\Windows</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Overlay\Windows\PlayerCardWindow.cpp">
+      <Filter>Overlay\Windows</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Game\Files\ModOptions.cpp">
+      <Filter>Game\Files</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Addons\AddonSettings.cpp">
+      <Filter>Addons</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Overlay\Panels\AddonDetails.cpp">
+      <Filter>Overlay\Panels</Filter>
     </ClCompile>
     <ClCompile Include="src\Game\Audio\ThemeFile.cpp">
       <Filter>Game\Audio</Filter>
@@ -3629,6 +3650,12 @@
     <ClInclude Include="src\Overlay\Widgets\ComboNav.h">
       <Filter>Overlay\Widgets</Filter>
     </ClInclude>
+    <ClInclude Include="src\Overlay\Widgets\CharaArtThumbnails.h">
+      <Filter>Overlay\Widgets</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Overlay\Widgets\StageThumbnails.h">
+      <Filter>Overlay\Widgets</Filter>
+    </ClInclude>
     <ClInclude Include="src\Overlay\Widgets\PaletteThumbnails.h">
       <Filter>Overlay\Widgets</Filter>
     </ClInclude>
@@ -3663,6 +3690,9 @@
       <Filter>Overlay\Windows</Filter>
     </ClInclude>
     <ClInclude Include="src\Overlay\Windows\PaletteLibraryWindow.h">
+      <Filter>Overlay\Windows</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Overlay\Windows\ReplaysWindow.h">
       <Filter>Overlay\Windows</Filter>
     </ClInclude>
     <ClInclude Include="src\Game\Customize\PlayerCard.h">
@@ -4511,9 +4541,6 @@
     <ClInclude Include="src\Overlay\Panels\NetworkPalettePanel.h">
       <Filter>Overlay\Panels</Filter>
     </ClInclude>
-    <ClInclude Include="src\Overlay\Panels\ReplayPanel.h">
-      <Filter>Overlay\Panels</Filter>
-    </ClInclude>
     <ClInclude Include="src\Overlay\Panels\TrainingPanel.h">
       <Filter>Overlay\Panels</Filter>
     </ClInclude>
@@ -4528,6 +4555,21 @@
     </ClInclude>
     <ClInclude Include="src\Overlay\Widgets\ListRow.h">
       <Filter>Overlay\Widgets</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Overlay\Windows\NativePaletteWindow.h">
+      <Filter>Overlay\Windows</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Overlay\Windows\PlayerCardWindow.h">
+      <Filter>Overlay\Windows</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Game\Files\ModOptions.h">
+      <Filter>Game\Files</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Addons\AddonSettings.h">
+      <Filter>Addons</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Overlay\Panels\AddonDetails.h">
+      <Filter>Overlay\Panels</Filter>
     </ClInclude>
     <ClInclude Include="src\Game\Audio\ThemeFile.h">
       <Filter>Game\Audio</Filter>

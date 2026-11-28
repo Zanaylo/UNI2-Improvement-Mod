@@ -2,17 +2,23 @@
 
 #include "Overlay/Framework/IWindow.h"
 
+struct IDirect3DTexture9;
+
 class MainWindow : public IWindow
 {
 public:
 	MainWindow(const std::string& title, bool closable, ImGuiWindowFlags windowFlags = 0);
+	~MainWindow() override;
 
 protected:
 	void Draw() override;
 	bool GrowsToFitContent() const override { return true; }
 	void BeforeDraw() override;
+	void OnClosed() override;
 
 private:
+	void EnsureLogo();
+	void ReleaseLogo();
 	void DrawPlayerCount();
 	void DrawSteamFolderWarning();
 	void DrawGameBuildWarning();
@@ -32,6 +38,7 @@ private:
 	void DrawSoundSection();
 	void DrawSubtitlesSection();
 	void DrawOnlineSection();
+	void DrawReplaysSection();
 	void DrawPerformanceSection();
 	void DrawPatchSection();
 	void DrawThemeSection();
@@ -39,4 +46,7 @@ private:
 	void DrawModsSection();
 	void DrawPalettesSection();
 	void DrawMiscSection();
+
+	IDirect3DTexture9* m_logo = nullptr;
+	bool m_logoTried = false;
 };

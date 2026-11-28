@@ -26,6 +26,7 @@ struct Character
 };
 
 std::map<int, Character> g_characters;
+std::map<int, Character> g_companions;
 
 int DistinctRows(const std::vector<uint8_t>& rows, int stored)
 {
@@ -63,44 +64,56 @@ bool Parse(const std::vector<uint8_t>& data, Character& out)
 	return true;
 }
 
-const Character* Find(int chara)
+const Character* Find(const std::map<int, Character>& table, int chara)
 {
-	const auto found = g_characters.find(chara);
-	if (found == g_characters.end() || found->second.count == 0)
+	const auto found = table.find(chara);
+	if (found == table.end() || found->second.count == 0)
 		return nullptr;
 
 	return &found->second;
 }
 
-}
-
-bool StockPalettes::Load(int chara)
+bool LoadFile(std::map<int, Character>& table, int chara, const char* pattern, bool quiet = false)
 {
 	if (chara < 0 || chara >= CharaTables::GetCharaCount())
 		return false;
 
-	if (g_characters.find(chara) != g_characters.end())
-		return g_characters[chara].count > 0;
+	if (table.find(chara) != table.end())
+		return table[chara].count > 0;
 
-	Character& character = g_characters[chara];
+	Character& character = table[chara];
 
 	char file[32] = {};
-	sprintf_s(file, "chr%03d.pal", chara);
+	sprintf_s(file, pattern, chara);
 
 	std::vector<uint8_t> data;
 
 	if (!DataArchive::Read(kFolder, file, data) || !Parse(data, character))
 	{
-		LOG("coloredit: %s could not be read", file);
+		if (!quiet)
+			LOG("coloredit: %s could not be read", file);
+
 		return false;
 	}
 
 	return true;
 }
 
+}
+
+bool StockPalettes::Load(int chara)
+{
+	return LoadFile(g_characters, chara, "chr%03d.pal");
+}
+
+bool StockPalettes::LoadCompanion(int chara)
+{
+	return LoadFile(g_companions, chara, "chr%03d_p1.pal", true);
+}
+
 int StockPalettes::GetCount(int chara)
 {
-	const Character* const character = Find(chara);
+	const Character* const character = Find(g_characters, chara);
 	if (character == nullptr)
 		return 0;
 
@@ -109,7 +122,16 @@ int StockPalettes::GetCount(int chara)
 
 const uint8_t* StockPalettes::GetRow(int chara, int palette)
 {
-	const Character* const character = Find(chara);
+	const Character* const character = Find(g_characters, chara);
+	if (character == nullptr || palette < 0 || palette >= character->count)
+		return nullptr;
+
+	return character->rows.data() + static_cast<size_t>(palette) * kRowBytes;
+}
+
+const uint8_t* StockPalettes::GetCompanionRow(int chara, int palette)
+{
+	const Character* const character = Find(g_companions, chara);
 	if (character == nullptr || palette < 0 || palette >= character->count)
 		return nullptr;
 
@@ -118,14 +140,14 @@ const uint8_t* StockPalettes::GetRow(int chara, int palette)
 
 int StockPalettes::GetStoredCount(int chara)
 {
-	const Character* const character = Find(chara);
+	const Character* const character = Find(g_characters, chara);
 
 	return character == nullptr ? 0 : character->stored;
 }
 
 const uint8_t* StockPalettes::GetStoredRows(int chara)
 {
-	const Character* const character = Find(chara);
+	const Character* const character = Find(g_characters, chara);
 
 	return character == nullptr ? nullptr : character->rows.data();
 }

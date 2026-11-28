@@ -4,6 +4,8 @@
 #include "Core/info.h"
 #include "Core/Config/interfaces.h"
 #include "Overlay/Windows/DebugWindow.h"
+#include "Overlay/Windows/NativePaletteWindow.h"
+#include "Overlay/Windows/PlayerCardWindow.h"
 #include "Overlay/Windows/DummyScriptGuideWindow.h"
 #include "Overlay/Windows/FrameMeterLegendWindow.h"
 #include "Overlay/Windows/HitboxLegendWindow.h"
@@ -20,6 +22,7 @@
 #include "Overlay/Windows/StagesWindow.h"
 #include "Overlay/Windows/PatchWindow.h"
 #include "Overlay/Windows/NetplayWindow.h"
+#include "Overlay/Windows/ReplaysWindow.h"
 #include "Overlay/Windows/PerformanceWindow.h"
 #include "Overlay/Windows/PlayerControlWindow.h"
 #include "Overlay/Windows/ThemeWindow.h"
@@ -68,9 +71,15 @@ WindowContainer::WindowContainer()
 
 	m_windows[WindowType_PaletteLibrary] = std::make_unique<PaletteLibraryWindow>("Palette library", true);
 
+	m_windows[WindowType_NativePalette] = std::make_unique<NativePaletteWindow>("Native Palette", true);
+
+	m_windows[WindowType_PlayerCard] = std::make_unique<PlayerCardWindow>("Player Card", true);
+
 	m_windows[WindowType_Performance] = std::make_unique<PerformanceWindow>("Performance editor", true);
 
 	m_windows[WindowType_Netplay] = std::make_unique<NetplayWindow>("Netplay", true);
+
+	m_windows[WindowType_Replays] = std::make_unique<ReplaysWindow>("Replays", true);
 
 	m_windows[WindowType_Music] = std::make_unique<MusicWindow>("Music", true);
 
@@ -87,7 +96,7 @@ WindowContainer::WindowContainer()
 
 	m_windows[WindowType_Mods] = std::make_unique<ModsWindow>("Mods", true);
 
-	m_windows[WindowType_Misc] = std::make_unique<MiscWindow>("Misc", true);
+	m_windows[WindowType_Misc] = std::make_unique<MiscWindow>("Character art", true);
 
 	if (!ScreenDirector::kOnHold)
 		m_windows[WindowType_Theme] = std::make_unique<ThemeWindow>("Theme", true);

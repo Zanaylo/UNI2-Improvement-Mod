@@ -17,6 +17,7 @@ private:
 	void Refresh(int index);
 
 	void DrawAbout(const ModPacks::Pack& pack);
+	bool DrawOptions(int index, const ModPacks::Pack& pack);
 	bool DrawProblems(int index, const ModPacks::Pack& pack, char* status, int statusSize);
 	bool DrawIssue(const ModRules::Issue& issue);
 	void DrawStages(int index, const ModPacks::Pack& pack, char* status, int statusSize);

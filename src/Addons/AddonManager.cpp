@@ -50,6 +50,21 @@ constexpr const char* kConfigSection = "Addons";
 constexpr const char* kOrderKey = "Order";
 constexpr const char* kOffKey = "Off";
 constexpr int kListBytes = 32768;
+const char* const kPreviewNames[] = { "preview.png", "preview.jpg", "preview.jpeg" };
+
+std::string FindPreview(const std::string& folder)
+{
+	for (const char* name : kPreviewNames)
+	{
+		const std::string candidate = folder + "\\" + name;
+		const DWORD attributes = GetFileAttributesA(candidate.c_str());
+
+		if (attributes != INVALID_FILE_ATTRIBUTES && (attributes & FILE_ATTRIBUTE_DIRECTORY) == 0)
+			return candidate;
+	}
+
+	return std::string();
+}
 
 struct NativeCallback
 {
@@ -601,6 +616,7 @@ void Discover(const std::string& root)
 
 		AddonManager::Record record;
 		record.folder = folder;
+		record.preview = FindPreview(folder);
 		record.manifest = AddonManifest::Parse(std::string(bytes.begin(), bytes.end()), found.cFileName);
 		g_records.push_back(std::move(record));
 	}
@@ -941,6 +957,17 @@ int AddonManager::LoadedCount()
 const std::vector<AddonManager::Record>& AddonManager::All()
 {
 	return g_records;
+}
+
+const AddonManager::Record* AddonManager::Find(const std::string& id)
+{
+	for (const Record& record : g_records)
+	{
+		if (TextList::SameNoCase(record.manifest.id, id))
+			return &record;
+	}
+
+	return nullptr;
 }
 
 const std::vector<std::string>& AddonManager::EnabledFolders()

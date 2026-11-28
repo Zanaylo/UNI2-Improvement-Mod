@@ -32,19 +32,23 @@ void CoverArt::Release()
 
 void CoverArt::Draw(CoverPaths::Kind kind, const std::string& name, const ImVec2& box)
 {
-	const std::string& path = PathOf(kind, name);
-	const int longest = static_cast<int>(std::max(box.x, box.y) + 0.5f);
+	DrawFile(PathOf(kind, name), name, box);
+}
+
+void CoverArt::DrawFile(const std::string& path, const std::string& fallbackName, const ImVec2& box)
+{
+	const int longest = static_cast<int>((std::max)(box.x, box.y) + 0.5f);
 	ImTextureID texture = {};
 	int width = 0;
 	int height = 0;
 
 	if (path.empty() || !m_images.Get(HandleOf(path, longest), texture, width, height) || width <= 0 || height <= 0)
 	{
-		DrawPlaceholder(name, box);
+		DrawPlaceholder(fallbackName, box);
 		return;
 	}
 
-	const float scale = std::min(box.x / width, box.y / height);
+	const float scale = (std::min)(box.x / width, box.y / height);
 	const ImVec2 size(width * scale, height * scale);
 	const ImVec2 corner = ImGui::GetCursorScreenPos();
 	const ImVec2 at(corner.x + (box.x - size.x) * 0.5f, corner.y + (box.y - size.y) * 0.5f);

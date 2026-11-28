@@ -2,6 +2,7 @@
 
 #include "Overlay/Widgets/UiScale.h"
 
+#include "Core/Config/Features.h"
 #include "Core/Config/Hotkeys.h"
 #include "Core/Config/Settings.h"
 #include "Core/Config/interfaces.h"
@@ -21,6 +22,7 @@
 #include "Overlay/Framework/WindowManager.h"
 #include "Overlay/Panels/GraphicsPanel.h"
 #include "Overlay/Panels/ModulesPanel.h"
+#include "Overlay/Panels/PalettesPanel.h"
 #include "Overlay/Panels/ProfilesPanel.h"
 #include "Overlay/Widgets/LanguageCombo.h"
 #include "Overlay/Widgets/UiText.h"
@@ -226,6 +228,12 @@ void DrawConfigSection()
 	if (ImGui::BeginTabItem(TrLabel("Hud")))
 	{
 		DrawHudTab();
+		ImGui::EndTabItem();
+	}
+
+	if (Features::Shows(FeatureCatalog::Id_Palettes) && ImGui::BeginTabItem(TrLabel("Palette")))
+	{
+		PalettesPanel::DrawSettings();
 		ImGui::EndTabItem();
 	}
 

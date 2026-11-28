@@ -30,6 +30,8 @@ BEGIN
     END
 END
 
+MIKA_PNG RCDATA "modloader/mika.png"
+
 #ifdef UNI2_IM_FULL_EMBEDS
 #include "basepals.rc"
 #include "packs.rc"

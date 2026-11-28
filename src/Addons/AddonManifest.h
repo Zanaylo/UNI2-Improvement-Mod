@@ -1,5 +1,7 @@
 #pragma once
 
+#include "Addons/AddonSettings.h"
+
 #include <string>
 #include <vector>
 
@@ -15,6 +17,7 @@ struct AddonManifest
 	std::string url;
 	std::string assets;
 	std::vector<std::string> modules;
+	std::vector<AddonSetting> settings;
 
 	static AddonManifest Parse(const std::string& text, const std::string& fallbackId);
 	bool IsLua() const { return !entry.empty(); }

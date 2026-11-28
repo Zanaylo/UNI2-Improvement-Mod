@@ -1324,3 +1324,79 @@ Pick the music to add	Escolha a música para adicionar	Elige la música para agr
 The track was added, but not to the soundpack.	A música foi adicionada, mas não ao soundpack.	El tema se agregó, pero no al soundpack.
 Track added to the soundpack. It plays once it is ready.	Música adicionada ao soundpack. Ela toca assim que ficar pronta.	Tema agregado al soundpack. Suena en cuanto esté listo.
 Track added. It plays once it is ready.	Música adicionada. Ela toca assim que ficar pronta.	Tema agregado. Suena en cuanto esté listo.
+%d file(s) - always on, always first	%d arquivo(s) - sempre ligado, sempre primeiro	%d archivo(s) - siempre activado, siempre primero
+Loaded.	Carregado.	Cargado.
+Off.	Desligado.	Desactivado.
+On.	Ligado.	Activado.
+Open the add-on's page	Abrir a página do add-on	Abrir la página del add-on
+Palettes, native colour slots and your Player Card.	Paletas, slots de cor do jogo e seu Player Card.	Paletas, slots de color del juego y tu Player Card.
+Pick a mod or add-on in the list to see its details.	Escolha um mod ou add-on na lista para ver os detalhes.	Elige un mod o add-on de la lista para ver sus detalles.
+Reload Lua	Recarregar Lua	Recargar Lua
+Restart the game to apply this add-on.	Reinicie o jogo para aplicar este add-on.	Reinicia el juego para aplicar este add-on.
+Settings	Configurações	Configuración
+The game's own colour slots from Customize.	Os slots de cor do próprio jogo em Customize.	Los slots de color propios del juego en Customize.
+The old palette list, kept for older files.	Lista antiga de paletas, mantida para arquivos antigos.	Lista anterior de paletas, conservada para archivos antiguos.
+The palette each player wears, the editor and the library.	Paleta de cada jogador, editor e biblioteca.	Paleta de cada jugador, editor y biblioteca.
+Turn off	Desligar	Desactivar
+Turn on	Ligar	Activar
+Your title, plate and card layers.	Título, placa e camadas do seu cartão.	Título, placa y capas de tu tarjeta.
+error	erro	error
+loaded	carregado	cargado
+off	desligado	desactivado
+on	ligado	activado
+%d palette(s)	%d paleta(s)	%d paleta(s)
+BasePal	BasePal	BasePal
+Character render	Render do personagem	Render del personaje
+Character sprite unavailable.	Sprite do personagem indisponível.	Sprite del personaje no disponible.
+Edit character colours live, import or export PNGs, and save palettes.	Edite as cores do personagem ao vivo, importe ou exporte PNGs e salve paletas.	Edita los colores del personaje en vivo, importa o exporta PNG y guarda paletas.
+Pick a character on the left.	Escolha um personagem à esquerda.	Elige un personaje a la izquierda.
+%d of %d replays	%d de %d replays	%d de %d repeticiones
+%d of %d sounds	%d de %d sons	%d de %d sonidos
+%d replay file(s) saved.	%d arquivo(s) de replay salvo(s).	%d archivo(s) de repetición guardado(s).
+%d replays	%d replays	%d repeticiones
+%d sounds	%d sons	%d sonidos
+%u KB	%u KB	%u KB
+%u KB  [%s]	%u KB  [%s]	%u KB  [%s]
+Actions	Ações	Acciones
+All	Todos	Todos
+All groups	Todos os grupos	Todos los grupos
+Announcers	Narradores	Narradores
+Any character	Qualquer personagem	Cualquier personaje
+Browse, search, watch and export saved replay files.	Navegue, pesquise, assista e exporte arquivos de replay salvos.	Explora, busca, mira y exporta archivos de repeticiones guardadas.
+Double-click a sound to play it. Right-click a sound or character for more options.	Clique duas vezes em um som para reproduzi-lo. Clique com o botão direito em um som ou personagem para mais opções.	Haz doble clic en un sonido para reproducirlo. Haz clic derecho en un sonido o personaje para más opciones.
+No replays match the current filters.	Nenhum replay corresponde aos filtros atuais.	Ninguna repetición coincide con los filtros actuales.
+Not while a match is running.	Indisponível durante uma partida.	No disponible durante una partida.
+Only replaced	Somente substituídos	Solo reemplazados
+Open pack folder	Abrir pasta do pacote	Abrir carpeta del paquete
+Pick a character on the left, stay on Voices for voice lines or switch to Sound effects for shared effects, then press New on any line to replace it. Your first change asks you to name a pack, and later changes go into the same pack.	Escolha um personagem à esquerda, fique em Vozes para falas ou mude para Efeitos sonoros para efeitos compartilhados e clique em Novo em qualquer linha para substituir. A primeira alteração pede um nome para o pacote, e as seguintes vão para o mesmo pacote.	Elige un personaje a la izquierda, quédate en Voces para las líneas de voz o cambia a Efectos de sonido para los efectos compartidos, y pulsa Nuevo en cualquier línea para reemplazarla. El primer cambio pide un nombre para el paquete y los siguientes se guardan en el mismo.
+Player	Jogador	Jugador
+Player 1	Jogador 1	Jugador 1
+Player 2	Jogador 2	Jugador 2
+Plays this file right away, the same way the game's Replay list does, with both player names. It does not use a slot or change REP-DATA.	Reproduz este arquivo na hora, como na lista de replays do jogo, com o nome dos dois jogadores. Não ocupa espaço nem altera o REP-DATA.	Reproduce este archivo de inmediato, igual que la lista de repeticiones del juego, con el nombre de ambos jugadores. No usa ningún espacio ni modifica REP-DATA.
+Protected	Protegido	Protegido
+Reload	Recarregar	Recargar
+Search by name or line	Pesquisar por nome ou fala	Buscar por nombre o línea
+Search character	Pesquisar personagem	Buscar personaje
+Sound effects	Efeitos sonoros	Efectos de sonido
+The last replay needs %s. Watch loads it for you and plays.	O último replay precisa da versão %s. Assistir carrega e reproduz automaticamente.	La última repetición necesita %s. Ver la carga y la reproduce automáticamente.
+Voices	Vozes	Voces
+Voices lists only this character's own voice lines. Sound effects lists the shared battle and hit effects this character uses. Existing voice packs keep working the same way.	Vozes mostra apenas as falas do próprio personagem. Efeitos sonoros mostra os efeitos compartilhados de luta e golpe usados por ele. Pacotes de voz existentes continuam funcionando normalmente.	Voces muestra solo las líneas de voz del personaje. Efectos de sonido muestra los efectos compartidos de combate y golpe que usa. Los paquetes de voz existentes siguen funcionando igual.
+WIN	VITÓRIA	VICTORIA
+vs	vs	vs
+Alternate character art for character select, versus, battle gauge and menus.	Arte alternativa dos personagens para seleção, versus, barra de vida e menus.	Arte alternativo de personajes para selección, versus, barra de vida y menús.
+Character art	Arte dos personagens	Arte de personajes
+Swap a character's voice, shared sound effects or MBTL announcers.	Troque a voz de um personagem, efeitos sonoros compartilhados ou narradores de MBTL.	Cambia la voz de un personaje, los efectos de sonido compartidos o los narradores de MBTL.
+Active	Ativo	Activo
+Added	Adicionados	Añadidos
+Colour and size	Cor e tamanho	Color y tamaño
+Currently loaded in battle.	Carregado atualmente na partida.	Cargado actualmente en combate.
+Download	Baixar	Descargar
+Enabled in stage select	Ativo na seleção de cenários	Activo en la selección de escenarios
+No alternate portraits in the catalog for this character.	Não há artes alternativas no catálogo para este personagem.	No hay artes alternativos en el catálogo para este personaje.
+No stages match the current filter.	Nenhum cenário corresponde ao filtro atual.	Ningún escenario coincide con el filtro actual.
+Pick a stage on the left.	Escolha um cenário à esquerda.	Elige un escenario a la izquierda.
+Search stages	Pesquisar cenários	Buscar escenarios
+Stage #%d - %s	Cenário #%d - %s	Escenario #%d - %s
+Use UNI2's art	Usar arte do UNI2	Usar arte de UNI2
+Use custom colour	Usar cor personalizada	Usar color personalizado
+Wearing: %s	Em uso: %s	En uso: %s

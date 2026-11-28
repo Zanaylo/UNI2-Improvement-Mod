@@ -126,6 +126,8 @@ ModManifest ModManifest::Parse(const std::string& text, const std::string& folde
 	if (manifest.name.empty())
 		manifest.name = manifest.id;
 
+	manifest.options = ModOptions::Parse(text);
+
 	return manifest;
 }
 

@@ -278,6 +278,29 @@ void ColorCustomizePanel::Compose(uint8_t* out) const
 
 		ColorOverride::Retint(out, rest, count, reference, rgb);
 	}
+
+	if (!StockPalettes::LoadCompanion(m_chara))
+		return;
+
+	const uint8_t* companion = StockPalettes::GetCompanionRow(m_chara, m_edit.values[0]);
+
+	if (companion == nullptr)
+		companion = StockPalettes::GetCompanionRow(m_chara, 0);
+
+	if (companion == nullptr)
+		return;
+
+	for (int i = 1; i < StockPalettes::kColours; ++i)
+	{
+		uint8_t* const dst = out + i * 4;
+		const uint8_t* const src = companion + i * 4;
+
+		if (dst[0] == 0 && dst[1] == 255 && dst[2] == 0 &&
+			!(src[0] == 0 && src[1] == 255 && src[2] == 0) && src[3] != 0)
+		{
+			memcpy(dst, src, 4);
+		}
+	}
 }
 
 const uint8_t* ColorCustomizePanel::ReferenceShade(const uint8_t* palette, int part) const

@@ -6,16 +6,19 @@
 
 #include "Overlay/Panels/ConfigPanel.h"
 #include "Overlay/Panels/PalettesPanel.h"
-#include "Overlay/Panels/ReplayPanel.h"
 #include "Overlay/Panels/TrainingPanel.h"
+#include "Game/Replays/ReplayFiles.h"
 
 #include "Core/info.h"
+#include "Core/Formats/ImageDecode.h"
 #include "Core/Log/LogRing.h"
 #include "Core/logger.h"
 #include "Core/Config/Features.h"
 #include "Core/Config/interfaces.h"
 #include "Core/Config/Settings.h"
 #include "Core/utils.h"
+#include "D3D9/Device/DeviceHooks.h"
+#include "D3D9/Draw/TextureGraveyard.h"
 #include "Game/Lobby/NameCensor.h"
 #include "Game/Patches/GamePatches.h"
 #include "Game/Audio/BgmControl.h"
@@ -37,8 +40,11 @@
 #include "Core/Text/Language.h"
 
 #include <Windows.h>
+#include <d3d9.h>
 
 #include <cstdio>
+#include <cstring>
+#include <vector>
 
 namespace {
 
@@ -76,10 +82,13 @@ const ModuleWindow kModuleWindows[] = {
 	{ FeatureCatalog::Id_GamePatches, WindowType_Patches },
 	{ FeatureCatalog::Id_Palettes, WindowType_Palette },
 	{ FeatureCatalog::Id_Palettes, WindowType_PaletteLibrary },
+	{ FeatureCatalog::Id_Palettes, WindowType_NativePalette },
+	{ FeatureCatalog::Id_Palettes, WindowType_PlayerCard },
 	{ FeatureCatalog::Id_Palettes, WindowType_PaletteEditor },
 	{ FeatureCatalog::Id_Stages, WindowType_Stages },
 	{ FeatureCatalog::Id_Stages, WindowType_StageFields },
 	{ FeatureCatalog::Id_NetplayWindow, WindowType_Netplay },
+	{ FeatureCatalog::Id_Replays, WindowType_Replays },
 	{ FeatureCatalog::Id_CharacterArt, WindowType_Misc },
 	{ FeatureCatalog::Id_ModPacks, WindowType_Mods },
 	{ FeatureCatalog::Id_Training, WindowType_PlayerControl },
@@ -140,6 +149,95 @@ MainWindow::MainWindow(const std::string& title, bool closable, ImGuiWindowFlags
 {
 }
 
+MainWindow::~MainWindow()
+{
+	ReleaseLogo();
+}
+
+void MainWindow::OnClosed()
+{
+	ReleaseLogo();
+}
+
+void MainWindow::ReleaseLogo()
+{
+	if (m_logo != nullptr)
+	{
+		TextureGraveyard::Bury(m_logo);
+		m_logo = nullptr;
+	}
+
+	m_logoTried = false;
+}
+
+void MainWindow::EnsureLogo()
+{
+	if (m_logoTried)
+		return;
+
+	IDirect3DDevice9* const device = DeviceHooks::GetDevice();
+
+	if (device == nullptr)
+		return;
+
+	m_logoTried = true;
+
+	const HMODULE module = GetModModuleHandle();
+
+	if (module == nullptr)
+		return;
+
+	const HRSRC found = FindResourceA(module, "MIKA_PNG", reinterpret_cast<LPCSTR>(RT_RCDATA));
+
+	if (found == nullptr)
+		return;
+
+	const DWORD size = SizeofResource(module, found);
+	const HGLOBAL loaded = LoadResource(module, found);
+
+	if (size == 0 || loaded == nullptr)
+		return;
+
+	const void* const raw = LockResource(loaded);
+
+	if (raw == nullptr)
+		return;
+
+	const auto* const bytes = static_cast<const uint8_t*>(raw);
+	std::vector<uint8_t> blob(bytes, bytes + size);
+	ImageDecode::Image image;
+
+	if (!ImageDecode::Decode(blob, image) || image.width <= 0 || image.height <= 0)
+		return;
+
+	IDirect3DTexture9* texture = nullptr;
+
+	if (FAILED(device->CreateTexture(image.width, image.height, 1, 0, D3DFMT_A8R8G8B8, D3DPOOL_MANAGED,
+		&texture, nullptr)))
+	{
+		return;
+	}
+
+	D3DLOCKED_RECT locked = {};
+
+	if (FAILED(texture->LockRect(0, &locked, nullptr, 0)))
+	{
+		texture->Release();
+		return;
+	}
+
+	const size_t rowBytes = static_cast<size_t>(image.width) * 4;
+
+	for (int y = 0; y < image.height; ++y)
+	{
+		memcpy(static_cast<uint8_t*>(locked.pBits) + static_cast<size_t>(y) * locked.Pitch,
+			image.pixels.data() + static_cast<size_t>(y) * rowBytes, rowBytes);
+	}
+
+	texture->UnlockRect(0);
+	m_logo = texture;
+}
+
 void MainWindow::BeforeDraw()
 {
 	const ImGuiStyle& style = ImGui::GetStyle();
@@ -168,19 +266,32 @@ void MainWindow::Draw()
 
 void MainWindow::DrawPlayerCount()
 {
+	EnsureLogo();
+
 	ImDrawList* const draw = ImGui::GetWindowDrawList();
 	const ImVec2 pos = ImGui::GetCursorScreenPos();
 	const float availW = ImGui::GetContentRegionAvail().x;
-	const float badgeSide = Ui::Scaled(26.0f);
+	const float badgeSide = Ui::Scaled(28.0f);
 	const float gap = Ui::Scaled(10.0f);
+	const ImVec2 badgeMax(pos.x + badgeSide, pos.y + badgeSide);
 
-	draw->AddRectFilled(pos, ImVec2(pos.x + badgeSide, pos.y + badgeSide),
-		ImGui::GetColorU32(ModStyle::kAccent), Ui::Scaled(5.0f));
+	if (m_logo != nullptr)
+	{
+		draw->AddImageRounded(
+			static_cast<ImTextureID>(reinterpret_cast<intptr_t>(m_logo)),
+			pos, badgeMax,
+			ImVec2(0.0f, 0.0f), ImVec2(1.0f, 1.0f),
+			IM_COL32_WHITE, Ui::Scaled(4.0f));
+	}
+	else
+	{
+		draw->AddRectFilled(pos, badgeMax, ImGui::GetColorU32(ModStyle::kAccent), Ui::Scaled(5.0f));
 
-	const ImVec2 markSize = BoldText::Size("U2");
-	BoldText::Draw(draw,
-		ImVec2(pos.x + (badgeSide - markSize.x) * 0.5f, pos.y + (badgeSide - markSize.y) * 0.5f),
-		ImGui::GetColorU32(ModStyle::kAccentText), "U2");
+		const ImVec2 markSize = BoldText::Size("U2");
+		BoldText::Draw(draw,
+			ImVec2(pos.x + (badgeSide - markSize.x) * 0.5f, pos.y + (badgeSide - markSize.y) * 0.5f),
+			ImGui::GetColorU32(ModStyle::kAccentText), "U2");
+	}
 
 	const char* const title = "UNI2 IMPROVEMENT MOD";
 	const ImVec2 titlePos(pos.x + badgeSide + gap, pos.y + (badgeSide - ImGui::GetFontSize()) * 0.5f);
@@ -325,7 +436,58 @@ void MainWindow::DrawPalettesSection()
 	if (!Features::Shows(FeatureCatalog::Id_Palettes))
 		return;
 
-	PalettesPanel::Draw();
+	{
+		const Cards::Scope card("##paletteEditor");
+
+		if (card)
+		{
+			LauncherTitle("Palette editor", WindowType_Palette);
+			Description("Edit character colours live, import or export PNGs, and save palettes.");
+			PalettesPanel::DrawChoosers();
+		}
+	}
+
+	{
+		const Cards::Scope card("##paletteLibrary");
+
+		if (card)
+		{
+			LauncherTitle("Palette library", WindowType_PaletteLibrary);
+			Description("Every saved palette of every character. Put one on a colour or wear it from there.");
+		}
+	}
+
+	{
+		const Cards::Scope card("##nativePalette");
+
+		if (card)
+		{
+			LauncherTitle("Native Palette", WindowType_NativePalette);
+			Description("The game's own colour slots from Customize.");
+		}
+	}
+
+	{
+		const Cards::Scope card("##playerCard");
+
+		if (card)
+		{
+			LauncherTitle("Player Card", WindowType_PlayerCard);
+			Description("Your title, plate and card layers.");
+		}
+	}
+
+	if (!g_modVals.showLegacyPalettes)
+		return;
+
+	const Cards::Scope card("##legacyPalette");
+
+	if (!card)
+		return;
+
+	ImGui::TextUnformatted(Tr("Palette (legacy)"));
+	Description("The old palette list, kept for older files.");
+	PalettesPanel::DrawLegacy();
 }
 
 void MainWindow::DrawAudioTab()
@@ -338,10 +500,8 @@ void MainWindow::DrawAudioTab()
 void MainWindow::DrawOnlineTab()
 {
 	DrawOnlineSection();
+	DrawReplaysSection();
 	DrawPatchSection();
-
-	if (Features::Shows(FeatureCatalog::Id_Replays))
-		ReplayPanel::Draw();
 }
 
 void MainWindow::DrawModTab()
@@ -444,7 +604,7 @@ void MainWindow::DrawSoundSection()
 		return;
 
 	LauncherTitle("Voices and sound", WindowType_Sound);
-	Description("Swap a character's voice or the shared sound effects.");
+	Description("Swap a character's voice, shared sound effects or MBTL announcers.");
 	UiText::Muted("%s", SoundPacks::StatusText());
 }
 
@@ -567,6 +727,27 @@ void MainWindow::DrawOnlineSection()
 		UiText::Good("Opponent names are being replaced with \"%s\".", NameCensor::Mask());
 }
 
+void MainWindow::DrawReplaysSection()
+{
+	if (!Features::Shows(FeatureCatalog::Id_Replays))
+		return;
+
+	const Cards::Scope card("##replays");
+
+	if (!card)
+		return;
+
+	LauncherTitle("Replays", WindowType_Replays);
+	Description("Browse, search, watch and export saved replay files.");
+
+	const int count = static_cast<int>(ReplayFiles::ListFiles().size());
+
+	if (count > 0)
+		UiText::Muted("%d replay file(s) saved.", count);
+	else
+		UiText::Muted("No replay files yet.");
+}
+
 void MainWindow::DrawMiscSection()
 {
 	if (!Features::Shows(FeatureCatalog::Id_CharacterArt))
@@ -577,8 +758,8 @@ void MainWindow::DrawMiscSection()
 	if (!card)
 		return;
 
-	LauncherTitle("Character art and announcers", WindowType_Misc);
-	Description("Alternate character art and the MELTY BLOOD TYPE LUMINA announcers.");
+	LauncherTitle("Character art", WindowType_Misc);
+	Description("Alternate character art for character select, versus, battle gauge and menus.");
 }
 
 

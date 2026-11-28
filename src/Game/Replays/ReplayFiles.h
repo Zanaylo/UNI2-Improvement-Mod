@@ -13,12 +13,14 @@ namespace ReplayFiles
 
 	struct Info
 	{
-		bool used;
-		bool locked;
-		int version;
-		SYSTEMTIME time;
-		int chara[2];
-		uint64_t steamId[2];
+		bool used = false;
+		bool locked = false;
+		int version = 0;
+		int winner = -1;
+		uint32_t payloadSize = 0;
+		SYSTEMTIME time = {};
+		int chara[2] = { -1, -1 };
+		uint64_t steamId[2] = {};
 		std::string title[2];
 		std::string name[2];
 	};
@@ -57,6 +59,7 @@ namespace ReplayFiles
 
 	bool ReadRecordFile(const std::string& path, std::vector<uint8_t>& out, std::string outNames[2],
 		std::string& outError);
+	bool ReadFileInfo(const std::string& path, Info& out, uint64_t* outFileBytes = nullptr);
 	bool CanPlay();
 
 	bool Initialize();
@@ -83,6 +86,7 @@ namespace ReplayFiles
 
 	std::string GetFolder();
 	const std::vector<std::string>& ListFiles();
+	int FilesRevision();
 
 	void Refresh();
 }

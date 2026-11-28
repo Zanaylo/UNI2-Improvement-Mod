@@ -116,5 +116,7 @@ AddonManifest AddonManifest::Parse(const std::string& text, const std::string& f
 			manifest.assets = value;
 	}
 
+	manifest.settings = AddonSettings::Parse(text);
+
 	return manifest;
 }

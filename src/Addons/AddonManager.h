@@ -14,6 +14,7 @@ namespace AddonManager
 	{
 		AddonManifest manifest;
 		std::string folder;
+		std::string preview;
 		bool enabled = true;
 		bool loaded = false;
 		std::string error;
@@ -37,6 +38,7 @@ namespace AddonManager
 	int Count();
 	int LoadedCount();
 	const std::vector<Record>& All();
+	const Record* Find(const std::string& id);
 	const std::vector<std::string>& EnabledFolders();
 	std::string Root();
 

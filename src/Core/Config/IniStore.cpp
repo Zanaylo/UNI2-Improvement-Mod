@@ -174,8 +174,31 @@ DWORD CopyOut(const std::string& text, char* out, DWORD size)
 	return copied;
 }
 
+void EnsureParentDirectory(const std::string& path)
+{
+	const size_t slash = path.find_last_of("\\/");
+
+	if (slash == std::string::npos)
+		return;
+
+	const std::string folder = path.substr(0, slash);
+
+	if (GetFileAttributesA(folder.c_str()) != INVALID_FILE_ATTRIBUTES)
+		return;
+
+	for (size_t at = folder.find_first_of("\\/", 2); at != std::string::npos;
+		at = folder.find_first_of("\\/", at + 1))
+	{
+		CreateDirectoryA(folder.substr(0, at).c_str(), nullptr);
+	}
+
+	CreateDirectoryA(folder.c_str(), nullptr);
+}
+
 bool WriteBytes(const std::string& path, const std::string& text)
 {
+	EnsureParentDirectory(path);
+
 	const std::string temporary = path + kTemporarySuffix;
 	FILE* file = nullptr;
 

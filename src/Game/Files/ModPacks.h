@@ -4,6 +4,7 @@
 #include "Game/Files/ModRules.h"
 #include "Game/Stages/PackStages.h"
 
+#include <map>
 #include <string>
 #include <vector>
 
@@ -15,9 +16,11 @@ namespace ModPacks
 	{
 		std::string id;
 		std::string path;
+		std::string preview;
 		std::string beatenBy;
 		std::string wrapper;
 		ModManifest manifest;
+		std::map<std::string, std::string> optionValues;
 		std::vector<PackStages::Folder> stages;
 		std::vector<ModRules::Issue> issues;
 		int files = 0;
@@ -48,6 +51,7 @@ namespace ModPacks
 
 	int SetEnabled(int index, bool enabled);
 	void SetAllEnabled(bool enabled);
+	bool SetOption(int index, const std::string& key, const std::string& value);
 	bool Move(int index, int delta);
 	bool MoveTo(int index, int to);
 	bool SortByRules();

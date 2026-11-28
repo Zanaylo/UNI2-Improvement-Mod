@@ -2,6 +2,8 @@
 
 #include "Core/AsyncFileDialog.h"
 #include "Overlay/Framework/IWindow.h"
+#include "Overlay/Widgets/CharaArtThumbnails.h"
+#include "Overlay/Widgets/CoverArt.h"
 
 #include <string>
 #include <vector>
@@ -14,48 +16,88 @@ public:
 protected:
 	void BeforeDraw() override;
 	void Draw() override;
+	void OnClosed() override;
 
 private:
-	void DrawReplace();
-	void DrawPacks();
-	void DrawRemovePack();
-	void DrawHowTo();
+	enum class Category
+	{
+		Voices,
+		SoundEffects,
+		All,
+	};
 
-	void DrawPicker();
-	void DrawGetVoice();
-	void DrawList();
+	void DrawReplace();
+	void DrawOwnerSidebar(float width, float height);
+	void DrawOwnerRow(int owner);
+	void DrawOwnerMenu(int owner);
+	void DrawOwnerHeader();
+	void DrawCategoryBar();
+	void DrawFilterStrip();
+	void DrawList(float height);
 	void DrawRow(int index);
 	void DrawNewPack();
 
+	void DrawPacks();
+	void DrawRemovePack();
+	void DrawAnnouncers();
+	void DrawAnnouncerPicks();
+	void DrawHowTo();
+
+	void DrawChooser(const char* label, int owner);
+	void DrawGetVoice();
+	void DrawOwnerThumb(int owner, const ImVec2& box);
+
+	void SelectOwner(int owner);
 	void UpdateVisible();
 	void Reload();
 	void AskForPack(int index);
-
-	void DrawChooser(const char* label);
 	void PumpDialogs();
 
+	bool MatchesCategory(bool shared) const;
 	bool Wanted(int index) const;
+
+	CharaArtThumbnails m_portraits;
+	CoverArt m_art;
 
 	AsyncFileDialog m_import;
 	AsyncFileDialog m_export;
 	AsyncFileDialog m_replace;
 	AsyncFileDialog m_save;
 	AsyncFileDialog m_uni;
+	AsyncFileDialog m_announcers;
 
 	std::vector<int> m_visible;
+	std::vector<std::string> m_groups;
 
 	std::string m_exporting;
 	std::string m_removing;
+	std::string m_groupFilter;
+	std::string m_visibleGroup;
+
 	int m_replacing = -1;
 	int m_saving = -1;
 	int m_wanted = -1;
 	int m_chara = 0;
+	int m_selectedRow = -1;
+
+	Category m_category = Category::Voices;
+	Category m_visibleCategory = Category::Voices;
+	bool m_onlyReplaced = false;
+	bool m_visibleOnlyReplaced = false;
+
+	int m_voiceCount = 0;
+	int m_sfxCount = 0;
 	int m_visibleFor = -1;
 	int m_visibleChara = -1;
-	bool m_importing = false;
-	bool m_askPack = false;
 	long m_revision = -1;
+	long m_visibleRevision = -1;
+
+	bool m_importing = false;
+	bool m_mbtlImporting = false;
+	bool m_askPack = false;
+
 	char m_packName[64] = {};
+	char m_ownerFilter[64] = {};
 	char m_visibleFilter[64] = {};
 	char m_filter[64] = {};
 	char m_status[192] = {};

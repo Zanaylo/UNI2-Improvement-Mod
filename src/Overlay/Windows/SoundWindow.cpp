@@ -1,23 +1,46 @@
 ﻿#include "Overlay/Windows/SoundWindow.h"
 
 #include "Core/ShellOpen.h"
+#include "Core/Text/Language.h"
+#include "Game/Audio/AnnouncerImport.h"
+#include "Game/Audio/AnnouncerRoster.h"
 #include "Game/Audio/CharaSounds.h"
 #include "Game/Audio/SoundOwners.h"
 #include "Game/Audio/SoundPacks.h"
 #include "Game/Audio/SoundsReadme.h"
 #include "Game/Audio/VoiceImport.h"
+#include "Overlay/Widgets/BoldText.h"
+#include "Overlay/Widgets/ListRow.h"
+#include "Overlay/Widgets/ModStyle.h"
 #include "Overlay/Widgets/UiScale.h"
 #include "Overlay/Widgets/UiText.h"
-#include "Core/Text/Language.h"
 
 #include <imgui.h>
 
 #include <Windows.h>
 
+#include <algorithm>
+#include <cfloat>
 #include <cstdio>
 #include <cstring>
 
 namespace {
+
+constexpr float kScreenShare = 0.85f;
+constexpr float kWidest = 1600.0f;
+constexpr float kTallest = 950.0f;
+constexpr float kSmallestWidth = 760.0f;
+constexpr float kSmallestHeight = 480.0f;
+constexpr float kSidebarWidth = 270.0f;
+constexpr float kRowThumbWidth = 56.0f;
+constexpr float kRowThumbHeight = 42.0f;
+constexpr float kHeaderThumbWidth = 68.0f;
+constexpr float kHeaderThumbHeight = 50.0f;
+constexpr float kRounding = 4.0f;
+constexpr float kMinTableHeight = 200.0f;
+constexpr int kAnnouncerColumns = 4;
+
+constexpr ImU32 kThumbBackdrop = IM_COL32(0x18, 0x18, 0x1c, 255);
 
 constexpr const char* kGame = "UNI2";
 constexpr const char* kZipFilter = "Sound pack (*.zip)\0*.zip\0All files\0*.*\0";
@@ -97,6 +120,28 @@ bool WheelPicked(int& value, int count)
 	return true;
 }
 
+bool DrawCategoryPill(const char* label, bool active)
+{
+	if (active)
+	{
+		ImGui::PushStyleColor(ImGuiCol_Button, ModStyle::kAccent);
+		ImGui::PushStyleColor(ImGuiCol_ButtonHovered, ModStyle::kAccentBright);
+		ImGui::PushStyleColor(ImGuiCol_ButtonActive, ModStyle::kAccent);
+		ImGui::PushStyleColor(ImGuiCol_Text, ModStyle::kAccentText);
+	}
+	else
+	{
+		ImGui::PushStyleColor(ImGuiCol_Button, ModStyle::kCard);
+		ImGui::PushStyleColor(ImGuiCol_ButtonHovered, ModStyle::kCardEdge);
+		ImGui::PushStyleColor(ImGuiCol_ButtonActive, ModStyle::kCardEdge);
+		ImGui::PushStyleColor(ImGuiCol_Text, ModStyle::kText);
+	}
+
+	const bool clicked = ImGui::Button(label);
+	ImGui::PopStyleColor(4);
+	return clicked;
+}
+
 }
 
 SoundWindow::SoundWindow(const std::string& title, bool closable, ImGuiWindowFlags windowFlags)
@@ -106,14 +151,35 @@ SoundWindow::SoundWindow(const std::string& title, bool closable, ImGuiWindowFla
 
 void SoundWindow::BeforeDraw()
 {
-	ImGui::SetNextWindowSize(ImVec2(Ui::Scaled(780.0f), Ui::Scaled(560.0f)), ImGuiCond_FirstUseEver);
-	ImGui::SetNextWindowSizeConstraints(ImVec2(Ui::Scaled(460.0f), Ui::Scaled(320.0f)),
+	const ImVec2 screen = ImGui::GetMainViewport()->WorkSize;
+	const float width = (std::min)(screen.x * kScreenShare, Ui::Scaled(kWidest));
+	const float height = (std::min)(screen.y * kScreenShare, Ui::Scaled(kTallest));
+
+	ImGui::SetNextWindowSize(ImVec2(width, height), ImGuiCond_FirstUseEver);
+	ImGui::SetNextWindowSizeConstraints(Ui::Scaled(kSmallestWidth, kSmallestHeight),
 		ImVec2(FLT_MAX, FLT_MAX));
+}
+
+void SoundWindow::OnClosed()
+{
+	m_portraits.Release();
+	m_art.Release();
 }
 
 void SoundWindow::Draw()
 {
+	m_portraits.BeginFrame();
+	m_art.BeginFrame();
 	PumpDialogs();
+
+	if (m_mbtlImporting && !AnnouncerImport::IsBusy())
+	{
+		m_mbtlImporting = false;
+		m_portraits.Release();
+	}
+
+	if (CharaSounds::LoadedChara() < 0 && !CharaSounds::IsLoading())
+		Reload();
 
 	if (m_status[0] != '\0')
 		UiText::Muted("%s", m_status);
@@ -121,9 +187,15 @@ void SoundWindow::Draw()
 	if (!ImGui::BeginTabBar("sound"))
 		return;
 
-	if (ImGui::BeginTabItem(TrLabel("Replace")))
+	if (ImGui::BeginTabItem(TrLabel("Voices and sound")))
 	{
 		DrawReplace();
+		ImGui::EndTabItem();
+	}
+
+	if (ImGui::BeginTabItem(TrLabel("MBTL announcers")))
+	{
+		DrawAnnouncers();
 		ImGui::EndTabItem();
 	}
 
@@ -147,61 +219,315 @@ void SoundWindow::Reload()
 	CharaSounds::Load(m_chara);
 }
 
-void SoundWindow::DrawPicker()
+void SoundWindow::SelectOwner(int owner)
 {
-	const int count = SoundOwners::Count();
-	const int at = SoundOwners::IndexOf(m_chara);
-	int picked = at;
+	if (owner == m_chara && CharaSounds::LoadedChara() == owner)
+		return;
 
-	ImGui::SetNextItemWidth(Ui::Scaled(200.0f));
+	m_chara = owner;
+	m_selectedRow = -1;
+	m_groupFilter.clear();
 
-	if (ImGui::BeginCombo("##chara", SoundOwners::Name(m_chara)))
+	if (!SoundOwners::IsFighter(owner))
+		m_category = Category::Voices;
+
+	Reload();
+}
+
+void SoundWindow::DrawOwnerThumb(int owner, const ImVec2& box)
+{
+	ImDrawList* const draw = ImGui::GetWindowDrawList();
+	const ImVec2 corner = ImGui::GetCursorScreenPos();
+	const ImVec2 bottomRight(corner.x + box.x, corner.y + box.y);
+
+	draw->AddRectFilled(corner, bottomRight, kThumbBackdrop, Ui::Scaled(kRounding));
+
+	if (m_portraits.Draw(draw, owner, corner, box, false))
 	{
-		for (int index = 0; index < count; ++index)
+		draw->AddRect(corner, bottomRight, ImGui::GetColorU32(ModStyle::kCardEdge),
+			Ui::Scaled(kRounding));
+		ImGui::Dummy(box);
+		return;
+	}
+
+	m_art.DrawPlaceholder(SoundOwners::Name(owner), box);
+}
+
+void SoundWindow::DrawOwnerMenu(int owner)
+{
+	const char* const current = SoundPacks::ChoiceFor(owner);
+
+	if (ImGui::MenuItem(kGame, nullptr, current[0] == '\0'))
+	{
+		SoundPacks::Choose(owner, std::string());
+
+		if (owner == m_chara)
+			CharaSounds::Restate();
+	}
+
+	for (int i = 0; i < SoundPacks::Count(); ++i)
+	{
+		const SoundPacks::Pack* const pack = SoundPacks::Get(i);
+
+		if (pack == nullptr || !SoundPacks::Covers(*pack, owner))
+			continue;
+
+		const bool active = pack->id == current;
+
+		if (ImGui::MenuItem(pack->name.c_str(), nullptr, active))
 		{
-			if (ImGui::Selectable(SoundOwners::Name(SoundOwners::At(index)), index == at))
-				picked = index;
+			SoundPacks::Choose(owner, pack->id);
+
+			if (owner == m_chara)
+				CharaSounds::Restate();
 		}
-
-		ImGui::EndCombo();
 	}
 
-	WheelPicked(picked, count);
-
-	if (picked != at)
+	if (SoundOwners::IsFighter(owner))
 	{
-		m_chara = SoundOwners::At(picked);
-		Reload();
+		ImGui::Separator();
+
+		if (ImGui::MenuItem(TrLabel("Get this voice from UNI or a mod..."), nullptr, false,
+			!VoiceImport::IsBusy() && !m_uni.IsRunning()))
+		{
+			SelectOwner(owner);
+			m_uni.BeginFolder("Pick an UNDER NIGHT IN-BIRTH folder or a voice mod folder");
+		}
 	}
 
+	const std::string folder = SoundPacks::FolderOf(current);
+
+	if (!folder.empty())
+	{
+		ImGui::Separator();
+
+		if (ImGui::MenuItem(TrLabel("Open pack folder")))
+			ShellOpen::Open(folder);
+	}
+}
+
+void SoundWindow::DrawOwnerRow(int owner)
+{
+	const char* const name = SoundOwners::Name(owner);
+
+	if (!Holds(name, m_ownerFilter))
+		return;
+
+	const bool selected = owner == m_chara;
+	const ImVec2 thumb = Ui::Scaled(kRowThumbWidth, kRowThumbHeight);
+	const char* const choice = SoundPacks::ChoiceFor(owner);
+	const char* const detail = LabelFor(choice);
+	const float wrap = (std::max)(Ui::Scaled(90.0f),
+		ImGui::GetContentRegionAvail().x - thumb.x - Ui::Scaled(18.0f));
+
+	ImGui::PushID(owner);
+
+	if (ListRow::Begin(selected, thumb.y))
+		SelectOwner(owner);
+
+	DrawOwnerThumb(owner, thumb);
 	ImGui::SameLine();
+	ListRow::Texts(name, detail, wrap);
+
+	if (ImGui::BeginPopup(ListRow::kMenu))
+	{
+		DrawOwnerMenu(owner);
+		ImGui::EndPopup();
+	}
+
+	ImGui::PopID();
+}
+
+void SoundWindow::DrawOwnerSidebar(float width, float height)
+{
+	if (!ImGui::BeginChild("##soundowners", ImVec2(width, height), ImGuiChildFlags_Borders))
+	{
+		ImGui::EndChild();
+		return;
+	}
+
+	ImGui::SetNextItemWidth(-1.0f);
+	ImGui::InputTextWithHint("##ownersearch", Tr("Search character"),
+		m_ownerFilter, sizeof(m_ownerFilter));
+
+	const int count = SoundOwners::Count();
+
+	ImGui::SeparatorText(Tr("Voices"));
+
+	for (int i = 0; i < count; ++i)
+	{
+		const int owner = SoundOwners::At(i);
+
+		if (SoundOwners::IsFighter(owner))
+			DrawOwnerRow(owner);
+	}
+
+	ImGui::SeparatorText(Tr("Announcers"));
+
+	for (int i = 0; i < count; ++i)
+	{
+		const int owner = SoundOwners::At(i);
+
+		if (!SoundOwners::IsFighter(owner) && SoundOwners::IsInstalled(owner))
+			DrawOwnerRow(owner);
+	}
+
+	ImGui::EndChild();
+}
+
+void SoundWindow::DrawOwnerHeader()
+{
+	const ImVec2 thumb = Ui::Scaled(kHeaderThumbWidth, kHeaderThumbHeight);
+	const char* const choice = SoundPacks::ChoiceFor(m_chara);
+	const std::string packFolder = SoundPacks::FolderOf(choice);
+
+	DrawOwnerThumb(m_chara, thumb);
+	ImGui::SameLine(0.0f, Ui::Scaled(10.0f));
+	ImGui::BeginGroup();
+
+	const char* const ownerName = SoundOwners::Name(m_chara);
+	BoldText::Draw(ImGui::GetWindowDrawList(), ImGui::GetCursorScreenPos(),
+		ImGui::GetColorU32(ModStyle::kText), ownerName);
+	ImGui::Dummy(BoldText::Size(ownerName));
+
 	ImGui::SetNextItemWidth(Ui::Scaled(220.0f));
-	DrawChooser("##pack");
+	DrawChooser("##pack", m_chara);
 
 	ImGui::SameLine();
 	ImGui::BeginDisabled(CharaSounds::IsLoading());
 
-	if (ImGui::Button(CharaSounds::Count() == 0 ? "Load voices and sounds" : "Reload"))
+	if (ImGui::Button(TrLabel("Reload")))
 		Reload();
 
 	ImGui::EndDisabled();
 
-	if (CharaSounds::Count() != 0)
+	if (!packFolder.empty())
+	{
+		ImGui::SameLine();
+
+		if (ImGui::Button(TrLabel("Open pack folder")))
+			ShellOpen::Open(packFolder);
+	}
+
+	if (SoundOwners::IsFighter(m_chara))
+	{
+		ImGui::SameLine();
+		DrawGetVoice();
+	}
+
+	ImGui::EndGroup();
+}
+
+void SoundWindow::DrawCategoryBar()
+{
+	if (!SoundOwners::IsFighter(m_chara))
+		return;
+
+	char voicesLabel[64] = {};
+	char sfxLabel[64] = {};
+	char allLabel[64] = {};
+
+	sprintf_s(voicesLabel, "%s (%d)###catVoices", Tr("Voices"), m_voiceCount);
+	sprintf_s(sfxLabel, "%s (%d)###catSfx", Tr("Sound effects"), m_sfxCount);
+	sprintf_s(allLabel, "%s (%d)###catAll", Tr("All"), m_voiceCount + m_sfxCount);
+
+	if (DrawCategoryPill(voicesLabel, m_category == Category::Voices))
+	{
+		m_category = Category::Voices;
+		m_groupFilter.clear();
+	}
+
+	ImGui::SameLine();
+
+	if (DrawCategoryPill(sfxLabel, m_category == Category::SoundEffects))
+	{
+		m_category = Category::SoundEffects;
+		m_groupFilter.clear();
+	}
+
+	ImGui::SameLine();
+
+	if (DrawCategoryPill(allLabel, m_category == Category::All))
+	{
+		m_category = Category::All;
+		m_groupFilter.clear();
+	}
+
+	ImGui::SameLine();
+	UiText::Help("Voices lists only this character's own voice lines. Sound effects lists the "
+		"shared battle and hit effects this character uses. Existing voice packs keep working the "
+		"same way.");
+}
+
+void SoundWindow::DrawFilterStrip()
+{
+	ImGui::SetNextItemWidth(Ui::Scaled(190.0f));
+	ImGui::InputTextWithHint("##filter", Tr("Search by name or line"), m_filter, sizeof(m_filter));
+
+	if (m_groups.size() > 1)
 	{
 		ImGui::SameLine();
 		ImGui::SetNextItemWidth(Ui::Scaled(150.0f));
-		ImGui::InputTextWithHint("##filter", Tr("Search"), m_filter, sizeof(m_filter));
+
+		const char* const preview = m_groupFilter.empty() ? Tr("All groups") : m_groupFilter.c_str();
+
+		if (ImGui::BeginCombo("##groupfilter", preview))
+		{
+			if (ImGui::Selectable(Tr("All groups"), m_groupFilter.empty()))
+				m_groupFilter.clear();
+
+			for (const std::string& group : m_groups)
+			{
+				if (ImGui::Selectable(group.c_str(), m_groupFilter == group))
+					m_groupFilter = group;
+			}
+
+			ImGui::EndCombo();
+		}
 	}
 
-	if (CharaSounds::StatusText()[0] != '\0')
-		UiText::Muted("%s", CharaSounds::StatusText());
+	ImGui::SameLine();
+	ImGui::Checkbox(TrLabel("Only replaced"), &m_onlyReplaced);
+
+	ImGui::SameLine();
+
+	const int categoryTotal = m_category == Category::Voices ? m_voiceCount
+		: (m_category == Category::SoundEffects ? m_sfxCount : m_voiceCount + m_sfxCount);
+	const int shown = static_cast<int>(m_visible.size());
+
+	if (shown == categoryTotal)
+		UiText::Muted("%d sounds", categoryTotal);
+	else
+		UiText::Muted("%d of %d sounds", shown, categoryTotal);
+}
+
+bool SoundWindow::MatchesCategory(bool shared) const
+{
+	if (!SoundOwners::IsFighter(m_chara))
+		return true;
+
+	switch (m_category)
+	{
+	case Category::Voices:
+		return !shared;
+	case Category::SoundEffects:
+		return shared;
+	default:
+		return true;
+	}
 }
 
 bool SoundWindow::Wanted(int index) const
 {
 	const CharaSounds::Entry* const entry = CharaSounds::Get(index);
 
-	if (entry == nullptr)
+	if (entry == nullptr || !MatchesCategory(entry->shared))
+		return false;
+
+	if (!m_groupFilter.empty() && entry->group != m_groupFilter)
+		return false;
+
+	if (m_onlyReplaced && entry->state != CharaSounds::State_Pack)
 		return false;
 
 	return Holds(entry->file, m_filter) || Holds(entry->note, m_filter) ||
@@ -231,12 +557,58 @@ void SoundWindow::DrawRow(int index)
 		return;
 
 	const CharaSounds::State state = entry->state;
+	const bool isSelected = m_selectedRow == index;
 
 	ImGui::PushID(index);
 	ImGui::TableNextRow();
 
 	ImGui::TableNextColumn();
-	ImGui::TextUnformatted(entry->group.c_str());
+
+	const ImGuiSelectableFlags rowFlags = ImGuiSelectableFlags_SpanAllColumns |
+		ImGuiSelectableFlags_AllowOverlap | ImGuiSelectableFlags_AllowDoubleClick;
+
+	if (ImGui::Selectable(entry->group.c_str(), isSelected, rowFlags))
+	{
+		m_selectedRow = index;
+
+		if (ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Left))
+			CharaSounds::Play(index, m_status, sizeof(m_status));
+	}
+
+	if (ImGui::BeginPopupContextItem("##soundrow"))
+	{
+		m_selectedRow = index;
+
+		if (ImGui::MenuItem(TrLabel("Play")))
+			CharaSounds::Play(index, m_status, sizeof(m_status));
+
+		if (ImGui::MenuItem(TrLabel("New..."), nullptr, false, !m_replace.IsRunning()))
+			AskForPack(index);
+
+		if (ImGui::MenuItem(TrLabel("Save..."), nullptr, false, !m_save.IsRunning()))
+		{
+			m_saving = index;
+			m_save.BeginSave("Save this sound", kSavedSoundFilter, entry->file.c_str());
+		}
+
+		if (ImGui::MenuItem(TrLabel("Back to original"), nullptr, false,
+			state == CharaSounds::State_Pack))
+		{
+			CharaSounds::UseGame(index, m_status, sizeof(m_status));
+		}
+
+		const std::string packFolder = SoundPacks::FolderOf(SoundPacks::ChoiceFor(m_chara));
+
+		if (!packFolder.empty())
+		{
+			ImGui::Separator();
+
+			if (ImGui::MenuItem(TrLabel("Open pack folder")))
+				ShellOpen::Open(packFolder);
+		}
+
+		ImGui::EndPopup();
+	}
 
 	ImGui::TableNextColumn();
 	ImGui::TextUnformatted(entry->stem.c_str());
@@ -253,31 +625,23 @@ void SoundWindow::DrawRow(int index)
 
 	ImGui::TableNextColumn();
 
-	if (ImGui::Button(TrLabel("Play")))
+	if (ImGui::SmallButton(TrLabel("Play")))
 		CharaSounds::Play(index, m_status, sizeof(m_status));
 
 	ImGui::SameLine();
 
-	if (ImGui::Button(TrLabel("Save...")) && !m_save.IsRunning())
-	{
-		m_saving = index;
-		m_save.BeginSave("Save this sound", kSavedSoundFilter, entry->file.c_str());
-	}
-
-	if (ImGui::IsItemHovered())
-		ImGui::SetTooltip(Tr("Writes the sound that plays now to a file of your own, exactly as the game keeps it."));
-
-	ImGui::SameLine();
-
-	if (ImGui::Button(TrLabel("New...")) && !m_replace.IsRunning())
+	if (ImGui::SmallButton(TrLabel("New...")) && !m_replace.IsRunning())
 		AskForPack(index);
 
 	if (state == CharaSounds::State_Pack)
 	{
 		ImGui::SameLine();
 
-		if (ImGui::Button(TrLabel("Back to original")))
+		if (ImGui::SmallButton(TrLabel("Reset")))
 			CharaSounds::UseGame(index, m_status, sizeof(m_status));
+
+		if (ImGui::IsItemHovered())
+			ImGui::SetTooltip("%s", Tr("Back to original"));
 	}
 
 	ImGui::PopID();
@@ -295,6 +659,10 @@ void SoundWindow::UpdateVisible()
 	const int chara = CharaSounds::LoadedChara();
 
 	if (count == m_visibleFor && chara == m_visibleChara &&
+		m_category == m_visibleCategory &&
+		m_groupFilter == m_visibleGroup &&
+		m_onlyReplaced == m_visibleOnlyReplaced &&
+		m_revision == m_visibleRevision &&
 		strcmp(m_filter, m_visibleFilter) == 0)
 	{
 		return;
@@ -302,33 +670,63 @@ void SoundWindow::UpdateVisible()
 
 	m_visibleFor = count;
 	m_visibleChara = chara;
+	m_visibleCategory = m_category;
+	m_visibleGroup = m_groupFilter;
+	m_visibleOnlyReplaced = m_onlyReplaced;
+	m_visibleRevision = m_revision;
 	strncpy_s(m_visibleFilter, m_filter, _TRUNCATE);
 
+	m_voiceCount = 0;
+	m_sfxCount = 0;
+	m_groups.clear();
 	m_visible.clear();
 
 	for (int index = 0; index < count; ++index)
 	{
+		const CharaSounds::Entry* const entry = CharaSounds::Get(index);
+
+		if (entry == nullptr)
+			continue;
+
+		if (entry->shared)
+			++m_sfxCount;
+		else
+			++m_voiceCount;
+
+		if (MatchesCategory(entry->shared) &&
+			std::find(m_groups.begin(), m_groups.end(), entry->group) == m_groups.end())
+		{
+			m_groups.push_back(entry->group);
+		}
+
 		if (Wanted(index))
 			m_visible.push_back(index);
 	}
 }
 
-void SoundWindow::DrawList()
+void SoundWindow::DrawList(float height)
 {
-	UpdateVisible();
+	if (CharaSounds::Count() == 0)
+	{
+		if (ImGui::BeginChild("##emptysounds", ImVec2(0.0f, height), ImGuiChildFlags_Borders))
+			UiText::Muted(CharaSounds::IsLoading() ? "Reading..." : "Nothing loaded yet.");
+
+		ImGui::EndChild();
+		return;
+	}
 
 	const ImGuiTableFlags flags = ImGuiTableFlags_Borders | ImGuiTableFlags_RowBg |
 		ImGuiTableFlags_ScrollY | ImGuiTableFlags_Resizable;
 
-	if (!ImGui::BeginTable("sounds", 5, flags, Ui::Scaled(0.0f, 400.0f)))
+	if (!ImGui::BeginTable("sounds", 5, flags, ImVec2(0.0f, height)))
 		return;
 
 	ImGui::TableSetupScrollFreeze(0, 1);
-	ImGui::TableSetupColumn(Tr("Where"), ImGuiTableColumnFlags_WidthFixed, Ui::Scaled(110.0f));
-	ImGui::TableSetupColumn(Tr("Sound"), ImGuiTableColumnFlags_WidthFixed, Ui::Scaled(150.0f));
+	ImGui::TableSetupColumn(Tr("Where"), ImGuiTableColumnFlags_WidthFixed, Ui::Scaled(120.0f));
+	ImGui::TableSetupColumn(Tr("Sound"), ImGuiTableColumnFlags_WidthFixed, Ui::Scaled(155.0f));
 	ImGui::TableSetupColumn(Tr("Line"), ImGuiTableColumnFlags_WidthStretch);
 	ImGui::TableSetupColumn(Tr("Playing"), ImGuiTableColumnFlags_WidthFixed, Ui::Scaled(150.0f));
-	ImGui::TableSetupColumn("", ImGuiTableColumnFlags_WidthFixed, Ui::Scaled(290.0f));
+	ImGui::TableSetupColumn("", ImGuiTableColumnFlags_WidthFixed, Ui::Scaled(165.0f));
 	ImGui::TableHeadersRow();
 
 	ImGuiListClipper clipper;
@@ -402,9 +800,6 @@ void SoundWindow::DrawGetVoice()
 		Reload();
 	}
 
-	if (!SoundOwners::IsFighter(m_chara))
-		return;
-
 	ImGui::BeginDisabled(VoiceImport::IsBusy());
 
 	if (ImGui::Button(TrLabel("Get this voice from UNI or a mod...")) && !m_uni.IsRunning())
@@ -420,8 +815,7 @@ void SoundWindow::DrawGetVoice()
 
 	if (VoiceImport::IsBusy())
 	{
-		ImGui::SameLine();
-		ImGui::ProgressBar(VoiceImport::Progress() / 100.0f, Ui::Scaled(200.0f, 0.0f));
+		ImGui::ProgressBar(VoiceImport::Progress() / 100.0f, Ui::Scaled(220.0f, 0.0f));
 		UiText::Warn("%s", VoiceImport::StatusText());
 		return;
 	}
@@ -449,28 +843,41 @@ void SoundWindow::DrawGetVoice()
 
 void SoundWindow::DrawReplace()
 {
-	UiText::Muted("Pick a character and its pack, then give any of its sounds a new file. "
-		"Back to original restores the game's sound.");
-
-	ImGui::Spacing();
-	DrawPicker();
-	ImGui::Spacing();
-	DrawGetVoice();
-	ImGui::Spacing();
+	UpdateVisible();
 	DrawNewPack();
 
-	if (CharaSounds::Count() == 0)
+	const float footerLines = CharaSounds::StatusText()[0] != '\0' ? 2.2f : 1.2f;
+	const float footerHeight = ImGui::GetTextLineHeightWithSpacing() * footerLines +
+		ImGui::GetStyle().ItemSpacing.y;
+	const float bodyHeight = (std::max)(Ui::Scaled(kMinTableHeight),
+		ImGui::GetContentRegionAvail().y - footerHeight);
+
+	DrawOwnerSidebar(Ui::Scaled(kSidebarWidth), bodyHeight);
+	ImGui::SameLine();
+
+	if (ImGui::BeginChild("##soundpane", ImVec2(0.0f, bodyHeight), ImGuiChildFlags_None))
 	{
-		UiText::Muted(CharaSounds::IsLoading() ? "Reading..." : "Nothing loaded yet.");
-		return;
+		DrawOwnerHeader();
+		ImGui::Separator();
+		DrawCategoryBar();
+		DrawFilterStrip();
+		ImGui::Spacing();
+
+		const float tableHeight = (std::max)(Ui::Scaled(120.0f), ImGui::GetContentRegionAvail().y);
+		DrawList(tableHeight);
 	}
 
-	DrawList();
+	ImGui::EndChild();
+
+	UiText::Muted("Double-click a sound to play it. Right-click a sound or character for more options.");
+
+	if (CharaSounds::StatusText()[0] != '\0')
+		UiText::Muted("%s", CharaSounds::StatusText());
 }
 
-void SoundWindow::DrawChooser(const char* label)
+void SoundWindow::DrawChooser(const char* label, int owner)
 {
-	const char* const current = SoundPacks::ChoiceFor(m_chara);
+	const char* const current = SoundPacks::ChoiceFor(owner);
 	const bool missing = current[0] != '\0' && PackById(current) == nullptr;
 
 	std::vector<const SoundPacks::Pack*> offered;
@@ -479,7 +886,7 @@ void SoundWindow::DrawChooser(const char* label)
 	{
 		const SoundPacks::Pack* const pack = SoundPacks::Get(i);
 
-		if (pack != nullptr && SoundPacks::Covers(*pack, m_chara))
+		if (pack != nullptr && SoundPacks::Covers(*pack, owner))
 			offered.push_back(pack);
 	}
 
@@ -515,8 +922,10 @@ void SoundWindow::DrawChooser(const char* label)
 	if (picked == at)
 		return;
 
-	SoundPacks::Choose(m_chara, picked == 0 ? std::string() : offered[picked - 1]->id);
-	CharaSounds::Restate();
+	SoundPacks::Choose(owner, picked == 0 ? std::string() : offered[picked - 1]->id);
+
+	if (owner == m_chara)
+		CharaSounds::Restate();
 }
 
 void SoundWindow::DrawRemovePack()
@@ -567,19 +976,24 @@ void SoundWindow::DrawPacks()
 	ImGui::SameLine();
 
 	if (ImGui::Button(TrLabel("Open the folder")))
-	{
 		ShellOpen::Open(SoundPacks::Root());
-	}
 
 	ImGui::Spacing();
 
-	if (!ImGui::BeginTable("packs", 4, ImGuiTableFlags_Borders | ImGuiTableFlags_RowBg))
-		return;
+	const float height = (std::max)(Ui::Scaled(kMinTableHeight), ImGui::GetContentRegionAvail().y);
 
+	if (!ImGui::BeginTable("packs", 4,
+		ImGuiTableFlags_Borders | ImGuiTableFlags_RowBg | ImGuiTableFlags_ScrollY,
+		ImVec2(0.0f, height)))
+	{
+		return;
+	}
+
+	ImGui::TableSetupScrollFreeze(0, 1);
 	ImGui::TableSetupColumn(Tr("Pack"));
 	ImGui::TableSetupColumn(Tr("From"));
 	ImGui::TableSetupColumn(Tr("Contains"));
-	ImGui::TableSetupColumn("");
+	ImGui::TableSetupColumn("", ImGuiTableColumnFlags_WidthFixed, Ui::Scaled(180.0f));
 	ImGui::TableHeadersRow();
 
 	for (int i = 0; i < SoundPacks::Count(); ++i)
@@ -636,7 +1050,7 @@ void SoundWindow::DrawPacks()
 		}
 
 		if (ImGui::IsItemHovered())
-			ImGui::SetTooltip(Tr("Deletes this pack from the mod. UNI2's sounds are untouched."));
+			ImGui::SetTooltip("%s", Tr("Deletes this pack from the mod. UNI2's sounds are untouched."));
 
 		DrawRemovePack();
 
@@ -646,11 +1060,76 @@ void SoundWindow::DrawPacks()
 	ImGui::EndTable();
 }
 
+void SoundWindow::DrawAnnouncers()
+{
+	UiText::Muted("Takes the announcers from MELTY BLOOD TYPE LUMINA and puts the ticked ones in Customize, "
+		"Announcer Character, each with an icon.");
+
+	ImGui::Spacing();
+	ImGui::BeginDisabled(AnnouncerImport::IsBusy());
+
+	if (ImGui::Button(TrLabel("Get the MBTL announcers")) && !m_announcers.IsRunning())
+	{
+		const std::string found = AnnouncerImport::FindGame();
+
+		if (found.empty())
+			m_announcers.BeginFolder("Pick the MELTY BLOOD TYPE LUMINA folder");
+		else if (AnnouncerImport::Begin(found.c_str()))
+			m_mbtlImporting = true;
+	}
+
+	ImGui::EndDisabled();
+
+	ImGui::SameLine();
+	UiText::Help("The menu has room for a limited number. Change the ticks and press the button again to "
+		"swap them. The game has to be restarted before they show up.");
+
+	DrawAnnouncerPicks();
+
+	if (AnnouncerImport::IsBusy())
+	{
+		ImGui::ProgressBar(AnnouncerImport::Progress() / 100.0f, Ui::Scaled(260.0f, 0.0f));
+		UiText::Warn("%s", AnnouncerImport::StatusText().c_str());
+		return;
+	}
+
+	if (AnnouncerImport::Progress() > 0)
+		UiText::Muted("%s", AnnouncerImport::StatusText().c_str());
+}
+
+void SoundWindow::DrawAnnouncerPicks()
+{
+	const int capacity = AnnouncerRoster::Capacity();
+	const int chosen = AnnouncerRoster::ChosenCount();
+
+	ImGui::Spacing();
+	UiText::Muted("Shown in the menu: %d of %d", chosen, capacity);
+
+	if (!ImGui::BeginTable("##announcers", kAnnouncerColumns, ImGuiTableFlags_SizingStretchSame))
+		return;
+
+	for (int i = 0; i < AnnouncerRoster::Count(); ++i)
+	{
+		const AnnouncerRoster::Speaker& speaker = AnnouncerRoster::At(i);
+		bool ticked = AnnouncerRoster::IsChosen(speaker.folder);
+
+		ImGui::TableNextColumn();
+		ImGui::BeginDisabled(!ticked && chosen >= capacity);
+
+		if (ImGui::Checkbox(speaker.name, &ticked))
+			AnnouncerRoster::SetChosen(speaker.folder, ticked);
+
+		ImGui::EndDisabled();
+	}
+
+	ImGui::EndTable();
+}
+
 void SoundWindow::DrawHowTo()
 {
-	UiText::Muted("Replace is the quick way: pick a character, load its sounds, press New on the "
-		"one you want and choose a file. Your first change asks you to name a pack, and later "
-		"changes go into the same pack.");
+	UiText::Muted("Pick a character on the left, stay on Voices for voice lines or switch to "
+		"Sound effects for shared effects, then press New on any line to replace it. Your first "
+		"change asks you to name a pack, and later changes go into the same pack.");
 
 	ImGui::Spacing();
 	UiText::Muted("The readme explains the folder layout of a hand-made pack, what pack.ini holds, "
@@ -662,16 +1141,12 @@ void SoundWindow::DrawHowTo()
 	ImGui::Spacing();
 
 	if (ImGui::Button(TrLabel("Open the readme")))
-	{
 		ShellOpen::Open(SoundsReadme::Path());
-	}
 
 	ImGui::SameLine();
 
 	if (ImGui::Button(TrLabel("Open the Sounds folder")))
-	{
 		ShellOpen::Open(SoundPacks::Root());
-	}
 
 	ImGui::Spacing();
 	UiText::Muted("A replaced sound loads the next time the character loads its sounds, so you "
@@ -716,5 +1191,11 @@ void SoundWindow::PumpDialogs()
 			m_importing = VoiceImport::Begin(picked.c_str(), m_chara);
 		else
 			sprintf_s(m_status, "that folder holds %s", VoiceImport::SourceName(source));
+	}
+
+	if (m_announcers.TakeResult(picked) && !picked.empty())
+	{
+		if (AnnouncerImport::Begin(picked.c_str()))
+			m_mbtlImporting = true;
 	}
 }

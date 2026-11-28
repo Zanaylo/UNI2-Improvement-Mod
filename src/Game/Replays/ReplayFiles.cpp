@@ -34,6 +34,7 @@ constexpr char kExtension[] = ".rep";
 using ReplayRecord::kOffVersion;
 using ReplayRecord::kOffTime;
 using ReplayRecord::kOffLocked;
+using ReplayRecord::kOffWinner;
 using ReplayRecord::kPlayerChara;
 using ReplayRecord::kPlayerTitle;
 using ReplayRecord::kTitleBytes;
@@ -89,6 +90,7 @@ bool g_seeded = false;
 
 std::vector<std::string> g_files;
 bool g_filesValid = false;
+int g_filesRevision = 1;
 
 int g_used = -1;
 int g_usedAccount = -1;
@@ -502,6 +504,8 @@ bool AlreadyExported(const SYSTEMTIME& time)
 
 void RememberFile(const std::string& name)
 {
+	++g_filesRevision;
+
 	if (!g_filesValid)
 		return;
 
@@ -670,11 +674,17 @@ void ReplayFiles::DescribeHeader(const uint8_t* header, Info& out)
 	if (!out.used)
 		return;
 
+	out.payloadSize = payload;
+
 	uint16_t version = 0;
 	memcpy(&version, header + kOffVersion, sizeof(version));
 	out.version = version;
 
 	out.locked = header[kOffLocked] == 1;
+
+	int32_t winner = ReplayRecord::kNoWinner;
+	memcpy(&winner, header + kOffWinner, sizeof(winner));
+	out.winner = (winner == 0 || winner == 1) ? winner : ReplayRecord::kNoWinner;
 
 	for (int player = 0; player < 2; ++player)
 	{
@@ -770,9 +780,15 @@ const std::vector<std::string>& ReplayFiles::ListFiles()
 	return g_files;
 }
 
+int ReplayFiles::FilesRevision()
+{
+	return g_filesRevision;
+}
+
 void ReplayFiles::Refresh()
 {
 	g_filesValid = false;
+	++g_filesRevision;
 	g_used = -1;
 	g_diskTried = false;
 	g_diskStamp = 0;
@@ -1018,6 +1034,47 @@ bool ReplayFiles::ReadRecordFile(const std::string& path, std::vector<uint8_t>& 
 	}
 
 	out.assign(payload, payload + kRecordSize);
+	return true;
+}
+
+bool ReplayFiles::ReadFileInfo(const std::string& path, Info& out, uint64_t* outFileBytes)
+{
+	out = Info();
+
+	if (outFileBytes != nullptr)
+	{
+		*outFileBytes = 0;
+		WIN32_FILE_ATTRIBUTE_DATA attributes = {};
+
+		if (GetFileAttributesExA(path.c_str(), GetFileExInfoStandard, &attributes))
+		{
+			*outFileBytes =
+				(static_cast<uint64_t>(attributes.nFileSizeHigh) << 32) |
+				attributes.nFileSizeLow;
+		}
+	}
+
+	std::vector<uint8_t> record;
+	std::string names[2];
+	std::string error;
+
+	if (!ReadRecordFile(path, record, names, error))
+		return false;
+
+	if (record.size() != kRecordSize)
+	{
+		out.payloadSize = static_cast<uint32_t>(record.size());
+		return true;
+	}
+
+	DescribeHeader(record.data(), out);
+
+	for (int player = 0; player < 2; ++player)
+	{
+		if (!ReplayNames::IsPlaceholder(names[player]))
+			out.name[player] = names[player];
+	}
+
 	return true;
 }
 

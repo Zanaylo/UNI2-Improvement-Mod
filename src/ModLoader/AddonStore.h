@@ -48,6 +48,7 @@ namespace AddonStore
 	};
 
 	bool IsBusy();
+	bool IsInstalling();
 	std::string BusyStatus();
 	bool ConsumeRefreshNeeded();
 

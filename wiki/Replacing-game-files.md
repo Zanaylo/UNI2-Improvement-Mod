@@ -108,6 +108,42 @@ Note = His UNI[st] voice, all 96 lines.
 
 That is the whole format. A folder without `mod.ini` still works and is listed under its folder name.
 
+You can also place a `preview.png` or `preview.jpg` in the mod's root folder to show a thumbnail card in
+the Mods window.
+
+### Mod options (file variants)
+
+A mod can offer optional variants in `mod.ini` so players can switch between file sets from the Mods window
+without copying folders around:
+
+```ini
+[Option Portrait]
+Label = Portrait style
+Choices = classic, new
+Default = classic
+
+[Option AltHud]
+Label = Alternate HUD
+Type = toggle
+Default = off
+```
+
+Put each variant's files under `options\<key>\<choice>\` using the same game paths as the base mod (a
+`toggle` uses `options\<key>\on\`):
+
+```
+UNI2-IM\Packs\MyMod\
+  mod.ini
+  preview.png
+  options\Portrait\classic\grpdat\...
+  options\Portrait\new\grpdat\...
+  options\AltHud\on\grpdat\...
+```
+
+Active option folders layer on top of the mod's base files, and each player's choices are saved separately
+in `UNI2-IM\Config\ModOptions.ini` (under `[<mod id>]`). Mods without `[Option ...]` sections keep their
+exact existing indexing.
+
 **What you share and what you keep.** The folder is the mod: send it to someone, they drop it in
 `Packs` and have what you have. Your switch and your order are saved in your own ini and are not part
 of the mod.
