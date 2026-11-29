@@ -100,6 +100,7 @@
     <ClCompile Include="src\ModLoader\LoaderLocale.cpp" />
     <ClCompile Include="src\ModLoader\LoaderLog.cpp" />
     <ClCompile Include="src\ModLoader\AddonCatalog.cpp" />
+    <ClCompile Include="src\ModLoader\AddonReleaseFetch.cpp" />
     <ClCompile Include="src\ModLoader\AddonStore.cpp" />
     <ClCompile Include="src\ModLoader\PackStore.cpp" />
     <ClCompile Include="src\ModLoader\RmlFileInterface.cpp" />
@@ -116,6 +117,7 @@
     <ClCompile Include="src\Core\Text\TextList.cpp" />
     <ClCompile Include="src\Game\Files\SteamLibrary.cpp" />
     <ClCompile Include="src\Web\GitHubRelease.cpp" />
+    <ClCompile Include="src\Web\ReleaseAssetCache.cpp" />
     <ClCompile Include="src\Web\Http.cpp" />
   </ItemGroup>
 

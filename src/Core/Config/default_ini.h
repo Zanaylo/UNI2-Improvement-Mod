@@ -79,6 +79,7 @@ const char* const kDefaultIniLines[] = {
 	"",
 	"[Palette]",
 	"CompanionCharacters = 15",
+	"OnlineServer = https://palettes.primozanaylo.dev",
 	"ShowOnlinePalettes = 1",
 	"OwnersFromDraws = 1",
 	"IdentifyByColours = 0",
@@ -207,4 +208,5 @@ const char* const kDefaultIniLines[] = {
 	"[Compat]",
 	"WineSafeMode = -1",
 	"AllowUnsupportedGame = 0",
+	"ForceStandby = 0",
 };

@@ -1,5 +1,6 @@
 #include "Core/Formats/Json.h"
 
+#include <cstdio>
 #include <cstdlib>
 #include <cstring>
 
@@ -356,6 +357,44 @@ bool Parse(const std::string& text, Value& out)
 
 	reader.SkipSpace();
 	return true;
+}
+
+std::string Quote(const std::string& text)
+{
+	std::string out;
+	out.reserve(text.size() + 2);
+	out.push_back('"');
+
+	for (const char raw : text)
+	{
+		const unsigned char c = static_cast<unsigned char>(raw);
+
+		switch (c)
+		{
+		case '"': out += "\\\""; break;
+		case '\\': out += "\\\\"; break;
+		case '\b': out += "\\b"; break;
+		case '\f': out += "\\f"; break;
+		case '\n': out += "\\n"; break;
+		case '\r': out += "\\r"; break;
+		case '\t': out += "\\t"; break;
+		default:
+			if (c < 0x20)
+			{
+				char hex[8] = {};
+				snprintf(hex, sizeof(hex), "\\u%04x", c);
+				out += hex;
+			}
+			else
+			{
+				out.push_back(raw);
+			}
+			break;
+		}
+	}
+
+	out.push_back('"');
+	return out;
 }
 
 }

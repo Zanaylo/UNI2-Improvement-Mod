@@ -10,6 +10,8 @@
 #include "Overlay/Widgets/ColourSlotCombo.h"
 #include "Overlay/Widgets/ComboNav.h"
 #include "Overlay/Widgets/ListRow.h"
+#include "Overlay/Widgets/PaletteCardFace.h"
+#include "Overlay/Widgets/UiText.h"
 #include "Overlay/Widgets/UiScale.h"
 #include "Palette/ColourSlots.h"
 #include "Palette/PaletteChoice.h"
@@ -17,6 +19,7 @@
 #include "Palette/PaletteLibrary.h"
 #include "Palette/PaletteManager.h"
 #include "Palette/PaletteMemory.h"
+#include "Palette/PaletteRemoval.h"
 #include "Palette/PaletteSearch.h"
 
 #include <algorithm>
@@ -41,17 +44,15 @@ constexpr float kSideBySideThreshold = 380.0f;
 constexpr float kRenderMaxHeight = 250.0f;
 constexpr float kFilterWidth = 220.0f;
 constexpr float kOrderWidth = 175.0f;
-constexpr float kCardWidth = 104.0f;
-constexpr float kCardPicture = 96.0f;
-constexpr float kCardInset = 4.0f;
 constexpr float kRounding = 4.0f;
 constexpr float kBadgePadding = 3.0f;
 constexpr float kBadgeMargin = 2.0f;
 constexpr float kWornBorder = 2.0f;
 
 constexpr const char* kPaletteDragPayload = "UNI2_PALETTE_CARD";
+constexpr const char* kDeletePopup = "###deletepalette";
+constexpr int kListedPicks = 12;
 
-constexpr ImU32 kPictureBackdrop = IM_COL32(0x18, 0x18, 0x1c, 255);
 constexpr ImU32 kBadgeBackdrop = IM_COL32(0x19, 0x19, 0x19, 0xd2);
 constexpr ImU32 kBadgeText = IM_COL32(0xff, 0xcc, 0x33, 255);
 constexpr ImU32 kExtendedBadgeText = IM_COL32(0x6e, 0xe7, 0xb7, 255);
@@ -179,11 +180,14 @@ void PaletteLibraryWindow::OnClosed()
 	m_thumbnails.Release();
 	m_charaArt.Release();
 	m_preview.Release();
+	m_online.Release();
+	m_packPublisher.Release();
 	m_previewChara = -1;
 	m_previewFrame = 0;
 
 	m_selectedCharacter = nullptr;
 	m_selected = nullptr;
+	m_picks.Clear();
 
 	m_characters.clear();
 	m_characters.shrink_to_fit();
@@ -441,6 +445,12 @@ void PaletteLibraryWindow::CollectMatches(const PaletteCatalog::Character& chara
 
 void PaletteLibraryWindow::Draw()
 {
+	if (m_online.TakeLibraryChange())
+	{
+		PaletteLibrary::Forget();
+		m_scanStarted = false;
+	}
+
 	if (!m_scanStarted && !m_scanJob.IsBusy())
 		StartScan();
 
@@ -448,6 +458,26 @@ void PaletteLibraryWindow::Draw()
 	ReadWorn();
 	EnsureActiveCharacter();
 
+	if (!ImGui::BeginTabBar("##palettelibrary"))
+		return;
+
+	if (ImGui::BeginTabItem(TrLabel("My palettes")))
+	{
+		DrawLocalTab();
+		ImGui::EndTabItem();
+	}
+
+	if (ImGui::BeginTabItem(TrLabel("Online")))
+	{
+		m_online.Draw(m_wornChara[0] >= 0 ? m_wornChara[0] : m_activeChara);
+		ImGui::EndTabItem();
+	}
+
+	ImGui::EndTabBar();
+}
+
+void PaletteLibraryWindow::DrawLocalTab()
+{
 	m_thumbnails.BeginFrame();
 	m_charaArt.BeginFrame();
 
@@ -461,6 +491,115 @@ void PaletteLibraryWindow::Draw()
 	DrawRightPane(height);
 
 	ApplyPendingMove();
+	DrawDeleteConfirm();
+}
+
+void PaletteLibraryWindow::DrawDeleteConfirm()
+{
+	if (m_deleteRequested)
+	{
+		ImGui::OpenPopup(kDeletePopup);
+		m_deleteRequested = false;
+		m_deleteFailed = false;
+	}
+
+	const std::string title = std::string(Tr("Delete palette")) + kDeletePopup;
+
+	if (!ImGui::BeginPopupModal(title.c_str(), nullptr, ImGuiWindowFlags_AlwaysAutoResize))
+		return;
+
+	ImGui::TextUnformatted(TrFormat("Delete \"%s\"? It goes to the Recycle Bin.", m_deleteTitle.c_str()).c_str());
+
+	if (m_deleteFailed)
+		UiText::Warn("%s", Tr("The palette could not be moved to the Recycle Bin."));
+
+	ImGui::Spacing();
+
+	if (ImGui::Button(TrLabel("Delete")))
+		ConfirmDelete();
+
+	ImGui::SameLine();
+
+	if (ImGui::Button(TrLabel("Cancel")))
+		ImGui::CloseCurrentPopup();
+
+	ImGui::EndPopup();
+}
+
+void PaletteLibraryWindow::ConfirmDelete()
+{
+	if (!PaletteRemoval::Remove(m_deleteChara, m_deleteFile))
+	{
+		m_deleteFailed = true;
+		return;
+	}
+
+	if (m_selectedChara == m_deleteChara && _stricmp(m_selectedFile.c_str(), m_deleteFile.c_str()) == 0)
+	{
+		m_selectedFile.clear();
+		m_selected = nullptr;
+		m_selectedCharacter = nullptr;
+	}
+
+	m_picks.Remove(m_deleteFile);
+	PaletteLibrary::Forget();
+	m_scanStarted = false;
+	ImGui::CloseCurrentPopup();
+}
+
+void PaletteLibraryWindow::PickCard(const PaletteCatalog::Character& character, const PaletteCatalog::Palette& palette,
+	int index, bool shift, bool ctrl)
+{
+	if (m_picksChara != character.chara)
+	{
+		m_picks.Clear();
+		m_picksChara = character.chara;
+	}
+
+	std::vector<std::string> order;
+	order.reserve(m_matches.size());
+
+	for (const PaletteCatalog::Palette* match : m_matches)
+		order.push_back(match->file);
+
+	m_picks.Click(order, index, shift, ctrl);
+
+	m_selectedChara = character.chara;
+	m_selectedFile = palette.file;
+	m_selectedCharacter = &character;
+	m_selected = &palette;
+}
+
+bool PaletteLibraryWindow::IsPicked(int chara, const std::string& file) const
+{
+	return m_picksChara == chara && m_picks.Contains(file);
+}
+
+void PaletteLibraryWindow::DrawPickedDetails(const PaletteCatalog::Character& character)
+{
+	std::vector<OnlinePalettesView::LocalPalette> picked;
+
+	for (const PaletteCatalog::Palette& palette : character.palettes)
+	{
+		if (m_picks.Contains(palette.file))
+			picked.push_back({ palette.file, palette.title });
+	}
+
+	ImGui::TextDisabled("%s", character.name.c_str());
+	ImGui::TextUnformatted(TrFormat("%d palettes selected", static_cast<int>(picked.size())).c_str());
+	ImGui::TextDisabled("%s", Tr("Ctrl+click adds or removes one. Shift+click selects a range."));
+	ImGui::Spacing();
+
+	const int listed = (std::min)(static_cast<int>(picked.size()), kListedPicks);
+
+	for (int i = 0; i < listed; ++i)
+		ImGui::BulletText("%s", picked[i].title.c_str());
+
+	if (static_cast<int>(picked.size()) > listed)
+		ImGui::TextDisabled("%s", TrFormat("and %d more", static_cast<int>(picked.size()) - listed).c_str());
+
+	ImGui::Spacing();
+	m_online.DrawPublishButton(character.chara, picked);
 }
 
 void PaletteLibraryWindow::DrawToolbar()
@@ -523,6 +662,9 @@ void PaletteLibraryWindow::DrawToolbar()
 
 	if (ImGui::IsItemHovered())
 		ImGui::SetTooltip("%s", Tr("Reads the palettes folder again, for palettes added while the game runs."));
+
+	ImGui::SameLine();
+	m_packPublisher.DrawButton(m_characters);
 }
 
 void PaletteLibraryWindow::DrawCharacterList(float width, float height)
@@ -561,7 +703,7 @@ void PaletteLibraryWindow::DrawCharacterThumb(const PaletteCatalog::Character& c
 	const ImVec2 bottomRight(corner.x + box.x, corner.y + box.y);
 	ImDrawList* const draw = ImGui::GetWindowDrawList();
 
-	draw->AddRectFilled(corner, bottomRight, kPictureBackdrop, Ui::Scaled(kRounding));
+	draw->AddRectFilled(corner, bottomRight, PaletteCardFace::kPictureBackdrop, Ui::Scaled(kRounding));
 
 	const uint8_t* colours = nullptr;
 
@@ -599,6 +741,7 @@ void PaletteLibraryWindow::DrawCharacterRow(const PaletteCatalog::Character& cha
 	if (ListRow::Begin(selected, thumb.y))
 	{
 		m_activeChara = character.chara;
+		m_picks.Clear();
 
 		if (m_selectedChara != character.chara && !character.palettes.empty())
 		{
@@ -647,7 +790,7 @@ void PaletteLibraryWindow::DrawRightPane(float height)
 	const float spacing = ImGui::GetStyle().ItemSpacing.x;
 	const float detailsWidth = (std::min)(Ui::Scaled(kMaxDetailsWidth),
 		(std::max)(Ui::Scaled(kMinDetailsWidth), avail * kDetailsShare));
-	const float cardsWidth = (std::max)(Ui::Scaled(kCardWidth + 24.0f), avail - detailsWidth - spacing);
+	const float cardsWidth = (std::max)(Ui::Scaled(PaletteCardFace::kCardWidth + 24.0f), avail - detailsWidth - spacing);
 
 	if (ImGui::BeginChild("##palcards", ImVec2(cardsWidth, height), ImGuiChildFlags_Borders))
 	{
@@ -693,9 +836,9 @@ void PaletteLibraryWindow::DrawCards(const PaletteCatalog::Character& character)
 {
 	const ImGuiStyle& style = ImGui::GetStyle();
 
-	const float width = Ui::Scaled(kCardWidth);
-	const float height = Ui::Scaled(kCardPicture) + Ui::Scaled(kCardInset) * 2.0f + ImGui::GetTextLineHeightWithSpacing();
-	const ImVec2 cell(width, height);
+	const ImVec2 cell = PaletteCardFace::CellSize();
+	const float width = cell.x;
+	const float height = cell.y;
 
 	const float available = ImGui::GetContentRegionAvail().x;
 	const int fits = static_cast<int>((available + style.ItemSpacing.x) / (width + style.ItemSpacing.x));
@@ -724,31 +867,26 @@ void PaletteLibraryWindow::DrawRow(const PaletteCatalog::Character& character, i
 			ImGui::SameLine();
 
 		ImGui::PushID(index);
-		DrawCard(character, *m_matches[index], cell);
+		DrawCard(character, *m_matches[index], cell, index);
 		ImGui::PopID();
 	}
 }
 
 void PaletteLibraryWindow::DrawCard(const PaletteCatalog::Character& character, const PaletteCatalog::Palette& palette,
-	const ImVec2& cell)
+	const ImVec2& cell, int index)
 {
 	const ImVec2 corner = ImGui::GetCursorScreenPos();
 	const ImVec2 end(corner.x + cell.x, corner.y + cell.y);
+	const ImGuiIO& io = ImGui::GetIO();
 
 	if (ImGui::InvisibleButton("card", cell))
-	{
-		m_selectedChara = character.chara;
-		m_selectedFile = palette.file;
-		m_selectedCharacter = &character;
-		m_selected = &palette;
-	}
+		PickCard(character, palette, index, io.KeyShift, io.KeyCtrl);
 
 	if (ImGui::IsItemHovered() && ImGui::IsMouseReleased(ImGuiMouseButton_Right))
 	{
-		m_selectedChara = character.chara;
-		m_selectedFile = palette.file;
-		m_selectedCharacter = &character;
-		m_selected = &palette;
+		if (!IsPicked(character.chara, palette.file))
+			PickCard(character, palette, index, false, false);
+
 		ImGui::OpenPopup(ListRow::kMenu);
 	}
 
@@ -792,45 +930,31 @@ void PaletteLibraryWindow::DrawCard(const PaletteCatalog::Character& character, 
 	}
 
 	const bool hovered = ImGui::IsItemHovered();
-	const bool selected = m_selected == &palette;
+	const bool selected = m_selected == &palette || (m_picks.Count() > 1 && IsPicked(character.chara, palette.file));
 
 	if (hovered && ImGui::GetDragDropPayload() == nullptr)
 	{
 		ImGui::BeginTooltip();
 		ImGui::TextUnformatted(palette.title.c_str());
 		ImGui::TextDisabled("%s", Tr("Drag to reorder EX slots"));
+		ImGui::TextDisabled("%s", Tr("Ctrl+click or Shift+click to select several"));
 		ImGui::EndTooltip();
 	}
 
 	ImDrawList* const draw = ImGui::GetWindowDrawList();
+	const ImGuiCol highlight = selected ? ImGuiCol_Header
+		: hovered ? ImGuiCol_HeaderHovered : PaletteCardFace::kNoHighlight;
 
-	if (selected || hovered)
-		draw->AddRectFilled(corner, end, ImGui::GetColorU32(selected ? ImGuiCol_Header : ImGuiCol_HeaderHovered), kRounding);
+	const PaletteCardFace::Picture picture = PaletteCardFace::Draw(draw, m_thumbnails, character.chara,
+		palette.colours.data(), palette.title.c_str(), corner, cell, highlight);
 
 	if (dropHighlight)
 		draw->AddRect(corner, end, kDropOutline, kRounding, kWornBorder);
 
-	const float inset = Ui::Scaled(kCardInset);
-	const float side = Ui::Scaled(kCardPicture);
-	const ImVec2 picture(corner.x + inset, corner.y + inset);
-	const ImVec2 pictureEnd(picture.x + side, picture.y + side);
-
-	draw->AddRectFilled(picture, pictureEnd, kPictureBackdrop);
-	m_thumbnails.DrawCard(draw, character.chara, palette.colours.data(), picture, ImVec2(side, side));
-
 	if (IsWorn(character.chara, palette.file.c_str()))
-		draw->AddRect(picture, pictureEnd, kWornOutline, 0.0f, kWornBorder);
+		draw->AddRect(picture.corner, picture.end, kWornOutline, 0.0f, kWornBorder);
 
-	DrawBadge(draw, character.chara, palette.file.c_str(), picture, side);
-
-	const char* const name = palette.title.c_str();
-	const ImVec2 nameSize = ImGui::CalcTextSize(name);
-	const float nameLeft = nameSize.x < cell.x ? corner.x + Half(cell.x - nameSize.x) : corner.x;
-	const float nameTop = pictureEnd.y + inset;
-
-	draw->PushClipRect(ImVec2(corner.x, nameTop), end, true);
-	draw->AddText(ImVec2(nameLeft, nameTop), ImGui::GetColorU32(ImGuiCol_Text), name);
-	draw->PopClipRect();
+	DrawBadge(draw, character.chara, palette.file.c_str(), picture.corner, picture.side);
 }
 
 void PaletteLibraryWindow::DrawCardMenu(const PaletteCatalog::Character& character,
@@ -864,6 +988,16 @@ void PaletteLibraryWindow::DrawCardMenu(const PaletteCatalog::Character& charact
 
 	if (!any)
 		ImGui::MenuItem(Tr("This character is not in the match."), nullptr, false, false);
+
+	ImGui::Separator();
+
+	if (ImGui::MenuItem(Tr("Delete palette...")))
+	{
+		m_deleteChara = character.chara;
+		m_deleteFile = palette.file;
+		m_deleteTitle = palette.title;
+		m_deleteRequested = true;
+	}
 
 	ImGui::EndPopup();
 }
@@ -1016,6 +1150,12 @@ void PaletteLibraryWindow::DrawDetails()
 	const PaletteCatalog::Character& character = *m_selectedCharacter;
 	const PaletteCatalog::Palette& palette = *m_selected;
 
+	if (m_picks.Count() > 1 && m_picksChara == character.chara)
+	{
+		DrawPickedDetails(character);
+		return;
+	}
+
 	ImGui::TextDisabled("%s", character.name.c_str());
 	ImGui::TextWrapped("%s", palette.title.c_str());
 
@@ -1035,6 +1175,9 @@ void PaletteLibraryWindow::DrawDetails()
 	ImGui::Spacing();
 
 	DrawWearButtons(character, palette);
+
+	ImGui::Spacing();
+	m_online.DrawPublishButton(character.chara, { { palette.file, palette.title } });
 }
 
 void PaletteLibraryWindow::DrawWearButtons(const PaletteCatalog::Character& character, const PaletteCatalog::Palette& palette)

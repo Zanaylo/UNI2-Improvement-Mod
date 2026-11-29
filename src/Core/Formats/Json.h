@@ -53,4 +53,6 @@ namespace Json
 	};
 
 	bool Parse(const std::string& text, Value& out);
+
+	std::string Quote(const std::string& text);
 }

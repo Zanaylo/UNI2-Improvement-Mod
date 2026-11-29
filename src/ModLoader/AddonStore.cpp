@@ -5,6 +5,7 @@
 #include "Core/Formats/ZipArchive.h"
 #include "Core/Text/TextList.h"
 #include "Core/info.h"
+#include "ModLoader/AddonReleaseFetch.h"
 #include "ModLoader/LoaderConfig.h"
 #include "ModLoader/LoaderLog.h"
 #include "Web/GitHubRelease.h"
@@ -26,8 +27,6 @@ namespace {
 constexpr const char* kManifestName = "addon.ini";
 constexpr const char* kSourceFile = ".addon-source.json";
 constexpr const char* kCatalogAssetName = "addons-manifest.json";
-constexpr const char* kAddonReleaseManifestName = "addon-manifest.json";
-constexpr const char* kFallbackManifestName = "manifest.json";
 constexpr const char* kOfficialRepoUrl = "https://github.com/Zanaylo/UNI2-Improvement-Mod";
 constexpr const char* kRankWarsRepoUrl = "https://github.com/Zanaylo/UNI2-Rank-Wars-Addon";
 constexpr uint64_t kLargeArchiveWarnBytes = 500ull * 1024ull * 1024ull;
@@ -84,6 +83,11 @@ void SetCatalogStatus(const std::string& text)
 {
 	std::lock_guard<std::mutex> lock(g_catalogLock);
 	g_catalogStatus = text;
+}
+
+std::string AddonCacheFolder(const std::string& gameDir)
+{
+	return LoaderConfig::ModRoot(gameDir) + "\\" + AddonReleaseFetch::kCacheFolder;
 }
 
 bool IsDirectory(const std::string& path)
@@ -961,59 +965,6 @@ bool VerifySha256IfPresent(const std::string& path, const std::string& expectedH
 	return true;
 }
 
-bool FetchGitHubReleaseManifest(const std::string& repoUrl, AddonCatalog::ReleaseManifest& outManifest,
-	std::string& outError)
-{
-	outManifest = AddonCatalog::ReleaseManifest();
-	outError.clear();
-
-	std::string owner;
-	std::string repo;
-
-	if (!AddonCatalog::ParseGitHubRepo(repoUrl, owner, repo))
-	{
-		outError = "Invalid GitHub URL: " + repoUrl;
-		return false;
-	}
-
-	const std::string releaseApi = "https://api.github.com/repos/" + owner + "/" + repo + "/releases/latest";
-	std::string releaseJson;
-
-	if (!Http::GetText(releaseApi, releaseJson, outError))
-		return false;
-
-	GitHubRelease::Release release;
-
-	if (!GitHubRelease::ParseLatest(releaseJson, release, outError))
-		return false;
-
-	std::string manifestJson;
-	const GitHubRelease::Asset* manifestAsset = release.FindAsset(kAddonReleaseManifestName);
-
-	if (manifestAsset == nullptr)
-		manifestAsset = release.FindAsset(kFallbackManifestName);
-
-	if (manifestAsset != nullptr && AddonCatalog::IsTrustedGitHubUrl(manifestAsset->url))
-	{
-		std::string manifestErr;
-		Http::GetText(manifestAsset->url, manifestJson, manifestErr);
-	}
-
-	if (!AddonCatalog::ResolveRelease(release, manifestJson, repoUrl, outManifest))
-	{
-		outError = repo + " release " + release.tag + " has no downloadable .zip asset.";
-		return false;
-	}
-
-	if (outManifest.name.empty())
-		outManifest.name = repo;
-
-	if (outManifest.folder.empty())
-		outManifest.folder = repo;
-
-	return true;
-}
-
 bool DownloadAndInstallReleaseAsset(const std::string& gameDir, const std::string& label,
 	const std::string& downloadUrl, const std::string& expectedSha256, const std::string& fallbackFolder,
 	const std::string& existingFolder, const SourceMeta& metaToSave, std::string& outSummary)
@@ -1099,7 +1050,7 @@ bool FetchAndInstallGitHubRepo(const std::string& gameDir, const std::string& ur
 	AddonCatalog::ReleaseManifest manifest;
 	std::string error;
 
-	if (!FetchGitHubReleaseManifest(url, manifest, error))
+	if (!AddonReleaseFetch::Manifest(AddonCacheFolder(gameDir), url, manifest, error))
 	{
 		outSummary = "Release check failed for " + repo + ": " + error;
 		return false;
@@ -1222,7 +1173,8 @@ void AppendDefaultExternalEntries(std::vector<AddonCatalog::CatalogItem>& items)
 	items.push_back(std::move(rw));
 }
 
-bool LoadCatalogBase(std::vector<AddonCatalog::CatalogItem>& outItems, std::string& outSourceNote)
+bool LoadCatalogBase(const std::string& gameDir, std::vector<AddonCatalog::CatalogItem>& outItems,
+	std::string& outSourceNote)
 {
 	outItems.clear();
 	outSourceNote.clear();
@@ -1235,8 +1187,7 @@ bool LoadCatalogBase(std::vector<AddonCatalog::CatalogItem>& outItems, std::stri
 		if (const GitHubRelease::Asset* const asset = hostRelease.FindAsset(kCatalogAssetName))
 		{
 			std::string manifestJson;
-			if (AddonCatalog::IsTrustedGitHubUrl(asset->url) &&
-				Http::GetText(asset->url, manifestJson, error) &&
+			if (AddonReleaseFetch::AssetText(AddonCacheFolder(gameDir), kOfficialRepoUrl, *asset, manifestJson) &&
 				AddonCatalog::ParseCatalogManifestJson(manifestJson, &hostRelease, outItems))
 			{
 				outSourceNote = "Release " + hostRelease.tag + " manifest";
@@ -1315,7 +1266,7 @@ void ResolveExternalCatalogItems(const std::string& gameDir, std::vector<AddonCa
 		AddonCatalog::ReleaseManifest manifest;
 		std::string error;
 
-		if (FetchGitHubReleaseManifest(item.repo, manifest, error))
+		if (AddonReleaseFetch::Manifest(AddonCacheFolder(gameDir), item.repo, manifest, error))
 		{
 			if (!manifest.name.empty())
 				item.name = manifest.name;
@@ -1755,7 +1706,7 @@ void AddonStore::BeginRefreshCatalog(const std::string& gameDir)
 		SetStatus("Fetching release catalog manifest...");
 		std::vector<AddonCatalog::CatalogItem> fresh;
 		std::string sourceNote;
-		LoadCatalogBase(fresh, sourceNote);
+		LoadCatalogBase(gameDir, fresh, sourceNote);
 		ResolveExternalCatalogItems(gameDir, fresh);
 
 		{
@@ -1852,7 +1803,7 @@ void AddonStore::BeginUpdateLinked(const std::string& gameDir)
 		SetStatus("Checking release manifests for updates...");
 		std::vector<AddonCatalog::CatalogItem> catalog;
 		std::string sourceNote;
-		LoadCatalogBase(catalog, sourceNote);
+		LoadCatalogBase(gameDir, catalog, sourceNote);
 
 		int checked = 0;
 
@@ -1972,8 +1923,7 @@ void AddonStore::BeginBootstrapOfficialBundle(const std::string& gameDir)
 
 		if (const GitHubRelease::Asset* const manifestAsset = hostRelease.FindAsset(kCatalogAssetName))
 		{
-			if (AddonCatalog::IsTrustedGitHubUrl(manifestAsset->url) &&
-				Http::GetText(manifestAsset->url, manifestJson, error))
+			if (AddonReleaseFetch::AssetText(AddonCacheFolder(gameDir), kOfficialRepoUrl, *manifestAsset, manifestJson))
 			{
 				AddonCatalog::ParseCatalogManifestJson(manifestJson, &hostRelease, catalog);
 				AddonCatalog::ParseCatalogBundleInfo(manifestJson, &hostRelease, assetsPkg);

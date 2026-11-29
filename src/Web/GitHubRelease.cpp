@@ -55,6 +55,7 @@ void ReadAssets(const Json::Value& root, GitHubRelease::Release& out)
 		asset.name = entry->MemberString("name");
 		asset.url = entry->MemberString("browser_download_url");
 		asset.size = entry->MemberUnsigned("size");
+		asset.id = entry->MemberUnsigned("id");
 
 		if (asset.name.empty() || asset.url.empty())
 			continue;

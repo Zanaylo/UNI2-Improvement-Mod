@@ -136,6 +136,7 @@ gone. Also in the game's menu under Option, Display, Improvement Mod - HUD Opaci
 | `ShowOnlinePalettes` | `1` | Controls the other player's side. On, their palette is applied when it arrives. Off, it is ignored and their side keeps the game's colours. Yours is sent either way. |
 | `Creator` | empty | The author name saved into your palettes. The overlay fills it in as you type. |
 | `CompanionCharacters` | `15` | Characters whose companion is drawn before the fighters, by the game's own numbering. Chaos is 15. Comma separated. |
+| `OnlineServer` | `https://palettes.primozanaylo.dev` | The server behind the Online tab of the palette library, where players publish and download palettes. |
 | `OwnersFromDraws` | `1` | Finds which character owns a texture from the actual draw calls instead of guessing from bind order. Mirror matches need this on. |
 | `IdentifyByColours` | `0` | Lets the colour comparison decide which side is which. Leave it off: every time it was tested it got the sides backwards. |
 | `PaintOutOfMatch` | `0` | Also applies chosen palettes outside a match, such as the character select portrait and the lobby avatar. |

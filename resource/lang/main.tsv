@@ -1414,3 +1414,99 @@ RmlUi test panel	Painel de teste do RmlUi	Panel de prueba de RmlUi
 Shows a panel drawn with RmlUi, the engine planned for add-on screens, and measures its cost per frame. Turned off, it costs nothing.	Mostra um painel desenhado com o RmlUi, o motor previsto para as telas de add-ons, e mede quanto ele custa por frame. Desligado, não custa nada.	Muestra un panel dibujado con RmlUi, el motor previsto para las pantallas de add-ons, y mide cuánto cuesta por frame. Apagado, no cuesta nada.
 Status: %s	Estado: %s	Estado: %s
 Update and draw: %.3f ms per frame on average (%d frames), last %.3f ms	Atualizar e desenhar: %.3f ms por frame em média (%d frames), último %.3f ms	Actualizar y dibujar: %.3f ms por frame de media (%d frames), último %.3f ms
+%llu download(s)	%llu download(s)	%llu descarga(s)
+%s\nby %s	%s\npor %s	%s\npor %s
+Delete this palette from the online library?	Excluir esta paleta da biblioteca online?	¿Eliminar esta paleta de la biblioteca online?
+Deleted from the online library.	Excluída da biblioteca online.	Eliminada de la biblioteca online.
+Deleting...	Excluindo...	Eliminando...
+Download again	Baixar de novo	Descargar de nuevo
+Downloading...	Baixando...	Descargando...
+Loading palettes...	Carregando paletas...	Cargando paletas...
+My palettes	Minhas paletas	Mis paletas
+Newest	Mais novas	Más nuevas
+Next	Próxima	Siguiente
+No palettes here yet.	Ainda não há paletas aqui.	Todavía no hay paletas aquí.
+Page %d	Página %d	Página %d
+Palette reported.	Paleta denunciada.	Paleta denunciada.
+Popular	Populares	Populares
+Popular, all characters	Populares, todos os personagens	Populares, todos los personajes
+Previous	Anterior	Anterior
+Publish online	Publicar online	Publicar online
+Published. Other players can download it now.	Publicada. Outros jogadores já podem baixar.	Publicada. Otros jugadores ya pueden descargarla.
+Publishing...	Publicando...	Publicando...
+Report	Denunciar	Denunciar
+Reports an offensive or copied palette. After a few reports, it is hidden until reviewed.	Denuncia uma paleta ofensiva ou copiada. Depois de algumas denúncias, ela fica oculta até ser revisada.	Denuncia una paleta ofensiva o copiada. Después de algunas denuncias, queda oculta hasta que se revise.
+Saved to your palettes.	Salva nas suas paletas.	Guardada en tus paletas.
+Saves this palette to your palettes, ready to use in a match.	Salva esta paleta nas suas paletas, pronta para usar numa partida.	Guarda esta paleta en tus paletas, lista para usar en una partida.
+Sending the report...	Enviando a denúncia...	Enviando la denuncia...
+Shares this palette in the Online tab so other players can download it.	Compartilha esta paleta na aba Online para outros jogadores baixarem.	Comparte esta paleta en la pestaña Online para que otros jugadores la descarguen.
+Steam did not accept the sign-in. Try again.	A Steam não aceitou o login. Tente de novo.	Steam no aceptó el inicio de sesión. Inténtalo de nuevo.
+Steam is not available. Open Steam and try again.	A Steam não está disponível. Abra a Steam e tente de novo.	Steam no está disponible. Abre Steam e inténtalo de nuevo.
+The palette could not be saved to your palettes folder.	Não foi possível salvar a paleta na sua pasta de paletas.	No se pudo guardar la paleta en tu carpeta de paletas.
+The palette file could not be read.	Não foi possível ler o arquivo da paleta.	No se pudo leer el archivo de la paleta.
+The palette server could not be reached. Check your connection.	Não foi possível conectar ao servidor de paletas. Verifique sua conexão.	No se pudo conectar con el servidor de paletas. Revisa tu conexión.
+The palette server failed. Try again later.	O servidor de paletas falhou. Tente mais tarde.	El servidor de paletas falló. Inténtalo más tarde.
+This character is not in your game.	Este personagem não está no seu jogo.	Este personaje no está en tu juego.
+This file cannot be published. Save it again in the editor.	Este arquivo não pode ser publicado. Salve de novo no editor.	Este archivo no se puede publicar. Guárdalo de nuevo en el editor.
+This palette is already online.	Esta paleta já está online.	Esta paleta ya está online.
+%d palette(s) will be published.	%d paleta(s) serão publicadas.	Se publicarán %d paleta(s).
+%llu palette(s), %llu download(s)	%llu paleta(s), %llu download(s)	%llu paleta(s), %llu descarga(s)
+%s\nby %s\n%llu palette(s)	%s\npor %s\n%llu paleta(s)	%s\npor %s\n%llu paleta(s)
+A pack holds up to 500 palettes. Pick fewer characters.	Um pack aceita até 500 paletas. Escolha menos personagens.	Un pack admite hasta 500 paletas. Elige menos personajes.
+All characters	Todos os personagens	Todos los personajes
+Back to packs	Voltar aos packs	Volver a los packs
+Delete pack	Excluir pack	Eliminar pack
+Delete this pack and all its palettes from the online library?	Excluir este pack e todas as paletas dele da biblioteca online?	¿Eliminar este pack y todas sus paletas de la biblioteca online?
+Download pack	Baixar pack	Descargar pack
+Download pack again	Baixar pack de novo	Descargar pack de nuevo
+Downloading %d of %d...	Baixando %d de %d...	Descargando %d de %d...
+Downloading the pack...	Baixando o pack...	Descargando el pack...
+From the pack %s	Do pack %s	Del pack %s
+Give the pack a name first.	Dê um nome ao pack primeiro.	Primero ponle un nombre al pack.
+Loading packs...	Carregando packs...	Cargando packs...
+Most downloaded	Mais baixados	Más descargados
+No packs here yet.	Ainda não há packs aqui.	Todavía no hay packs aquí.
+Only the author can do that.	Só o autor pode fazer isso.	Solo el autor puede hacerlo.
+Open pack	Abrir pack	Abrir pack
+Opening the pack...	Abrindo o pack...	Abriendo el pack...
+Pack name	Nome do pack	Nombre del pack
+Pack published with %d palette(s).	Pack publicado com %d paleta(s).	Pack publicado con %d paleta(s).
+Pack published with %d palette(s). %d were already online or could not be read.	Pack publicado com %d paleta(s). %d já estavam online ou não puderam ser lidas.	Pack publicado con %d paleta(s). %d ya estaban online o no se pudieron leer.
+Pick a pack to open it.	Escolha um pack para abrir.	Elige un pack para abrirlo.
+Publish	Publicar	Publicar
+Publish a pack	Publicar um pack	Publicar un pack
+Publish a pack...	Publicar um pack...	Publicar un pack...
+Publishing %d of %d...	Publicando %d de %d...	Publicando %d de %d...
+Saved %d palette(s) to your palettes.	%d paleta(s) salvas nas suas paletas.	%d paleta(s) guardadas en tus paletas.
+Saves every palette of this pack to your palettes.	Salva todas as paletas deste pack nas suas paletas.	Guarda todas las paletas de este pack en tus paletas.
+Search packs by name or author	Buscar packs por nome ou autor	Buscar packs por nombre o autor
+Select all	Marcar todos	Marcar todos
+Select none	Desmarcar todos	Desmarcar todos
+Shares many of your palettes at once, grouped as one pack in the Online tab.	Compartilha várias paletas suas de uma vez, juntas num pack na aba Online.	Comparte muchas de tus paletas a la vez, juntas en un pack en la pestaña Online.
+Stopped after %d of %d palettes: %s	Parou depois de %d de %d paletas: %s	Se detuvo después de %d de %d paletas: %s
+Stopped. %d palette(s) were published.	Interrompido. %d paleta(s) foram publicadas.	Detenido. Se publicaron %d paleta(s).
+This is no longer online.	Não está mais online.	Ya no está online.
+You published too much today. Try again tomorrow.	Você publicou demais hoje. Tente de novo amanhã.	Publicaste demasiado hoy. Inténtalo de nuevo mañana.
+Delete \"%s\"? It goes to the Recycle Bin.	Excluir \"%s\"? Ela vai para a Lixeira.	¿Eliminar \"%s\"? Va a la Papelera de reciclaje.
+Delete palette	Excluir paleta	Eliminar paleta
+Delete palette...	Excluir paleta...	Eliminar paleta...
+Saved %d palette(s) to your palettes. You already had %d.	%d paleta(s) salvas nas suas paletas. Você já tinha %d.	%d paleta(s) guardadas en tus paletas. Ya tenías %d.
+Search palettes, authors or characters	Buscar paletas, autores ou personagens	Buscar paletas, autores o personajes
+The palette could not be moved to the Recycle Bin.	Não foi possível mover a paleta para a Lixeira.	No se pudo mover la paleta a la Papelera de reciclaje.
+You already have this palette.	Você já tem esta paleta.	Ya tienes esta paleta.
+%d palettes selected	%d paletas selecionadas	%d paletas seleccionadas
+Ctrl+click adds or removes one. Shift+click selects a range.	Ctrl+clique adiciona ou remove uma. Shift+clique seleciona um intervalo.	Ctrl+clic agrega o quita una. Shift+clic selecciona un rango.
+Ctrl+click or Shift+click to select several	Ctrl+clique ou Shift+clique para selecionar várias	Ctrl+clic o Shift+clic para seleccionar varias
+Publish %d palettes online	Publicar %d paletas online	Publicar %d paletas online
+Published %d palette(s).	%d paleta(s) publicadas.	%d paleta(s) publicadas.
+Published %d palette(s). %d were already online or could not be read.	%d paleta(s) publicadas. %d já estavam online ou não puderam ser lidas.	%d paleta(s) publicadas. %d ya estaban online o no se pudieron leer.
+Shares each selected palette in the Online tab. To keep them together, use Publish a pack.	Compartilha cada paleta selecionada na aba Online. Para mantê-las juntas, use Publicar um pack.	Comparte cada paleta seleccionada en la pestaña Online. Para mantenerlas juntas, usa Publicar un pack.
+Stopped after publishing %d of %d: %s	Parou depois de publicar %d de %d: %s	Se detuvo después de publicar %d de %d: %s
+You can still publish %d single palette(s) and %d pack(s) in these 24 hours.	Você ainda pode publicar %d paleta(s) avulsa(s) e %d pack(s) nestas 24 horas.	Todavía puedes publicar %d paleta(s) sueltas y %d pack(s) en estas 24 horas.
+and %d more	e mais %d	y %d más
+Game version this mod supports: %s	Versão do jogo que o mod suporta: %s	Versión del juego que admite el mod: %s
+No update yet.	Ainda não há atualização.	Todavía no hay actualización.
+Nothing to do for now: the game runs normally, and the mod looks for its update every 15 minutes and lets you know here.	Não precisa fazer nada: o jogo funciona normalmente, e o mod verifica a cada 15 minutos se a atualização saiu e avisa aqui.	No tienes que hacer nada: el juego funciona normalmente, y el mod revisa cada 15 minutos si salió su actualización y te avisa aquí.
+This copy of UNI2 is older than the version the mod supports. Update the game in Steam: the mod stays off until then.	Esta cópia do UNI2 é mais antiga que a versão que o mod suporta. Atualize o jogo na Steam: o mod fica desligado até lá.	Esta copia de UNI2 es más antigua que la versión que admite el mod. Actualiza el juego en Steam: el mod queda desactivado hasta entonces.
+UNI2 was updated. The mod is off until its update for this game version comes out.	O UNI2 foi atualizado. O mod fica desligado até sair a atualização dele para esta versão do jogo.	UNI2 se actualizó. El mod queda desactivado hasta que salga su actualización para esta versión del juego.
+Waiting for a mod update	Aguardando a atualização do mod	Esperando la actualización del mod

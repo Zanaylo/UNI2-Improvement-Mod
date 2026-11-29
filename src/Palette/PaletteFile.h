@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstddef>
 #include <cstdint>
 #include <string>
 
@@ -21,6 +22,8 @@ namespace PaletteFile
 		char description[kDescriptionLength];
 	};
 
+	bool Parse(const uint8_t* data, size_t size, uint8_t* colors, Info& info, uint8_t* effectColors = nullptr,
+		bool* outHasEffect = nullptr);
 	bool Load(const std::string& path, uint8_t* colors, Info& info, uint8_t* effectColors = nullptr,
 		bool* outHasEffect = nullptr);
 	bool Save(const std::string& path, const uint8_t* colors, const Info& info,

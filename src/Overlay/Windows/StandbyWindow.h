@@ -14,6 +14,7 @@ protected:
 	void Draw() override;
 
 private:
-	void DrawReason() const;
+	void DrawWaiting() const;
+	void DrawOlderGame() const;
 	void DrawUpdateState() const;
 };

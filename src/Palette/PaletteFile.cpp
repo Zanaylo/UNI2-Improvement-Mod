@@ -1,10 +1,12 @@
 #include "Palette/PaletteFile.h"
 
+#include "Core/FileSystem.h"
 #include "Core/logger.h"
 
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <vector>
 
 namespace {
 
@@ -41,69 +43,56 @@ void NameFromPath(const std::string& path, char* out, int size)
 	strncpy_s(out, size, name.c_str(), _TRUNCATE);
 }
 
-long PaletteStart(const uint8_t* head, long size)
+size_t PaletteStart(const uint8_t* data, size_t size)
 {
 	uint32_t count = 0;
-	memcpy(&count, head, sizeof(count));
+	memcpy(&count, data, sizeof(count));
 
-	if (count > 0 && static_cast<long>(count) * PaletteFile::kBytes + 4 <= size)
+	if (count > 0 && static_cast<size_t>(count) * PaletteFile::kBytes + 4 <= size)
 		return 4;
 
-	memcpy(&count, head + 12, sizeof(count));
+	memcpy(&count, data + 12, sizeof(count));
 
-	if (count > 0 && static_cast<long>(count) * PaletteFile::kBytes + kPalHeaderBytes <= size)
+	if (count > 0 && static_cast<size_t>(count) * PaletteFile::kBytes + kPalHeaderBytes <= size)
 		return kPalHeaderBytes;
 
 	return 0;
 }
 
-bool ReadLegacyEffectBlock(FILE* file, long size, long from, uint8_t* effectColors, bool& outHasEffect)
+bool ReadLegacyEffectBlock(const uint8_t* data, size_t size, size_t from, uint8_t* effectColors,
+	bool& outHasEffect)
 {
-	if (size - from < PaletteFile::kBytes)
-		return false;
-
-	if (fseek(file, from, SEEK_SET) != 0)
+	if (size < from || size - from < static_cast<size_t>(PaletteFile::kBytes))
 		return false;
 
 	if (effectColors == nullptr)
 		return true;
 
-	if (fread(effectColors, 1, PaletteFile::kBytes, file) != PaletteFile::kBytes)
-		return false;
-
+	memcpy(effectColors, data + from, PaletteFile::kBytes);
 	outHasEffect = true;
 	return true;
 }
 
-long ReadCompactEffectBlock(FILE* file, long size, long from, uint8_t* effectColors, bool& outHasEffect)
+size_t ReadCompactEffectBlock(const uint8_t* data, size_t size, size_t from, uint8_t* effectColors,
+	bool& outHasEffect)
 {
-	if (fseek(file, from, SEEK_SET) != 0)
-		return 0;
+	constexpr size_t kBlockHead = sizeof(kEffectMagic) + sizeof(uint16_t);
 
-	char magic[4] = {};
-	if (fread(magic, 1, sizeof(magic), file) != sizeof(magic))
-		return 0;
-
-	if (memcmp(magic, kEffectMagic, sizeof(kEffectMagic)) != 0)
+	if (size < from + kBlockHead || memcmp(data + from, kEffectMagic, sizeof(kEffectMagic)) != 0)
 		return 0;
 
 	uint16_t count = 0;
-	if (fread(&count, 1, sizeof(count), file) != sizeof(count))
+	memcpy(&count, data + from + sizeof(kEffectMagic), sizeof(count));
+
+	const size_t recordBytes = static_cast<size_t>(count) * 4;
+	if (from + kBlockHead + recordBytes > size)
 		return 0;
 
-	const long recordBytes = static_cast<long>(count) * 4;
-	if (from + 4 + 2 + recordBytes > size)
-		return 0;
+	const uint8_t* const records = data + from + kBlockHead;
 
-	for (int i = 0; i < count; ++i)
+	for (int i = 0; effectColors != nullptr && i < count; ++i)
 	{
-		uint8_t record[4] = {};
-		if (fread(record, 1, sizeof(record), file) != sizeof(record))
-			return 0;
-
-		if (effectColors == nullptr)
-			continue;
-
+		const uint8_t* const record = records + i * 4;
 		uint8_t* const entry = effectColors + record[0] * 4;
 		entry[0] = record[1];
 		entry[1] = record[2];
@@ -114,25 +103,58 @@ long ReadCompactEffectBlock(FILE* file, long size, long from, uint8_t* effectCol
 	if (effectColors != nullptr && count > 0)
 		outHasEffect = true;
 
-	return 4 + 2 + recordBytes;
+	return kBlockHead + recordBytes;
 }
 
-bool ReadTrailer(FILE* file, long from, long size, PaletteFile::Info& info)
+bool ReadTrailer(const uint8_t* data, size_t size, size_t from, PaletteFile::Info& info)
 {
-	if (size - from < static_cast<long>(sizeof(Trailer)))
+	if (size < from || size - from < sizeof(Trailer))
 		return false;
 
 	Trailer trailer = {};
-	if (fseek(file, from, SEEK_SET) != 0 || fread(&trailer, 1, sizeof(trailer), file) !=
-		sizeof(trailer))
-	{
-		return false;
-	}
+	memcpy(&trailer, data + from, sizeof(trailer));
 
 	if (memcmp(trailer.magic, kTrailerMagic, sizeof(kTrailerMagic)) != 0)
 		return false;
 
 	info = trailer.info;
+	return true;
+}
+
+bool ParseLegacy(const uint8_t* data, uint8_t* colors, PaletteFile::Info& info)
+{
+	LegacyHeader header = {};
+	memcpy(&header, data, sizeof(header));
+
+	if (memcmp(header.magic, kLegacyMagic, sizeof(kLegacyMagic)) != 0)
+		return false;
+
+	info = header.info;
+	memcpy(colors, data + sizeof(header), PaletteFile::kBytes);
+	return true;
+}
+
+bool ParseCounted(const uint8_t* data, size_t size, uint8_t* colors, PaletteFile::Info& info,
+	uint8_t* effectColors, bool& outHasEffect)
+{
+	const size_t start = PaletteStart(data, size);
+
+	if (start == 0)
+		return false;
+
+	memcpy(colors, data + start, PaletteFile::kBytes);
+
+	uint32_t count = 0;
+	memcpy(&count, data + (start == 4 ? 0 : 12), sizeof(count));
+
+	size_t after = start + PaletteFile::kBytes;
+
+	if (count >= 2)
+		after += ReadLegacyEffectBlock(data, size, after, effectColors, outHasEffect) ? PaletteFile::kBytes : 0;
+	else
+		after += ReadCompactEffectBlock(data, size, after, effectColors, outHasEffect);
+
+	ReadTrailer(data, size, after, info);
 	return true;
 }
 
@@ -190,81 +212,59 @@ bool PaletteFile::IsCompanion(const char* file)
 		&& name[dot - 1] >= '0' && name[dot - 1] <= '9';
 }
 
+bool PaletteFile::Parse(const uint8_t* data, size_t size, uint8_t* colors, Info& info, uint8_t* effectColors,
+	bool* outHasEffect)
+{
+	if (outHasEffect != nullptr)
+		*outHasEffect = false;
+
+	if (data == nullptr || colors == nullptr)
+		return false;
+
+	memset(&info, 0, sizeof(info));
+
+	if (size == static_cast<size_t>(kBytes))
+	{
+		memcpy(colors, data, kBytes);
+		return true;
+	}
+
+	if (size == sizeof(LegacyHeader) + kBytes)
+		return ParseLegacy(data, colors, info);
+
+	if (size <= static_cast<size_t>(kPalHeaderBytes))
+		return false;
+
+	bool hasEffect = false;
+	const bool ok = ParseCounted(data, size, colors, info, effectColors, hasEffect);
+
+	if (outHasEffect != nullptr)
+		*outHasEffect = ok && hasEffect;
+
+	return ok;
+}
+
 bool PaletteFile::Load(const std::string& path, uint8_t* colors, Info& info, uint8_t* effectColors,
 	bool* outHasEffect)
 {
 	if (outHasEffect != nullptr)
 		*outHasEffect = false;
 
-	if (colors == nullptr)
+	std::vector<uint8_t> bytes;
+
+	if (colors == nullptr || !ReadWholeFile(path, bytes))
 		return false;
 
-	FILE* file = nullptr;
-	if (fopen_s(&file, path.c_str(), "rb") != 0 || file == nullptr)
+	if (!Parse(bytes.data(), bytes.size(), colors, info, effectColors, outHasEffect))
+	{
+		LOG("palette file: '%s' is %zu bytes and is not a palette", path.c_str(), bytes.size());
 		return false;
-
-	fseek(file, 0, SEEK_END);
-	const long size = ftell(file);
-	fseek(file, 0, SEEK_SET);
-
-	memset(&info, 0, sizeof(info));
-	bool ok = false;
-	bool hasEffect = false;
-
-	if (size == kBytes)
-	{
-		ok = fread(colors, 1, kBytes, file) == kBytes;
-	}
-	else if (size == static_cast<long>(sizeof(LegacyHeader) + kBytes))
-	{
-		LegacyHeader header = {};
-		if (fread(&header, 1, sizeof(header), file) == sizeof(header) &&
-			memcmp(header.magic, kLegacyMagic, sizeof(kLegacyMagic)) == 0)
-		{
-			info = header.info;
-			ok = fread(colors, 1, kBytes, file) == kBytes;
-		}
-	}
-	else if (size > kPalHeaderBytes)
-	{
-		uint8_t head[kPalHeaderBytes] = {};
-
-		if (fread(head, 1, sizeof(head), file) == sizeof(head))
-		{
-			const long start = PaletteStart(head, size);
-
-			if (start > 0 && fseek(file, start, SEEK_SET) == 0)
-			{
-				ok = fread(colors, 1, kBytes, file) == kBytes;
-
-				uint32_t count = 0;
-				memcpy(&count, head + (start == 4 ? 0 : 12), sizeof(count));
-
-				long after = start + kBytes;
-
-				if (ok && count >= 2)
-					after = ReadLegacyEffectBlock(file, size, after, effectColors, hasEffect)
-						? after + kBytes : after;
-				else if (ok)
-					after += ReadCompactEffectBlock(file, size, after, effectColors, hasEffect);
-
-				ReadTrailer(file, after, size, info);
-			}
-		}
 	}
 
-	fclose(file);
-
-	if (ok && info.name[0] == '\0')
+	if (info.name[0] == '\0')
 		NameFromPath(path, info.name, sizeof(info.name));
 
-	if (!ok)
-		LOG("palette file: '%s' is %ld bytes and is not a palette", path.c_str(), size);
-
-	if (outHasEffect != nullptr)
-		*outHasEffect = hasEffect;
-
-	return ok;
+	return true;
 }
 
 bool PaletteFile::Save(const std::string& path, const uint8_t* colors, const Info& info,

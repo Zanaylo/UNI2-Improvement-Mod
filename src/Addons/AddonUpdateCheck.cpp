@@ -12,7 +12,9 @@
 #include "Core/Text/TextList.h"
 #include "Core/logger.h"
 #include "Game/Engine/GameState.h"
+#include "Core/utils.h"
 #include "ModLoader/AddonCatalog.h"
+#include "ModLoader/AddonReleaseFetch.h"
 #include "Overlay/Hud/NotificationBar.h"
 #include "Overlay/Hud/Toast.h"
 #include "Overlay/Widgets/UiScale.h"
@@ -38,8 +40,6 @@ namespace {
 constexpr const char* kManifestName = "addon.ini";
 constexpr const char* kSourceFile = ".addon-source.json";
 constexpr const char* kCatalogAssetName = "addons-manifest.json";
-constexpr const char* kAddonReleaseManifestName = "addon-manifest.json";
-constexpr const char* kFallbackManifestName = "manifest.json";
 constexpr const char* kOfficialRepoUrl = "https://github.com/Zanaylo/UNI2-Improvement-Mod";
 constexpr uint64_t kLargeArchiveWarnBytes = 500ull * 1024ull * 1024ull;
 
@@ -126,6 +126,11 @@ std::string LeafOf(const std::string& path)
 
 	const size_t slash = clean.find_last_of("\\/");
 	return slash == std::string::npos ? clean : clean.substr(slash + 1);
+}
+
+std::string AddonCacheFolder()
+{
+	return GetModRootPath(AddonReleaseFetch::kCacheFolder);
 }
 
 bool FileExists(const std::string& path)
@@ -479,43 +484,6 @@ bool ExtractZipIntoAddonFolder(const std::string& zipPath, const std::string& ta
 	return true;
 }
 
-bool FetchGitHubReleaseManifest(const std::string& repoUrl, AddonCatalog::ReleaseManifest& outManifest,
-	std::string& outError)
-{
-	outManifest = AddonCatalog::ReleaseManifest();
-	outError.clear();
-
-	std::string owner;
-	std::string repo;
-	if (!AddonCatalog::IsHttpsUrl(repoUrl) || !AddonCatalog::ParseGitHubRepo(repoUrl, owner, repo))
-	{
-		outError = "Invalid HTTPS GitHub URL.";
-		return false;
-	}
-
-	const std::string api = "https://api.github.com/repos/" + owner + "/" + repo + "/releases/latest";
-	std::string releaseJson;
-	if (!Http::GetText(api, releaseJson, outError))
-		return false;
-
-	GitHubRelease::Release release;
-	if (!GitHubRelease::ParseLatest(releaseJson, release, outError))
-		return false;
-
-	std::string manifestJson;
-	const GitHubRelease::Asset* manifestAsset = release.FindAsset(kAddonReleaseManifestName);
-	if (manifestAsset == nullptr)
-		manifestAsset = release.FindAsset(kFallbackManifestName);
-
-	if (manifestAsset != nullptr && AddonCatalog::IsTrustedGitHubUrl(manifestAsset->url))
-	{
-		std::string err;
-		Http::GetText(manifestAsset->url, manifestJson, err);
-	}
-
-	return AddonCatalog::ResolveRelease(release, manifestJson, repoUrl, outManifest);
-}
-
 std::vector<InstalledSnapshot> TakeInstalledSnapshots()
 {
 	std::vector<InstalledSnapshot> out;
@@ -576,7 +544,7 @@ DWORD WINAPI RunCheckThread(LPVOID param)
 			if (const GitHubRelease::Asset* const asset = hostRelease.FindAsset(kCatalogAssetName))
 			{
 				std::string json;
-				if (AddonCatalog::IsTrustedGitHubUrl(asset->url) && Http::GetText(asset->url, json, err))
+				if (AddonReleaseFetch::AssetText(AddonCacheFolder(), kOfficialRepoUrl, *asset, json))
 					AddonCatalog::ParseCatalogManifestJson(json, &hostRelease, officialCatalog);
 			}
 		}
@@ -626,7 +594,7 @@ DWORD WINAPI RunCheckThread(LPVOID param)
 
 		AddonCatalog::ReleaseManifest manifest;
 		std::string err;
-		if (!FetchGitHubReleaseManifest(snap.githubUrl, manifest, err))
+		if (!AddonReleaseFetch::Manifest(AddonCacheFolder(), snap.githubUrl, manifest, err))
 			continue;
 
 		if (!AddonCatalog::NeedsUpdate(snap.version, snap.tag, snap.sha256,

@@ -34,7 +34,7 @@ const char* Describe(GameBuild::Age age)
 void Standby::Decide()
 {
 	g_age = GetGameBuildAge();
-	g_on = StandbyRule::Applies(g_age, g_modVals.allowUnsupportedGame);
+	g_on = StandbyRule::Applies(g_age, g_modVals.allowUnsupportedGame, g_modVals.forceStandby);
 
 	if (g_age != GameBuild::Age::Supported && !g_on)
 	{
@@ -45,6 +45,9 @@ void Standby::Decide()
 
 	if (!g_on)
 		return;
+
+	if (g_age == GameBuild::Age::Supported)
+		LOG("Standby: forced by [Compat] ForceStandby");
 
 	TurnTheModOff();
 	LOG("Standby: this game build (stamp 0x%08x) is %s than %s, so the mod stays off and only looks for its "

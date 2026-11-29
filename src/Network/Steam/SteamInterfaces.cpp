@@ -31,6 +31,8 @@ using IsAPICallCompleted_t = bool(__cdecl*)(void*, uint64_t, bool*);
 using GetAPICallResult_t = bool(__cdecl*)(void*, uint64_t, void*, int, int, bool*);
 using GetLocalPingLocation_t = float(__cdecl*)(void*, PingLocation*);
 using ConvertPingLocation_t = void(__cdecl*)(void*, const PingLocation*, char*, int);
+using GetAuthSessionTicket_t = uint32_t(__cdecl*)(void*, void*, int, uint32_t*);
+using CancelAuthTicket_t = void(__cdecl*)(void*, uint32_t);
 
 HMODULE g_steam = nullptr;
 bool g_ready = false;
@@ -57,6 +59,8 @@ IsAPICallCompleted_t g_isApiCallCompleted = nullptr;
 GetAPICallResult_t g_getApiCallResult = nullptr;
 GetLocalPingLocation_t g_getLocalPingLocation = nullptr;
 ConvertPingLocation_t g_convertPingLocation = nullptr;
+GetAuthSessionTicket_t g_getAuthSessionTicket = nullptr;
+CancelAuthTicket_t g_cancelAuthTicket = nullptr;
 
 char g_status[192] = "not started";
 
@@ -154,6 +158,8 @@ bool SteamInterfaces::Initialize()
 		Resolve<GetLocalPingLocation_t>("SteamAPI_ISteamNetworkingUtils_GetLocalPingLocation");
 	g_convertPingLocation =
 		Resolve<ConvertPingLocation_t>("SteamAPI_ISteamNetworkingUtils_ConvertPingLocationToString");
+	g_getAuthSessionTicket = Resolve<GetAuthSessionTicket_t>("SteamAPI_ISteamUser_GetAuthSessionTicket");
+	g_cancelAuthTicket = Resolve<CancelAuthTicket_t>("SteamAPI_ISteamUser_CancelAuthTicket");
 
 	if (g_matchmakingAccessor == nullptr || g_setLobbyMemberData == nullptr)
 	{
@@ -489,6 +495,59 @@ bool SteamInterfaces::GetLocalPingLocation(char* out, int size)
 
 	strncpy_s(out, size, text, _TRUNCATE);
 	return true;
+}
+
+bool SteamInterfaces::GetAuthSessionTicket(std::vector<uint8_t>& out, uint32_t& outHandle)
+{
+	out.clear();
+	outHandle = kNoAuthTicket;
+
+	if (!g_ready && !Initialize())
+		return false;
+
+	void* const user = CallAccessor(g_userAccessor);
+
+	if (user == nullptr || g_getAuthSessionTicket == nullptr)
+		return false;
+
+	uint8_t ticket[kAuthTicketMaxBytes] = {};
+	uint32_t length = 0;
+	uint32_t handle = kNoAuthTicket;
+
+	__try
+	{
+		handle = g_getAuthSessionTicket(user, ticket, static_cast<int>(sizeof(ticket)), &length);
+	}
+	__except (EXCEPTION_EXECUTE_HANDLER)
+	{
+		handle = kNoAuthTicket;
+	}
+
+	if (handle == kNoAuthTicket || length == 0 || length > sizeof(ticket))
+		return false;
+
+	out.assign(ticket, ticket + length);
+	outHandle = handle;
+	return true;
+}
+
+void SteamInterfaces::CancelAuthTicket(uint32_t handle)
+{
+	if (handle == kNoAuthTicket || g_cancelAuthTicket == nullptr)
+		return;
+
+	void* const user = CallAccessor(g_userAccessor);
+
+	if (user == nullptr)
+		return;
+
+	__try
+	{
+		g_cancelAuthTicket(user, handle);
+	}
+	__except (EXCEPTION_EXECUTE_HANDLER)
+	{
+	}
 }
 
 const char* SteamInterfaces::GetStatusText()

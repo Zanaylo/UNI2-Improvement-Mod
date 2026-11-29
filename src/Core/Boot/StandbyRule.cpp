@@ -6,8 +6,11 @@ constexpr unsigned long long kNeverChecked = 0;
 
 }
 
-bool StandbyRule::Applies(GameBuild::Age age, bool allowUnsupported)
+bool StandbyRule::Applies(GameBuild::Age age, bool allowUnsupported, bool forceStandby)
 {
+	if (forceStandby)
+		return true;
+
 	if (allowUnsupported)
 		return false;
 

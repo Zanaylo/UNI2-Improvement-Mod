@@ -136,6 +136,9 @@
     <Filter Include="Network">
       <UniqueIdentifier>{1e8e57b2-909b-2a85-3983-a93f378eb6b5}</UniqueIdentifier>
     </Filter>
+    <Filter Include="Network\PaletteHub">
+      <UniqueIdentifier>{1e84380f-6e32-96c9-2bbe-962f2a53c419}</UniqueIdentifier>
+    </Filter>
     <Filter Include="Network\RoomWatch">
       <UniqueIdentifier>{7ee66cc2-6321-1e2f-e207-a5b80fb75137}</UniqueIdentifier>
     </Filter>
@@ -214,6 +217,9 @@
       <Filter>Addons</Filter>
     </ClCompile>
     <ClCompile Include="src\ModLoader\AddonCatalog.cpp">
+      <Filter>ModLoader</Filter>
+    </ClCompile>
+    <ClCompile Include="src\ModLoader\AddonReleaseFetch.cpp">
       <Filter>ModLoader</Filter>
     </ClCompile>
     <ClCompile Include="src\Addons\LuaHost.cpp">
@@ -613,6 +619,9 @@
       <Filter>Web</Filter>
     </ClCompile>
     <ClCompile Include="src\Web\GitHubRelease.cpp">
+      <Filter>Web</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Web\ReleaseAssetCache.cpp">
       <Filter>Web</Filter>
     </ClCompile>
     <ClCompile Include="src\Web\UpdateInstall.cpp">
@@ -1626,6 +1635,36 @@
     <ClCompile Include="src\Network\PaletteShare.cpp">
       <Filter>Network</Filter>
     </ClCompile>
+    <ClCompile Include="src\Network\PaletteHub\PaletteHubTicket.cpp">
+      <Filter>Network\PaletteHub</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Overlay\Windows\PaletteHubMessages.cpp">
+      <Filter>Overlay\Windows</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Overlay\Windows\PalettePackPublisher.cpp">
+      <Filter>Overlay\Windows</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Network\PaletteHub\PaletteHubProtocol.cpp">
+      <Filter>Network\PaletteHub</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Network\PaletteHub\PaletteHubFiles.cpp">
+      <Filter>Network\PaletteHub</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Network\PaletteHub\PaletteHubClient.cpp">
+      <Filter>Network\PaletteHub</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Network\PaletteHub\PaletteHubSession.cpp">
+      <Filter>Network\PaletteHub</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Overlay\Widgets\PaletteCardFace.cpp">
+      <Filter>Overlay\Widgets</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Overlay\Widgets\PalettePicks.cpp">
+      <Filter>Overlay\Widgets</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Overlay\Windows\OnlinePalettesView.cpp">
+      <Filter>Overlay\Windows</Filter>
+    </ClCompile>
     <ClCompile Include="src\Network\ModChannel.cpp">
       <Filter>Network</Filter>
     </ClCompile>
@@ -1744,6 +1783,9 @@
       <Filter>Palette</Filter>
     </ClCompile>
     <ClCompile Include="src\Palette\PaletteLibrary.cpp">
+      <Filter>Palette</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Palette\PaletteRemoval.cpp">
       <Filter>Palette</Filter>
     </ClCompile>
     <ClCompile Include="src\Palette\PaletteManager.cpp">
@@ -2915,6 +2957,9 @@
     <ClInclude Include="src\Web\GitHubRelease.h">
       <Filter>Web</Filter>
     </ClInclude>
+    <ClInclude Include="src\Web\ReleaseAssetCache.h">
+      <Filter>Web</Filter>
+    </ClInclude>
     <ClInclude Include="src\Web\UpdateInstall.h">
       <Filter>Web</Filter>
     </ClInclude>
@@ -3935,6 +3980,39 @@
     <ClInclude Include="src\Network\PaletteShare.h">
       <Filter>Network</Filter>
     </ClInclude>
+    <ClInclude Include="src\Network\PaletteHub\PaletteHubTicket.h">
+      <Filter>Network\PaletteHub</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Overlay\Windows\PaletteHubMessages.h">
+      <Filter>Overlay\Windows</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Overlay\Windows\PalettePackPublisher.h">
+      <Filter>Overlay\Windows</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Network\PaletteHub\PaletteHubJob.h">
+      <Filter>Network\PaletteHub</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Network\PaletteHub\PaletteHubProtocol.h">
+      <Filter>Network\PaletteHub</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Network\PaletteHub\PaletteHubFiles.h">
+      <Filter>Network\PaletteHub</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Network\PaletteHub\PaletteHubClient.h">
+      <Filter>Network\PaletteHub</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Network\PaletteHub\PaletteHubSession.h">
+      <Filter>Network\PaletteHub</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Overlay\Widgets\PaletteCardFace.h">
+      <Filter>Overlay\Widgets</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Overlay\Widgets\PalettePicks.h">
+      <Filter>Overlay\Widgets</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Overlay\Windows\OnlinePalettesView.h">
+      <Filter>Overlay\Windows</Filter>
+    </ClInclude>
     <ClInclude Include="src\Network\ModChannel.h">
       <Filter>Network</Filter>
     </ClInclude>
@@ -4053,6 +4131,9 @@
       <Filter>Palette</Filter>
     </ClInclude>
     <ClInclude Include="src\Palette\PaletteLibrary.h">
+      <Filter>Palette</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Palette\PaletteRemoval.h">
       <Filter>Palette</Filter>
     </ClInclude>
     <ClInclude Include="src\Palette\PaletteManager.h">

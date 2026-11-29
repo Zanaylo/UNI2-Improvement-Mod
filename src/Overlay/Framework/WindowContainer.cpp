@@ -3,6 +3,7 @@
 #include "Core/Boot/Standby.h"
 #include "Core/info.h"
 #include "Core/Config/interfaces.h"
+#include "Core/Text/TrKey.h"
 #include "Overlay/Windows/DebugWindow.h"
 #include "Overlay/Windows/NativePaletteWindow.h"
 #include "Overlay/Windows/PlayerCardWindow.h"
@@ -38,7 +39,7 @@ WindowContainer::WindowContainer()
 
 	if (Standby::IsOn())
 	{
-		m_windows[WindowType_Main] = std::make_unique<StandbyWindow>(UNI2_IM_NAME " is paused", true);
+		m_windows[WindowType_Main] = std::make_unique<StandbyWindow>(TrKey("Waiting for a mod update###standby"), true);
 		return;
 	}
 

@@ -234,7 +234,7 @@ bool RestorePosition()
 
 	g_positionHeld = false;
 
-	if (ReadGlobal(GameOffsets::kBgmState) == State_Paused)
+	if (GameState::IsInMatch() || ReadGlobal(GameOffsets::kBgmState) == State_Paused)
 		return false;
 
 	char loaded[GameOffsets::kBgmFileMax + 1] = {};
@@ -512,13 +512,8 @@ bool __fastcall HookedBgmPlay(int id, void* edx)
 		return true;
 	}
 
-	if (!StartTrack(chosen, id, edx))
-		return false;
-
-	if (state == State_Playing)
-		SelfStart();
-
-	return true;
+	// PlayBgm only loads the stream; starting here made VS-to-battle preloads play early when a finished cue left state at 1.
+	return StartTrack(chosen, id, edx);
 }
 
 void KeepPlaying()
@@ -659,7 +654,7 @@ void __cdecl HookedBgmPause()
 	const bool resume = MayHoldPaused() && before == State_Playing && after == State_Stopped &&
 		stream != 0 && g_playing >= 0;
 
-	if (before == State_Playing)
+	if (before == State_Playing && after == State_Stopped)
 	{
 		g_positionSeconds = PlayedSeconds();
 		HoldPosition();

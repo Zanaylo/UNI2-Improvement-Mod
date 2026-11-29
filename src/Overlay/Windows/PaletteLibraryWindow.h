@@ -4,7 +4,10 @@
 #include "Overlay/Framework/IWindow.h"
 #include "Overlay/Widgets/CharaArtThumbnails.h"
 #include "Overlay/Widgets/CharaPreview.h"
+#include "Overlay/Widgets/PalettePicks.h"
 #include "Overlay/Widgets/PaletteThumbnails.h"
+#include "Overlay/Windows/OnlinePalettesView.h"
+#include "Overlay/Windows/PalettePackPublisher.h"
 #include "Palette/PaletteCatalog.h"
 
 #include <atomic>
@@ -33,6 +36,9 @@ private:
 	void FindSelected();
 	void ReadWorn();
 
+	void DrawLocalTab();
+	void DrawDeleteConfirm();
+	void ConfirmDelete();
 	void DrawToolbar();
 	void DrawCharacterList(float width, float height);
 	void DrawCharacterRow(const PaletteCatalog::Character& character, int matchingCount, float textWidth);
@@ -40,7 +46,12 @@ private:
 	void DrawRightPane(float height);
 	void DrawCards(const PaletteCatalog::Character& character);
 	void DrawRow(const PaletteCatalog::Character& character, int first, int end, const ImVec2& cell);
-	void DrawCard(const PaletteCatalog::Character& character, const PaletteCatalog::Palette& palette, const ImVec2& cell);
+	void DrawCard(const PaletteCatalog::Character& character, const PaletteCatalog::Palette& palette, const ImVec2& cell,
+		int index);
+	void PickCard(const PaletteCatalog::Character& character, const PaletteCatalog::Palette& palette, int index,
+		bool shift, bool ctrl);
+	bool IsPicked(int chara, const std::string& file) const;
+	void DrawPickedDetails(const PaletteCatalog::Character& character);
 	void DrawCardMenu(const PaletteCatalog::Character& character, const PaletteCatalog::Palette& palette);
 	void DrawBadge(ImDrawList* draw, int chara, const char* file, const ImVec2& corner, float width) const;
 
@@ -63,6 +74,8 @@ private:
 	bool m_scanStarted = false;
 
 	PaletteThumbnails m_thumbnails;
+	OnlinePalettesView m_online;
+	PalettePackPublisher m_packPublisher;
 	CharaArtThumbnails m_charaArt;
 	CharaPreview m_preview;
 	int m_previewChara = -1;
@@ -79,6 +92,15 @@ private:
 	int m_pendingMoveChara = -1;
 	std::string m_pendingMoveFrom;
 	std::string m_pendingMoveTo;
+
+	PalettePicks m_picks;
+	int m_picksChara = -1;
+
+	int m_deleteChara = -1;
+	std::string m_deleteFile;
+	std::string m_deleteTitle;
+	bool m_deleteRequested = false;
+	bool m_deleteFailed = false;
 
 	int m_wornChara[kPlayers] = { -1, -1 };
 	const char* m_wornFile[kPlayers] = {};

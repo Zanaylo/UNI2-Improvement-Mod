@@ -8,6 +8,7 @@
 
 #include <d3d9.h>
 
+#include <algorithm>
 #include <cstring>
 
 namespace {
@@ -15,8 +16,10 @@ namespace {
 constexpr int kSets = 2;
 constexpr SheetSamples::Rect kCardCrop = { 150, 500, 800, 800 };
 constexpr int kCardSide = 128;
-constexpr int kLargeWidth = 400;
-constexpr int kLargeHeight = 347;
+// Half the 1500x1300 sheet, so each pixel averages exactly one 2x2 block; 400x347 lost thin lines and blurred when stretched.
+constexpr int kLargeWidth = 750;
+constexpr int kLargeHeight = 650;
+constexpr size_t kLargeSheetsKept = 2;
 constexpr int kUploadsPerFrame = 2;
 constexpr size_t kMostCards = 96;
 
@@ -79,6 +82,7 @@ void PaletteThumbnails::Release()
 
 	m_sheets.clear();
 	m_sheets.shrink_to_fit();
+	m_largeSlots.clear();
 }
 
 void PaletteThumbnails::ForgetPalettes()
@@ -107,9 +111,22 @@ PaletteThumbnails::Sheet* PaletteThumbnails::SheetFor(int chara, int set)
 	Sheet& sheet = m_sheets[slot];
 
 	if (sheet.state == SheetState::Unknown)
-		StartDecoding(chara, set);
+		StartDecoding(chara, set, false);
 
 	return &sheet;
+}
+
+void PaletteThumbnails::KeepLarge(size_t slot)
+{
+	m_largeSlots.erase(std::remove(m_largeSlots.begin(), m_largeSlots.end(), slot), m_largeSlots.end());
+	m_largeSlots.push_back(slot);
+
+	if (m_largeSlots.size() <= kLargeSheetsKept)
+		return;
+
+	SheetSamples::Samples& dropped = m_sheets[m_largeSlots.front()].large;
+	dropped = SheetSamples::Samples();
+	m_largeSlots.erase(m_largeSlots.begin());
 }
 
 void PaletteThumbnails::TakeDecoded()
@@ -139,11 +156,16 @@ void PaletteThumbnails::TakeDecoded()
 	}
 
 	sheet.card = std::move(decoded->card);
-	sheet.large = std::move(decoded->large);
 	sheet.state = SheetState::Ready;
+
+	if (decoded->large.indices.empty())
+		return;
+
+	sheet.large = std::move(decoded->large);
+	KeepLarge(slot);
 }
 
-void PaletteThumbnails::StartDecoding(int chara, int set)
+void PaletteThumbnails::StartDecoding(int chara, int set, bool withLarge)
 {
 	if (m_decoding)
 		return;
@@ -164,7 +186,7 @@ void PaletteThumbnails::StartDecoding(int chara, int set)
 	decoded->set = set;
 	m_decoded = decoded;
 
-	const bool started = m_decodeJob.Start([decoded, data, size]()
+	const bool started = m_decodeJob.Start([decoded, data, size, withLarge]()
 	{
 		const std::vector<uint8_t> blob(data, data + size);
 		std::vector<uint8_t> indices;
@@ -175,8 +197,12 @@ void PaletteThumbnails::StartDecoding(int chara, int set)
 			return false;
 
 		decoded->card = SheetSamples::Build(indices.data(), width, height, kCardCrop, kCardSide, kCardSide);
-		decoded->large = SheetSamples::Build(indices.data(), width, height, SheetSamples::Rect{ 0, 0, width, height },
-			kLargeWidth, kLargeHeight);
+
+		if (withLarge)
+		{
+			decoded->large = SheetSamples::Build(indices.data(), width, height, SheetSamples::Rect{ 0, 0, width, height },
+				kLargeWidth, kLargeHeight);
+		}
 
 		return true;
 	});
@@ -188,7 +214,9 @@ void PaletteThumbnails::StartDecoding(int chara, int set)
 	}
 
 	m_decoding = true;
-	m_sheets[slot].state = SheetState::Decoding;
+
+	if (m_sheets[slot].state != SheetState::Ready)
+		m_sheets[slot].state = SheetState::Decoding;
 }
 
 void PaletteThumbnails::MakeRoom()
@@ -284,6 +312,12 @@ bool PaletteThumbnails::DrawSheet(int chara, const uint8_t* rgba, float maxWidth
 
 	if (sheet == nullptr || sheet->state != SheetState::Ready)
 		return false;
+
+	if (sheet->large.indices.empty())
+	{
+		StartDecoding(chara, set, true);
+		return false;
+	}
 
 	IDirect3DTexture9* const texture = LargeFor(chara, set, rgba, sheet->large);
 

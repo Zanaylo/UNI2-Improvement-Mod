@@ -11,6 +11,7 @@ namespace GitHubRelease
 		std::string name;
 		std::string url;
 		uint64_t size = 0;
+		uint64_t id = 0;
 	};
 
 	struct Release

@@ -27,7 +27,6 @@
 #include "Palette/PaletteControl.h"
 
 #include <Windows.h>
-#include <imgui.h>
 
 #include <cmath>
 #include <cstdio>
@@ -114,9 +113,31 @@ int LuaTime(lua_State* L)
 	return 1;
 }
 
+double MonotonicSeconds()
+{
+	static const double s_frequency = []() {
+		LARGE_INTEGER value = {};
+		QueryPerformanceFrequency(&value);
+		return static_cast<double>(value.QuadPart);
+	}();
+	static const LONGLONG s_origin = []() {
+		LARGE_INTEGER value = {};
+		QueryPerformanceCounter(&value);
+		return value.QuadPart;
+	}();
+
+	if (s_frequency <= 0.0)
+		return static_cast<double>(GetTickCount64()) / 1000.0;
+
+	LARGE_INTEGER now = {};
+	QueryPerformanceCounter(&now);
+	return static_cast<double>(now.QuadPart - s_origin) / s_frequency;
+}
+
 int LuaClock(lua_State* L)
 {
-	lua_pushnumber(L, ImGui::GetCurrentContext() != nullptr ? ImGui::GetTime() : static_cast<double>(GetTickCount64()) / 1000.0);
+	// ImGui::GetTime stops advancing when no ImGui window is open.
+	lua_pushnumber(L, MonotonicSeconds());
 	return 1;
 }
 

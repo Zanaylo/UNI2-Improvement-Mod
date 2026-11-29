@@ -56,7 +56,8 @@ private:
 
 	Sheet* SheetFor(int chara, int set);
 	void TakeDecoded();
-	void StartDecoding(int chara, int set);
+	void StartDecoding(int chara, int set, bool withLarge);
+	void KeepLarge(size_t slot);
 
 	IDirect3DTexture9* TextureFor(const uint8_t* rgba, const SheetSamples::Samples& samples);
 	void MakeRoom();
@@ -64,6 +65,7 @@ private:
 	IDirect3DTexture9* LargeFor(int chara, int set, const uint8_t* rgba, const SheetSamples::Samples& samples);
 
 	std::vector<Sheet> m_sheets;
+	std::vector<size_t> m_largeSlots;
 	std::unordered_map<const uint8_t*, Thumbnail> m_cards;
 
 	IDirect3DTexture9* m_large = nullptr;

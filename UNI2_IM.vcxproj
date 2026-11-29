@@ -132,6 +132,7 @@
     <ClCompile Include="src\Addons\AddonManager.cpp" />
     <ClCompile Include="src\Addons\AddonUpdateCheck.cpp" />
     <ClCompile Include="src\ModLoader\AddonCatalog.cpp" />
+    <ClCompile Include="src\ModLoader\AddonReleaseFetch.cpp" />
     <ClCompile Include="src\Addons\LuaHost.cpp" />
     <ClCompile Include="src\Addons\LuaBindingsCore.cpp" />
     <ClCompile Include="src\Addons\LuaBindingsUi.cpp" />
@@ -265,6 +266,7 @@
     <ClCompile Include="src\Web\ShareLink.cpp" />
     <ClCompile Include="src\Web\Job.cpp" />
     <ClCompile Include="src\Web\GitHubRelease.cpp" />
+    <ClCompile Include="src\Web\ReleaseAssetCache.cpp" />
     <ClCompile Include="src\Web\UpdateInstall.cpp" />
     <ClCompile Include="src\Game\Customize\BasePals.cpp" />
     <ClCompile Include="src\Game\Patches\PatchPacks.cpp" />
@@ -606,6 +608,16 @@
     <ClCompile Include="src\Game\Engine\MemoryScanner.cpp" />
     <ClCompile Include="src\Network\Steam\SteamNetwork.cpp" />
     <ClCompile Include="src\Network\PaletteShare.cpp" />
+    <ClCompile Include="src\Network\PaletteHub\PaletteHubTicket.cpp" />
+    <ClCompile Include="src\Overlay\Windows\PaletteHubMessages.cpp" />
+    <ClCompile Include="src\Overlay\Windows\PalettePackPublisher.cpp" />
+    <ClCompile Include="src\Network\PaletteHub\PaletteHubProtocol.cpp" />
+    <ClCompile Include="src\Network\PaletteHub\PaletteHubFiles.cpp" />
+    <ClCompile Include="src\Network\PaletteHub\PaletteHubClient.cpp" />
+    <ClCompile Include="src\Network\PaletteHub\PaletteHubSession.cpp" />
+    <ClCompile Include="src\Overlay\Widgets\PaletteCardFace.cpp" />
+    <ClCompile Include="src\Overlay\Widgets\PalettePicks.cpp" />
+    <ClCompile Include="src\Overlay\Windows\OnlinePalettesView.cpp" />
     <ClCompile Include="src\Network\ModChannel.cpp" />
     <ClCompile Include="src\Network\ModHandshake.cpp" />
     <ClCompile Include="src\Network\MatchKind.cpp" />
@@ -646,6 +658,7 @@
     <ClCompile Include="src\Palette\EntrySelection.cpp" />
     <ClCompile Include="src\Palette\PaletteMirror.cpp" />
     <ClCompile Include="src\Palette\PaletteLibrary.cpp" />
+    <ClCompile Include="src\Palette\PaletteRemoval.cpp" />
     <ClCompile Include="src\Palette\PaletteManager.cpp" />
     <ClCompile Include="src\Palette\PaletteReport.cpp" />
     <ClCompile Include="src\Palette\PaletteTrace.cpp" />
@@ -1004,6 +1017,7 @@
     <ClInclude Include="src\Web\ShareLink.h" />
     <ClInclude Include="src\Web\Job.h" />
     <ClInclude Include="src\Web\GitHubRelease.h" />
+    <ClInclude Include="src\Web\ReleaseAssetCache.h" />
     <ClInclude Include="src\Web\UpdateInstall.h" />
     <ClInclude Include="src\Game\Customize\BasePals.h" />
     <ClInclude Include="src\Game\Patches\PatchPacks.h" />
@@ -1344,6 +1358,17 @@
     <ClInclude Include="src\Game\Engine\MemoryScanner.h" />
     <ClInclude Include="src\Network\Steam\SteamNetwork.h" />
     <ClInclude Include="src\Network\PaletteShare.h" />
+    <ClInclude Include="src\Network\PaletteHub\PaletteHubTicket.h" />
+    <ClInclude Include="src\Overlay\Windows\PaletteHubMessages.h" />
+    <ClInclude Include="src\Overlay\Windows\PalettePackPublisher.h" />
+    <ClInclude Include="src\Network\PaletteHub\PaletteHubJob.h" />
+    <ClInclude Include="src\Network\PaletteHub\PaletteHubProtocol.h" />
+    <ClInclude Include="src\Network\PaletteHub\PaletteHubFiles.h" />
+    <ClInclude Include="src\Network\PaletteHub\PaletteHubClient.h" />
+    <ClInclude Include="src\Network\PaletteHub\PaletteHubSession.h" />
+    <ClInclude Include="src\Overlay\Widgets\PaletteCardFace.h" />
+    <ClInclude Include="src\Overlay\Widgets\PalettePicks.h" />
+    <ClInclude Include="src\Overlay\Windows\OnlinePalettesView.h" />
     <ClInclude Include="src\Network\ModChannel.h" />
     <ClInclude Include="src\Network\ModHandshake.h" />
     <ClInclude Include="src\Network\MatchKind.h" />
@@ -1384,6 +1409,7 @@
     <ClInclude Include="src\Palette\EntrySelection.h" />
     <ClInclude Include="src\Palette\PaletteMirror.h" />
     <ClInclude Include="src\Palette\PaletteLibrary.h" />
+    <ClInclude Include="src\Palette\PaletteRemoval.h" />
     <ClInclude Include="src\Palette\PaletteManager.h" />
     <ClInclude Include="src\Palette\PaletteReport.h" />
     <ClInclude Include="src\Palette\PaletteTrace.h" />

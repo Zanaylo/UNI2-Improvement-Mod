@@ -11,8 +11,6 @@
 
 #include <imgui.h>
 
-#include <cstdio>
-
 namespace {
 
 constexpr float kWidth = 460.0f;
@@ -36,27 +34,30 @@ void StandbyWindow::BeforeDraw()
 
 void StandbyWindow::Draw()
 {
-	DrawReason();
+	if (Standby::GameAge() == GameBuild::Age::Older)
+		DrawOlderGame();
+	else
+		DrawWaiting();
+
 	ImGui::Spacing();
 	DrawUpdateState();
+
+	ImGui::Spacing();
+	ImGui::TextDisabled("%s", TrFormat("Game version this mod supports: %s", UNI2_IM_SUPPORTED_GAME_VERSION).c_str());
 }
 
-void StandbyWindow::DrawReason() const
+void StandbyWindow::DrawWaiting() const
 {
-	char text[256] = {};
+	ImGui::TextWrapped("%s", Tr("UNI2 was updated. The mod is off until its update for this game version comes out."));
+	ImGui::Spacing();
+	UiText::Muted("Nothing to do for now: the game runs normally, and the mod looks for its update every 15 minutes "
+		"and lets you know here.");
+}
 
-	if (Standby::GameAge() == GameBuild::Age::Older)
-	{
-		sprintf_s(text, "This copy of UNI2 is older than %s. Update the game in Steam: the mod stays off until "
-			"then.", UNI2_IM_SUPPORTED_GAME_VERSION);
-	}
-	else
-	{
-		sprintf_s(text, "UNI2 was updated. The mod only knows %s, so it stays off until its next update comes "
-			"out.", UNI2_IM_SUPPORTED_GAME_VERSION);
-	}
-
-	Cards::Problem(text);
+void StandbyWindow::DrawOlderGame() const
+{
+	Cards::Problem("This copy of UNI2 is older than the version the mod supports. Update the game in Steam: the mod "
+		"stays off until then.");
 }
 
 void StandbyWindow::DrawUpdateState() const
@@ -77,8 +78,10 @@ void StandbyWindow::DrawUpdateState() const
 		return;
 	}
 
-	UiText::Muted("%s", UpdateCheck::HasAnswer() ? "No update yet. The mod checks again every 15 minutes."
-		: UpdateCheck::GetStatusText());
+	if (UpdateCheck::HasAnswer())
+		UiText::Muted("No update yet.");
+	else
+		UiText::Muted("%s", UpdateCheck::GetStatusText());
 
 	if (ImGui::Button(TrLabel("Check now")))
 		UpdateCheck::Refresh();

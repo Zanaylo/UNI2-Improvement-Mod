@@ -1,0 +1,50 @@
+#pragma once
+
+#include "Network/PaletteHub/PaletteHubProtocol.h"
+
+#include <cstdint>
+#include <string>
+#include <vector>
+
+class PaletteHubClient
+{
+public:
+	explicit PaletteHubClient(std::string baseUrl);
+
+	bool SignIn(const std::vector<uint8_t>& ticket, PaletteHubProtocol::Session& out,
+		PaletteHubProtocol::Error& outError) const;
+
+	bool Newest(const std::string& chara, const std::string& query, int page, PaletteHubProtocol::Page& out,
+		PaletteHubProtocol::Error& outError) const;
+	bool Popular(const std::string& chara, PaletteHubProtocol::Page& out, PaletteHubProtocol::Error& outError) const;
+
+	bool Publish(const std::string& token, const std::string& chara, const std::string& name,
+		const std::vector<uint8_t>& file, const std::vector<uint8_t>& companion, PaletteHubProtocol::Item& out,
+		PaletteHubProtocol::Error& outError) const;
+	bool CountDownload(const std::string& token, const std::string& id, uint64_t& outDownloads,
+		PaletteHubProtocol::Error& outError) const;
+	bool Remove(const std::string& token, const std::string& id, PaletteHubProtocol::Error& outError) const;
+	bool Report(const std::string& token, const std::string& id, PaletteHubProtocol::Error& outError) const;
+
+	bool CreatePack(const std::string& token, const std::string& name, const std::string& description,
+		PaletteHubProtocol::Pack& out, PaletteHubProtocol::Error& outError) const;
+	bool AddToPack(const std::string& token, const std::string& id, const std::vector<PaletteHubProtocol::Upload>& uploads,
+		PaletteHubProtocol::AddResult& out, PaletteHubProtocol::Error& outError) const;
+	bool Packs(const std::string& query, bool popular, int page, PaletteHubProtocol::PackPage& out,
+		PaletteHubProtocol::Error& outError) const;
+	bool Pack(const std::string& id, PaletteHubProtocol::PackDetail& out, PaletteHubProtocol::Error& outError) const;
+	bool PackPalettes(const std::string& id, const std::string& chara, int page, PaletteHubProtocol::Page& out,
+		PaletteHubProtocol::Error& outError) const;
+	bool CountPackDownload(const std::string& token, const std::string& id, uint64_t& outDownloads,
+		PaletteHubProtocol::Error& outError) const;
+	bool RemovePack(const std::string& token, const std::string& id, PaletteHubProtocol::Error& outError) const;
+	bool Quota(const std::string& token, PaletteHubProtocol::Quota& out, PaletteHubProtocol::Error& outError) const;
+
+private:
+	bool Count(const std::string& token, const std::string& path, uint64_t& outDownloads,
+		PaletteHubProtocol::Error& outError) const;
+	bool Call(const char* method, const std::string& path, const std::string& token, const std::string& body,
+		std::string& outAnswer, PaletteHubProtocol::Error& outError) const;
+
+	std::string m_baseUrl;
+};

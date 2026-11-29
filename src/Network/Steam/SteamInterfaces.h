@@ -1,11 +1,14 @@
 #pragma once
 
 #include <cstdint>
+#include <vector>
 
 namespace SteamInterfaces
 {
 	constexpr int kPingLocationBytes = 512;
 	constexpr int kPingLocationStringMax = 1024;
+	constexpr int kAuthTicketMaxBytes = 1024;
+	constexpr uint32_t kNoAuthTicket = 0;
 
 	bool Initialize();
 	bool IsReady();
@@ -27,6 +30,9 @@ namespace SteamInterfaces
 	bool TakePlayerCount(uint64_t call, int& outPlayers, bool& outFailed);
 
 	bool GetLocalPingLocation(char* out, int size);
+
+	bool GetAuthSessionTicket(std::vector<uint8_t>& out, uint32_t& outHandle);
+	void CancelAuthTicket(uint32_t handle);
 
 	const char* GetStatusText();
 }
