@@ -7,6 +7,7 @@
 #include "Overlay/Panels/ConfigPanel.h"
 #include "Overlay/Panels/PalettesPanel.h"
 #include "Overlay/Panels/TrainingPanel.h"
+#include "Overlay/Rml/RmlHost.h"
 #include "Game/Replays/ReplayFiles.h"
 
 #include "Core/info.h"
@@ -514,6 +515,7 @@ void MainWindow::DrawDebugTab()
 {
 	DrawLogSection();
 	DrawDebugViewSection();
+	DrawRmlSection();
 }
 
 void MainWindow::DrawLogSection()
@@ -549,6 +551,32 @@ void MainWindow::DrawDebugViewSection()
 	LauncherTitle("Debug view", WindowType_Debug);
 	Description("Raw readouts of the game's memory and the search tools used to build the mod. "
 		"Ctrl+F1 opens it too.");
+}
+
+void MainWindow::DrawRmlSection()
+{
+	const Cards::Scope card("##rmlui");
+
+	if (!card)
+		return;
+
+	const bool showing = RmlHost::IsTestVisible();
+
+	if (Cards::TitleWithToggle("RmlUi test panel", showing))
+		RmlHost::SetTestVisible(!showing);
+
+	Description("Shows a panel drawn with RmlUi, the engine planned for add-on screens, and measures its cost per "
+		"frame. Turned off, it costs nothing.");
+
+	const RmlHost::Cost cost = RmlHost::FrameCost();
+
+	if (showing && cost.samples > 0)
+	{
+		UiText::Muted("Update and draw: %.3f ms per frame on average (%d frames), last %.3f ms", cost.averageMs,
+			cost.samples, cost.lastMs);
+	}
+
+	UiText::Muted("Status: %s", RmlHost::StatusText());
 }
 
 void MainWindow::DrawConfigTab()

@@ -4,6 +4,7 @@
 #include "Core/FileSystem.h"
 #include "Core/SoundOutput.h"
 #include "Core/Formats/ZipArchive.h"
+#include "Core/Text/Language.h"
 #include "Core/logger.h"
 #include "Core/utils.h"
 #include "Game/Audio/AnnouncerImport.h"
@@ -486,6 +487,38 @@ std::string Relocate(const std::string& path, const std::string& fromRoot,
 	return FileIndex::Join(toRoot, path.substr(fromRoot.size() + 1));
 }
 
+bool CopyIntoPack(const CharaSounds::Entry& entry, const std::string& source, const std::string& root,
+	char* status, int statusSize)
+{
+	const AudioFile::Format format = AudioFile::Identify(source);
+
+	if (!AudioFile::PlaysAsIs(format) && !AudioFile::CanConvert(format))
+	{
+		sprintf_s(status, statusSize, "%s is %s", LastSegment(source).c_str(),
+			AudioFile::WhyItCannotPlay(format));
+		return false;
+	}
+
+	std::string extension = ExtensionOf(source);
+
+	if (extension.empty())
+		extension = ".ogg";
+
+	const std::string target = FileIndex::Join(root, RelativeFor(entry, g_chara)) + extension;
+
+	ClearStored(entry);
+	ZipArchive::MakeFolders(target);
+
+	if (CopyFileA(source.c_str(), target.c_str(), FALSE) == 0)
+	{
+		strncpy_s(status, statusSize, "that file could not be copied into the pack", _TRUNCATE);
+		return false;
+	}
+
+	LOG("CharaSounds: %s now plays %s", entry.file.c_str(), source.c_str());
+	return true;
+}
+
 const CharaSounds::Entry* At(int index)
 {
 	if (index < 0 || index >= static_cast<int>(g_entries.size()))
@@ -706,38 +739,51 @@ bool CharaSounds::Replace(int index, const std::string& source, char* status, in
 		return false;
 	}
 
-	const AudioFile::Format format = AudioFile::Identify(source);
-
-	if (!AudioFile::PlaysAsIs(format) && !AudioFile::CanConvert(format))
-	{
-		sprintf_s(status, statusSize, "%s is %s", LastSegment(source).c_str(),
-			AudioFile::WhyItCannotPlay(format));
+	if (!CopyIntoPack(*entry, source, root, status, statusSize))
 		return false;
-	}
-
-	std::string extension = ExtensionOf(source);
-
-	if (extension.empty())
-		extension = ".ogg";
-
-	const std::string target = FileIndex::Join(root, RelativeFor(*entry, g_chara)) + extension;
-
-	ClearStored(*entry);
-	ZipArchive::MakeFolders(target);
-
-	if (CopyFileA(source.c_str(), target.c_str(), FALSE) == 0)
-	{
-		strncpy_s(status, statusSize, "that file could not be copied into the pack", _TRUNCATE);
-		return false;
-	}
-
-	LOG("CharaSounds: %s now plays %s", entry->file.c_str(), source.c_str());
 
 	const std::string name = entry->file;
 	Refresh();
 
 	sprintf_s(status, statusSize, "%s now plays %s", name.c_str(), LastSegment(source).c_str());
 	return true;
+}
+
+int CharaSounds::ReplaceMany(const std::vector<Swap>& swaps, char* status, int statusSize)
+{
+	const std::string root = PackRoot();
+
+	if (root.empty())
+	{
+		strncpy_s(status, statusSize, Tr("this character needs a dedicated pack first"), _TRUNCATE);
+		return 0;
+	}
+
+	int replaced = 0;
+	char problem[192] = {};
+
+	for (const Swap& swap : swaps)
+	{
+		const Entry* const entry = At(swap.index);
+
+		if (entry != nullptr && CopyIntoPack(*entry, swap.source, root, problem, sizeof(problem)))
+			++replaced;
+	}
+
+	if (replaced > 0)
+		Refresh();
+
+	const int total = static_cast<int>(swaps.size());
+
+	if (replaced == total)
+	{
+		strncpy_s(status, statusSize, TrFormat("%d sound(s) replaced", replaced).c_str(), _TRUNCATE);
+		return replaced;
+	}
+
+	strncpy_s(status, statusSize,
+		TrFormat("%d of %d sound(s) replaced. Last problem: %s", replaced, total, problem).c_str(), _TRUNCATE);
+	return replaced;
 }
 
 bool CharaSounds::UseGame(int index, char* status, int statusSize)

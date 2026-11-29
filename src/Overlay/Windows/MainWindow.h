@@ -32,6 +32,7 @@ private:
 	void DrawDebugTab();
 	void DrawLogSection();
 	void DrawDebugViewSection();
+	void DrawRmlSection();
 	void DrawConfigTab();
 
 	void DrawMusicSection();

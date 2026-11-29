@@ -1,5 +1,7 @@
 #include "Core/AsyncFileDialog.h"
 
+#include "Core/FileDialogPaths.h"
+
 #include <Windows.h>
 #include <commdlg.h>
 #include <shlobj.h>
@@ -38,7 +40,24 @@ bool AsyncFileDialog::TakeResult(std::string& outPath)
 	return true;
 }
 
+bool AsyncFileDialog::TakeResults(std::vector<std::string>& outPaths)
+{
+	if (!m_ready.load(std::memory_order_acquire))
+		return false;
+
+	Join();
+
+	m_ready.store(false, std::memory_order_release);
+	m_running.store(false, std::memory_order_release);
+
+	outPaths.clear();
+	outPaths.swap(m_paths);
+	return true;
+}
+
 namespace {
+
+constexpr size_t kManyPathsChars = 64 * 1024;
 
 enum Pick
 {
@@ -170,6 +189,39 @@ void AsyncFileDialog::BeginOpen(const char* title, const char* filter)
 
 		if (m_picked)
 			strncpy_s(m_path, path, _TRUNCATE);
+
+		m_ready.store(true, std::memory_order_release);
+	});
+}
+
+void AsyncFileDialog::BeginOpenMany(const char* title, const char* filter)
+{
+	if (m_running.load(std::memory_order_acquire))
+		return;
+
+	Join();
+
+	m_running.store(true, std::memory_order_release);
+	m_ready.store(false, std::memory_order_release);
+	m_picked = false;
+	m_paths.clear();
+
+	m_worker = std::thread([this, title, filter]()
+	{
+		std::vector<char> buffer(kManyPathsChars, '\0');
+
+		OPENFILENAMEA dialog = {};
+		dialog.lStructSize = sizeof(dialog);
+		dialog.lpstrFilter = filter;
+		dialog.lpstrFile = buffer.data();
+		dialog.nMaxFile = static_cast<DWORD>(buffer.size());
+		dialog.Flags = OFN_FILEMUSTEXIST | OFN_PATHMUSTEXIST | OFN_NOCHANGEDIR | OFN_ALLOWMULTISELECT | OFN_EXPLORER;
+		dialog.lpstrTitle = title;
+
+		m_picked = GetOpenFileNameA(&dialog) != 0;
+
+		if (m_picked)
+			m_paths = FileDialogPaths::SplitMultiSelect(buffer.data(), buffer.size());
 
 		m_ready.store(true, std::memory_order_release);
 	});

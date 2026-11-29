@@ -1362,6 +1362,20 @@ const LanguageCatalog::Entry kEntries[] = {
 	{ "Use UNI2's art", u8"Usar arte de UNI2" },
 	{ "Use custom colour", u8"Usar color personalizado" },
 	{ "Wearing: %s", u8"En uso: %s" },
+	{ "Replace the %d selected...", u8"Reemplazar los %d seleccionados..." },
+	{ "New file", u8"Archivo nuevo" },
+	{ "Replace %d", u8"Reemplazar %d" },
+	{ "A file named like a sound goes to that sound. The other files follow name order.", u8"Un archivo con el mismo nombre que un sonido va a ese sonido. Los demás siguen el orden de los nombres." },
+	{ "%d file(s) left over: there are more files than selected sounds.", u8"%d archivo(s) de sobra: hay más archivos que sonidos seleccionados." },
+	{ "%d selected sound(s) keep what they play: there are fewer files than sounds.", u8"%d sonido(s) seleccionado(s) siguen igual: hay menos archivos que sonidos." },
+	{ "Ctrl+click or Shift+click picks several sounds, then Replace the selected gives them new files in one go.", u8"Ctrl+clic o Mayús+clic selecciona varios sonidos. Después, Reemplazar los seleccionados los cambia todos de una vez." },
+	{ "%d sound(s) replaced", u8"%d sonido(s) reemplazado(s)" },
+	{ "%d of %d sound(s) replaced. Last problem: %s", u8"%d de %d sonido(s) reemplazado(s). Último problema: %s" },
+	{ "this character needs a dedicated pack first", u8"este personaje necesita un pack propio antes" },
+	{ "RmlUi test panel", u8"Panel de prueba de RmlUi" },
+	{ "Shows a panel drawn with RmlUi, the engine planned for add-on screens, and measures its cost per frame. Turned off, it costs nothing.", u8"Muestra un panel dibujado con RmlUi, el motor previsto para las pantallas de add-ons, y mide cuánto cuesta por frame. Apagado, no cuesta nada." },
+	{ "Status: %s", u8"Estado: %s" },
+	{ "Update and draw: %.3f ms per frame on average (%d frames), last %.3f ms", u8"Actualizar y dibujar: %.3f ms por frame de media (%d frames), último %.3f ms" },
 };
 
 }

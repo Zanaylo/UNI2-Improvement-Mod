@@ -318,6 +318,27 @@ int LuaUiImage(lua_State* L)
 	return 1;
 }
 
+int LuaUiDrawImage(lua_State* L)
+{
+	const float x1 = static_cast<float>(luaL_checknumber(L, 2));
+	const float y1 = static_cast<float>(luaL_checknumber(L, 3));
+	const float x2 = static_cast<float>(luaL_checknumber(L, 4));
+	const float y2 = static_cast<float>(luaL_checknumber(L, 5));
+	ImTextureID texture = {};
+	int width = 0;
+	int height = 0;
+
+	if (!Images().Get(static_cast<int>(luaL_checkinteger(L, 1)), texture, width, height))
+	{
+		lua_pushboolean(L, 0);
+		return 1;
+	}
+
+	ImGui::GetWindowDrawList()->AddImage(texture, ImVec2(x1, y1), ImVec2(x2, y2));
+	lua_pushboolean(L, 1);
+	return 1;
+}
+
 int LuaUiImageButton(lua_State* L)
 {
 	const char* const id = luaL_checkstring(L, 1);
@@ -626,6 +647,7 @@ void LuaHost::RegisterMediaBindings(lua_State* L)
 
 	static const luaL_Reg kUi[] = {
 		{ "image", LuaUiImage },
+		{ "draw_image", LuaUiDrawImage },
 		{ "image_button", LuaUiImageButton },
 		{ "selectable", LuaUiSelectable },
 		{ "progress_bar", LuaUiProgressBar },

@@ -73,6 +73,12 @@
     <Filter Include="depends\lua">
       <UniqueIdentifier>{2b3318e9-5a55-4b92-2efe-389217e87f90}</UniqueIdentifier>
     </Filter>
+    <Filter Include="depends\rmlui">
+      <UniqueIdentifier>{5a5123fb-fa81-7d81-4fcf-dd4567699121}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="depends\rmlui\Backends">
+      <UniqueIdentifier>{9563ab27-4563-2932-4e41-dcee460ff3dc}</UniqueIdentifier>
+    </Filter>
     <Filter Include="Game">
       <UniqueIdentifier>{8adaa572-0431-2527-3db7-4cc82812c2d7}</UniqueIdentifier>
     </Filter>
@@ -157,6 +163,9 @@
     <Filter Include="Overlay\Panels">
       <UniqueIdentifier>{1129f397-4745-f8aa-5d73-ee294816d608}</UniqueIdentifier>
     </Filter>
+    <Filter Include="Overlay\Rml">
+      <UniqueIdentifier>{77d0328e-7b1a-26e4-c572-21b5fef40986}</UniqueIdentifier>
+    </Filter>
     <Filter Include="Overlay\Widgets">
       <UniqueIdentifier>{8ee12055-8095-faea-73eb-5d4c8d764518}</UniqueIdentifier>
     </Filter>
@@ -221,6 +230,18 @@
     </ClCompile>
     <ClCompile Include="src\Web\HttpRequest.cpp">
       <Filter>Web</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Web\WebSocketUrl.cpp">
+      <Filter>Web</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Web\WebSocketClient.cpp">
+      <Filter>Web</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Addons\LuaSockets.cpp">
+      <Filter>Addons</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Addons\LuaBindingsSocket.cpp">
+      <Filter>Addons</Filter>
     </ClCompile>
     <ClCompile Include="src\Overlay\Hud\Toast.cpp">
       <Filter>Overlay\Hud</Filter>
@@ -724,6 +745,9 @@
       <Filter>Game\Audio</Filter>
     </ClCompile>
     <ClCompile Include="src\Game\Audio\VoiceMap.cpp">
+      <Filter>Game\Audio</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Game\Audio\VoiceBatch.cpp">
       <Filter>Game\Audio</Filter>
     </ClCompile>
     <ClCompile Include="src\Game\Audio\OggReader.cpp">
@@ -1308,6 +1332,9 @@
     <ClCompile Include="src\Core\AsyncFileDialog.cpp">
       <Filter>Core</Filter>
     </ClCompile>
+    <ClCompile Include="src\Core\FileDialogPaths.cpp">
+      <Filter>Core</Filter>
+    </ClCompile>
     <ClCompile Include="src\Core\Formats\TextEncoding.cpp">
       <Filter>Core\Formats</Filter>
     </ClCompile>
@@ -1478,6 +1505,42 @@
     </ClCompile>
     <ClCompile Include="src\Overlay\Widgets\OverlayFont.cpp">
       <Filter>Overlay\Widgets</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Overlay\Rml\RmlConvert.cpp">
+      <Filter>Overlay\Rml</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Overlay\Rml\RmlHost.cpp">
+      <Filter>Overlay\Rml</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Overlay\Rml\RmlRenderD3D9.cpp">
+      <Filter>Overlay\Rml</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Overlay\Rml\RmlSystem.cpp">
+      <Filter>Overlay\Rml</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Core\Input\WindowMessages.cpp">
+      <Filter>Core\Input</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Overlay\Rml\RmlFocus.cpp">
+      <Filter>Overlay\Rml</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Overlay\Rml\RmlSelector.cpp">
+      <Filter>Overlay\Rml</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Addons\AddonPaths.cpp">
+      <Filter>Addons</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Addons\LuaRml.cpp">
+      <Filter>Addons</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Addons\LuaBindingsRml.cpp">
+      <Filter>Addons</Filter>
+    </ClCompile>
+    <ClCompile Include="depends\rmlui\Backends\RmlUi_Platform_Win32.cpp">
+      <Filter>depends\rmlui\Backends</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Overlay\Rml\RmlInput.cpp">
+      <Filter>Overlay\Rml</Filter>
     </ClCompile>
     <ClCompile Include="src\Overlay\Widgets\PlatePreview.cpp">
       <Filter>Overlay\Widgets</Filter>
@@ -2298,21 +2361,6 @@
     <ClCompile Include="src\Overlay\Widgets\ListRow.cpp">
       <Filter>Overlay\Widgets</Filter>
     </ClCompile>
-    <ClCompile Include="src\Overlay\Windows\NativePaletteWindow.cpp">
-      <Filter>Overlay\Windows</Filter>
-    </ClCompile>
-    <ClCompile Include="src\Overlay\Windows\PlayerCardWindow.cpp">
-      <Filter>Overlay\Windows</Filter>
-    </ClCompile>
-    <ClCompile Include="src\Game\Files\ModOptions.cpp">
-      <Filter>Game\Files</Filter>
-    </ClCompile>
-    <ClCompile Include="src\Addons\AddonSettings.cpp">
-      <Filter>Addons</Filter>
-    </ClCompile>
-    <ClCompile Include="src\Overlay\Panels\AddonDetails.cpp">
-      <Filter>Overlay\Panels</Filter>
-    </ClCompile>
     <ClCompile Include="src\Game\Audio\ThemeFile.cpp">
       <Filter>Game\Audio</Filter>
     </ClCompile>
@@ -2356,6 +2404,21 @@
       <Filter>Training\Setups</Filter>
     </ClCompile>
     <ClCompile Include="src\Overlay\Panels\TrainingSetupsPanel.cpp">
+      <Filter>Overlay\Panels</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Overlay\Windows\NativePaletteWindow.cpp">
+      <Filter>Overlay\Windows</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Overlay\Windows\PlayerCardWindow.cpp">
+      <Filter>Overlay\Windows</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Game\Files\ModOptions.cpp">
+      <Filter>Game\Files</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Addons\AddonSettings.cpp">
+      <Filter>Addons</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Overlay\Panels\AddonDetails.cpp">
       <Filter>Overlay\Panels</Filter>
     </ClCompile>
     <ClCompile Include="depends\imgui\imgui.cpp">
@@ -2834,6 +2897,15 @@
     <ClInclude Include="src\Web\Http.h">
       <Filter>Web</Filter>
     </ClInclude>
+    <ClInclude Include="src\Web\WebSocketUrl.h">
+      <Filter>Web</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Web\WebSocketClient.h">
+      <Filter>Web</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Addons\LuaSockets.h">
+      <Filter>Addons</Filter>
+    </ClInclude>
     <ClInclude Include="src\Web\ShareLink.h">
       <Filter>Web</Filter>
     </ClInclude>
@@ -2973,6 +3045,9 @@
       <Filter>Game\Audio</Filter>
     </ClInclude>
     <ClInclude Include="src\Game\Audio\VoiceMap.h">
+      <Filter>Game\Audio</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Game\Audio\VoiceBatch.h">
       <Filter>Game\Audio</Filter>
     </ClInclude>
     <ClInclude Include="src\Game\Audio\OggReader.h">
@@ -3527,6 +3602,9 @@
     <ClInclude Include="src\Core\AsyncFileDialog.h">
       <Filter>Core</Filter>
     </ClInclude>
+    <ClInclude Include="src\Core\FileDialogPaths.h">
+      <Filter>Core</Filter>
+    </ClInclude>
     <ClInclude Include="src\Core\Formats\TextEncoding.h">
       <Filter>Core\Formats</Filter>
     </ClInclude>
@@ -3643,6 +3721,36 @@
     </ClInclude>
     <ClInclude Include="src\Overlay\Widgets\OverlayFont.h">
       <Filter>Overlay\Widgets</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Overlay\Rml\RmlConvert.h">
+      <Filter>Overlay\Rml</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Overlay\Rml\RmlHost.h">
+      <Filter>Overlay\Rml</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Overlay\Rml\RmlRenderD3D9.h">
+      <Filter>Overlay\Rml</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Overlay\Rml\RmlSystem.h">
+      <Filter>Overlay\Rml</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Core\Input\WindowMessages.h">
+      <Filter>Core\Input</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Overlay\Rml\RmlFocus.h">
+      <Filter>Overlay\Rml</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Overlay\Rml\RmlSelector.h">
+      <Filter>Overlay\Rml</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Overlay\Rml\RmlInput.h">
+      <Filter>Overlay\Rml</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Addons\AddonPaths.h">
+      <Filter>Addons</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Addons\LuaRml.h">
+      <Filter>Addons</Filter>
     </ClInclude>
     <ClInclude Include="src\Overlay\Widgets\PlatePreview.h">
       <Filter>Overlay\Widgets</Filter>
@@ -4556,21 +4664,6 @@
     <ClInclude Include="src\Overlay\Widgets\ListRow.h">
       <Filter>Overlay\Widgets</Filter>
     </ClInclude>
-    <ClInclude Include="src\Overlay\Windows\NativePaletteWindow.h">
-      <Filter>Overlay\Windows</Filter>
-    </ClInclude>
-    <ClInclude Include="src\Overlay\Windows\PlayerCardWindow.h">
-      <Filter>Overlay\Windows</Filter>
-    </ClInclude>
-    <ClInclude Include="src\Game\Files\ModOptions.h">
-      <Filter>Game\Files</Filter>
-    </ClInclude>
-    <ClInclude Include="src\Addons\AddonSettings.h">
-      <Filter>Addons</Filter>
-    </ClInclude>
-    <ClInclude Include="src\Overlay\Panels\AddonDetails.h">
-      <Filter>Overlay\Panels</Filter>
-    </ClInclude>
     <ClInclude Include="src\Game\Audio\ThemeFile.h">
       <Filter>Game\Audio</Filter>
     </ClInclude>
@@ -4642,6 +4735,21 @@
     </ClInclude>
     <ClInclude Include="src\Core\Boot\LifecycleWatchdog.h">
       <Filter>Core\Boot</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Overlay\Windows\NativePaletteWindow.h">
+      <Filter>Overlay\Windows</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Overlay\Windows\PlayerCardWindow.h">
+      <Filter>Overlay\Windows</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Game\Files\ModOptions.h">
+      <Filter>Game\Files</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Addons\AddonSettings.h">
+      <Filter>Addons</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Overlay\Panels\AddonDetails.h">
+      <Filter>Overlay\Panels</Filter>
     </ClInclude>
     <ClInclude Include="depends\minimp3\minimp3.h">
       <Filter>Dependencies\minimp3</Filter>

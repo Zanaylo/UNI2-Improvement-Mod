@@ -46,7 +46,7 @@
     <TargetName>dinput8</TargetName>
     <OutDir>$(SolutionDir)bin\$(Configuration)\</OutDir>
     <IntDir>$(SolutionDir)build\$(Configuration)\</IntDir>
-    <IncludePath>$(ProjectDir)src;$(ProjectDir)depends\imgui;$(ProjectDir)depends\imgui\backends;$(ProjectDir)depends\minhook\include;$(ProjectDir)depends\minimp3;$(ProjectDir)depends\stb_image;$(ProjectDir)depends\vorbis\include;$(ProjectDir)depends\vorbis\vorbis;$(ProjectDir)depends\lua;$(IncludePath)</IncludePath>
+    <IncludePath>$(ProjectDir)src;$(ProjectDir)depends\imgui;$(ProjectDir)depends\imgui\backends;$(ProjectDir)depends\minhook\include;$(ProjectDir)depends\minimp3;$(ProjectDir)depends\stb_image;$(ProjectDir)depends\vorbis\include;$(ProjectDir)depends\vorbis\vorbis;$(ProjectDir)depends\lua;$(ProjectDir)depends\rmlui\Include;$(ProjectDir)depends\rmlui\Backends;$(IncludePath)</IncludePath>
   </PropertyGroup>
 
   <PropertyGroup Condition="'$(MinimalBuild)'=='true'">
@@ -71,14 +71,15 @@
       <WarningLevel>Level3</WarningLevel>
       <SDLCheck>true</SDLCheck>
       <MultiProcessorCompilation>true</MultiProcessorCompilation>
-      <PreprocessorDefinitions>WIN32;_WINDOWS;_USRDLL;_CRT_SECURE_NO_WARNINGS;IMGUI_DISABLE_OBSOLETE_FUNCTIONS;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <PreprocessorDefinitions>WIN32;_WINDOWS;_USRDLL;_CRT_SECURE_NO_WARNINGS;IMGUI_DISABLE_OBSOLETE_FUNCTIONS;RMLUI_STATIC_LIB;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <ConformanceMode>true</ConformanceMode>
     </ClCompile>
     <Link>
       <SubSystem>Windows</SubSystem>
       <ModuleDefinitionFile>resource\dinput8.def</ModuleDefinitionFile>
       <ImageHasSafeExceptionHandlers>false</ImageHasSafeExceptionHandlers>
-      <AdditionalDependencies>d3d9.lib;dbghelp.lib;winmm.lib;%(AdditionalDependencies)</AdditionalDependencies>
+      <AdditionalDependencies>d3d9.lib;dbghelp.lib;winmm.lib;imm32.lib;rmlui.lib;freetype.lib;%(AdditionalDependencies)</AdditionalDependencies>
+      <AdditionalLibraryDirectories>$(ProjectDir)depends\rmlui\lib\Win32\$(Configuration);%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>
     </Link>
   </ItemDefinitionGroup>
 
@@ -136,6 +137,10 @@
     <ClCompile Include="src\Addons\LuaBindingsUi.cpp" />
     <ClCompile Include="src\Game\Lobby\RoomAutomation.cpp" />
     <ClCompile Include="src\Web\HttpRequest.cpp" />
+    <ClCompile Include="src\Web\WebSocketUrl.cpp" />
+    <ClCompile Include="src\Web\WebSocketClient.cpp" />
+    <ClCompile Include="src\Addons\LuaSockets.cpp" />
+    <ClCompile Include="src\Addons\LuaBindingsSocket.cpp" />
     <ClCompile Include="src\Overlay\Hud\Toast.cpp" />
     <ClCompile Include="src\Overlay\Hud\ToastQueue.cpp" />
     <ClCompile Include="depends\lua\lapi.c" />
@@ -304,6 +309,7 @@
     <ClCompile Include="src\Game\Audio\SeList.cpp" />
     <ClCompile Include="src\Game\Audio\VoiceImport.cpp" />
     <ClCompile Include="src\Game\Audio\VoiceMap.cpp" />
+    <ClCompile Include="src\Game\Audio\VoiceBatch.cpp" />
     <ClCompile Include="src\Game\Audio\OggReader.cpp" />
     <ClCompile Include="src\Game\Audio\SoundsReadme.cpp" />
     <ClCompile Include="src\Core\SoundOutput.cpp" />
@@ -498,6 +504,7 @@
     <ClCompile Include="src\Core\TimeStamp.cpp" />
     <ClCompile Include="src\Core\GameBuild.cpp" />
     <ClCompile Include="src\Core\AsyncFileDialog.cpp" />
+    <ClCompile Include="src\Core\FileDialogPaths.cpp" />
     <ClCompile Include="src\Core\Formats\TextEncoding.cpp" />
     <ClCompile Include="src\Core\Input\KeyboardCapture.cpp" />
     <ClCompile Include="src\Core\Harness\Harness.cpp" />
@@ -555,6 +562,22 @@
     <ClCompile Include="src\Overlay\Widgets\MarkdownView.cpp" />
     <ClCompile Include="src\Overlay\Widgets\UiScale.cpp" />
     <ClCompile Include="src\Overlay\Widgets\OverlayFont.cpp" />
+    <ClCompile Include="src\Overlay\Rml\RmlConvert.cpp" />
+    <ClCompile Include="src\Overlay\Rml\RmlHost.cpp" />
+    <ClCompile Include="src\Overlay\Rml\RmlRenderD3D9.cpp" />
+    <ClCompile Include="src\Overlay\Rml\RmlSystem.cpp" />
+    <ClCompile Include="src\Core\Input\WindowMessages.cpp" />
+    <ClCompile Include="src\Overlay\Rml\RmlFocus.cpp" />
+    <ClCompile Include="src\Overlay\Rml\RmlSelector.cpp" />
+    <ClCompile Include="src\Addons\AddonPaths.cpp" />
+    <ClCompile Include="src\Addons\LuaRml.cpp" />
+    <ClCompile Include="src\Addons\LuaBindingsRml.cpp" />
+    <ClCompile Include="depends\rmlui\Backends\RmlUi_Platform_Win32.cpp">
+      <DisableSpecificWarnings>4005;%(DisableSpecificWarnings)</DisableSpecificWarnings>
+    </ClCompile>
+    <ClCompile Include="src\Overlay\Rml\RmlInput.cpp">
+      <DisableSpecificWarnings>4005;%(DisableSpecificWarnings)</DisableSpecificWarnings>
+    </ClCompile>
     <ClCompile Include="src\Overlay\Widgets\PlatePreview.cpp" />
     <ClCompile Include="src\Overlay\Widgets\ComboNav.cpp" />
     <ClCompile Include="src\Overlay\Widgets\CharaArtThumbnails.cpp" />
@@ -975,6 +998,9 @@
     <ClInclude Include="src\Overlay\Hud\SubtitleHud.h" />
     <ClInclude Include="src\Overlay\Panels\SubtitlesPanel.h" />
     <ClInclude Include="src\Web\Http.h" />
+    <ClInclude Include="src\Web\WebSocketUrl.h" />
+    <ClInclude Include="src\Web\WebSocketClient.h" />
+    <ClInclude Include="src\Addons\LuaSockets.h" />
     <ClInclude Include="src\Web\ShareLink.h" />
     <ClInclude Include="src\Web\Job.h" />
     <ClInclude Include="src\Web\GitHubRelease.h" />
@@ -1022,6 +1048,7 @@
     <ClInclude Include="src\Game\Audio\SeList.h" />
     <ClInclude Include="src\Game\Audio\VoiceImport.h" />
     <ClInclude Include="src\Game\Audio\VoiceMap.h" />
+    <ClInclude Include="src\Game\Audio\VoiceBatch.h" />
     <ClInclude Include="src\Game\Audio\OggReader.h" />
     <ClInclude Include="src\Game\Audio\PcmSink.h" />
     <ClInclude Include="src\Game\Audio\SoundsReadme.h" />
@@ -1206,6 +1233,7 @@
     <ClInclude Include="src\Core\TimeStamp.h" />
     <ClInclude Include="src\Core\GameBuild.h" />
     <ClInclude Include="src\Core\AsyncFileDialog.h" />
+    <ClInclude Include="src\Core\FileDialogPaths.h" />
     <ClInclude Include="src\Core\Formats\TextEncoding.h" />
     <ClInclude Include="src\Core\Input\KeyboardCapture.h" />
     <ClInclude Include="src\Core\Config\keycodes.h" />
@@ -1245,6 +1273,16 @@
     <ClInclude Include="src\Overlay\Widgets\MarkdownView.h" />
     <ClInclude Include="src\Overlay\Widgets\UiScale.h" />
     <ClInclude Include="src\Overlay\Widgets\OverlayFont.h" />
+    <ClInclude Include="src\Overlay\Rml\RmlConvert.h" />
+    <ClInclude Include="src\Overlay\Rml\RmlHost.h" />
+    <ClInclude Include="src\Overlay\Rml\RmlRenderD3D9.h" />
+    <ClInclude Include="src\Overlay\Rml\RmlSystem.h" />
+    <ClInclude Include="src\Core\Input\WindowMessages.h" />
+    <ClInclude Include="src\Overlay\Rml\RmlFocus.h" />
+    <ClInclude Include="src\Overlay\Rml\RmlSelector.h" />
+    <ClInclude Include="src\Overlay\Rml\RmlInput.h" />
+    <ClInclude Include="src\Addons\AddonPaths.h" />
+    <ClInclude Include="src\Addons\LuaRml.h" />
     <ClInclude Include="src\Overlay\Widgets\PlatePreview.h" />
     <ClInclude Include="src\Overlay\Widgets\ComboNav.h" />
     <ClInclude Include="src\Overlay\Widgets\CharaArtThumbnails.h" />

@@ -1,6 +1,7 @@
 ﻿#pragma once
 
 #include "Core/AsyncFileDialog.h"
+#include "Game/Audio/CharaSounds.h"
 #include "Overlay/Framework/IWindow.h"
 #include "Overlay/Widgets/CharaArtThumbnails.h"
 #include "Overlay/Widgets/CoverArt.h"
@@ -36,6 +37,8 @@ private:
 	void DrawList(float height);
 	void DrawRow(int index);
 	void DrawNewPack();
+	void DrawBatchConfirm();
+	void DrawBatchButton();
 
 	void DrawPacks();
 	void DrawRemovePack();
@@ -51,6 +54,17 @@ private:
 	void UpdateVisible();
 	void Reload();
 	void AskForPack(int index);
+	void AskForBatch();
+	void PlanBatch(const std::vector<std::string>& files);
+	void OpenBatchDialog();
+
+	void ClickRow(int index);
+	void SelectOnly(int index);
+	void SelectRange(int anchor, int index);
+	void SetSelected(int index, bool selected);
+	void ClearSelection();
+	bool IsSelected(int index) const;
+	std::vector<int> SelectedIndices() const;
 	void PumpDialogs();
 
 	bool MatchesCategory(bool shared) const;
@@ -62,11 +76,14 @@ private:
 	AsyncFileDialog m_import;
 	AsyncFileDialog m_export;
 	AsyncFileDialog m_replace;
+	AsyncFileDialog m_replaceMany;
 	AsyncFileDialog m_save;
 	AsyncFileDialog m_uni;
 	AsyncFileDialog m_announcers;
 
 	std::vector<int> m_visible;
+	std::vector<char> m_selected;
+	std::vector<CharaSounds::Swap> m_batch;
 	std::vector<std::string> m_groups;
 
 	std::string m_exporting;
@@ -79,6 +96,9 @@ private:
 	int m_wanted = -1;
 	int m_chara = 0;
 	int m_selectedRow = -1;
+	int m_selectionCount = 0;
+	int m_batchUnusedFiles = 0;
+	int m_batchUntouched = 0;
 
 	Category m_category = Category::Voices;
 	Category m_visibleCategory = Category::Voices;
@@ -95,6 +115,8 @@ private:
 	bool m_importing = false;
 	bool m_mbtlImporting = false;
 	bool m_askPack = false;
+	bool m_askBatch = false;
+	bool m_batchWanted = false;
 
 	char m_packName[64] = {};
 	char m_ownerFilter[64] = {};

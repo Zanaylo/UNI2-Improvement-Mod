@@ -8,6 +8,7 @@
 #include "Game/Audio/SoundOwners.h"
 #include "Game/Audio/SoundPacks.h"
 #include "Game/Audio/SoundsReadme.h"
+#include "Game/Audio/VoiceBatch.h"
 #include "Game/Audio/VoiceImport.h"
 #include "Overlay/Widgets/BoldText.h"
 #include "Overlay/Widgets/ListRow.h"
@@ -49,6 +50,8 @@ constexpr const char* kAudioFilter =
 constexpr const char* kSavedSoundFilter = "Sound (*.ogg;*.wav)\0*.ogg;*.wav\0All files\0*.*\0";
 constexpr const char* kNewPackPopup = "Make a pack";
 constexpr const char* kRemovePackPopup = "Remove the pack";
+constexpr const char* kBatchPopup = "Replace several sounds";
+constexpr float kBatchTableHeight = 300.0f;
 
 const SoundPacks::Pack* PackById(const char* id)
 {
@@ -499,6 +502,8 @@ void SoundWindow::DrawFilterStrip()
 		UiText::Muted("%d sounds", categoryTotal);
 	else
 		UiText::Muted("%d of %d sounds", shown, categoryTotal);
+
+	DrawBatchButton();
 }
 
 bool SoundWindow::MatchesCategory(bool shared) const
@@ -549,6 +554,217 @@ void SoundWindow::AskForPack(int index)
 	m_askPack = true;
 }
 
+bool SoundWindow::IsSelected(int index) const
+{
+	return index >= 0 && index < static_cast<int>(m_selected.size()) && m_selected[index] != 0;
+}
+
+void SoundWindow::SetSelected(int index, bool selected)
+{
+	if (index < 0)
+		return;
+
+	if (index >= static_cast<int>(m_selected.size()))
+		m_selected.resize(static_cast<size_t>(index) + 1, 0);
+
+	if (IsSelected(index) == selected)
+		return;
+
+	m_selected[index] = selected ? 1 : 0;
+	m_selectionCount += selected ? 1 : -1;
+}
+
+void SoundWindow::ClearSelection()
+{
+	std::fill(m_selected.begin(), m_selected.end(), static_cast<char>(0));
+	m_selectionCount = 0;
+}
+
+void SoundWindow::SelectOnly(int index)
+{
+	ClearSelection();
+	SetSelected(index, true);
+	m_selectedRow = index;
+}
+
+void SoundWindow::SelectRange(int anchor, int index)
+{
+	const auto from = std::find(m_visible.begin(), m_visible.end(), anchor);
+	const auto to = std::find(m_visible.begin(), m_visible.end(), index);
+
+	if (from == m_visible.end() || to == m_visible.end())
+	{
+		SelectOnly(index);
+		return;
+	}
+
+	ClearSelection();
+
+	const auto first = (std::min)(from, to);
+	const auto last = (std::max)(from, to);
+
+	for (auto row = first; row <= last; ++row)
+		SetSelected(*row, true);
+}
+
+void SoundWindow::ClickRow(int index)
+{
+	const ImGuiIO& io = ImGui::GetIO();
+
+	if (io.KeyShift && m_selectedRow >= 0)
+	{
+		SelectRange(m_selectedRow, index);
+		return;
+	}
+
+	if (io.KeyCtrl)
+	{
+		SetSelected(index, !IsSelected(index));
+		m_selectedRow = index;
+		return;
+	}
+
+	SelectOnly(index);
+}
+
+std::vector<int> SoundWindow::SelectedIndices() const
+{
+	std::vector<int> indices;
+	indices.reserve(static_cast<size_t>(m_selectionCount));
+
+	for (size_t index = 0; index < m_selected.size(); ++index)
+	{
+		if (m_selected[index] != 0)
+			indices.push_back(static_cast<int>(index));
+	}
+
+	return indices;
+}
+
+void SoundWindow::OpenBatchDialog()
+{
+	m_replaceMany.BeginOpenMany("Choose the new sounds (you can pick several)", kAudioFilter);
+}
+
+void SoundWindow::AskForBatch()
+{
+	if (m_replaceMany.IsRunning() || m_selectionCount == 0)
+		return;
+
+	if (SoundPacks::ChoiceFor(m_chara)[0] != '\0')
+	{
+		OpenBatchDialog();
+		return;
+	}
+
+	m_wanted = -1;
+	m_batchWanted = true;
+	sprintf_s(m_packName, "My %s", SoundOwners::Name(m_chara));
+	m_askPack = true;
+}
+
+void SoundWindow::PlanBatch(const std::vector<std::string>& files)
+{
+	const std::vector<int> lines = SelectedIndices();
+	std::vector<std::string> stems;
+	stems.reserve(lines.size());
+
+	for (const int index : lines)
+	{
+		const CharaSounds::Entry* const entry = CharaSounds::Get(index);
+		stems.push_back(entry != nullptr ? entry->stem : std::string());
+	}
+
+	const VoiceBatch::Plan plan = VoiceBatch::Match(stems, files);
+
+	m_batch.clear();
+
+	for (const VoiceBatch::Pair& pair : plan.pairs)
+		m_batch.push_back({ lines[static_cast<size_t>(pair.line)], pair.file });
+
+	m_batchUnusedFiles = plan.unusedFiles;
+	m_batchUntouched = plan.untouchedLines;
+	m_askBatch = !m_batch.empty();
+}
+
+void SoundWindow::DrawBatchButton()
+{
+	if (m_selectionCount < 2)
+		return;
+
+	ImGui::SameLine();
+
+	const std::string label = TrFormat("Replace the %d selected...", m_selectionCount);
+
+	if (ImGui::SmallButton(label.c_str()))
+		AskForBatch();
+}
+
+void SoundWindow::DrawBatchConfirm()
+{
+	if (m_askBatch)
+	{
+		ImGui::OpenPopup(kBatchPopup);
+		m_askBatch = false;
+	}
+
+	if (!ImGui::BeginPopupModal(kBatchPopup, nullptr, ImGuiWindowFlags_AlwaysAutoResize))
+		return;
+
+	UiText::Muted("A file named like a sound goes to that sound. The other files follow name order.");
+
+	const ImGuiTableFlags flags = ImGuiTableFlags_Borders | ImGuiTableFlags_RowBg | ImGuiTableFlags_ScrollY;
+	const float height = (std::min)(Ui::Scaled(kBatchTableHeight),
+		ImGui::GetTextLineHeightWithSpacing() * (static_cast<float>(m_batch.size()) + 1.5f));
+
+	if (ImGui::BeginTable("##batch", 2, flags, ImVec2(Ui::Scaled(460.0f), height)))
+	{
+		ImGui::TableSetupScrollFreeze(0, 1);
+		ImGui::TableSetupColumn(Tr("Sound"), ImGuiTableColumnFlags_WidthFixed, Ui::Scaled(150.0f));
+		ImGui::TableSetupColumn(Tr("New file"), ImGuiTableColumnFlags_WidthStretch);
+		ImGui::TableHeadersRow();
+
+		for (const CharaSounds::Swap& swap : m_batch)
+		{
+			const CharaSounds::Entry* const entry = CharaSounds::Get(swap.index);
+			ImGui::TableNextRow();
+			ImGui::TableNextColumn();
+			ImGui::TextUnformatted(entry != nullptr ? entry->stem.c_str() : "?");
+			ImGui::TableNextColumn();
+			ImGui::TextUnformatted(NameOf(swap.source).c_str());
+		}
+
+		ImGui::EndTable();
+	}
+
+	if (m_batchUnusedFiles > 0)
+		UiText::Warn("%d file(s) left over: there are more files than selected sounds.", m_batchUnusedFiles);
+
+	if (m_batchUntouched > 0)
+		UiText::Warn("%d selected sound(s) keep what they play: there are fewer files than sounds.", m_batchUntouched);
+
+	ImGui::Spacing();
+
+	const std::string confirm = TrFormat("Replace %d", static_cast<int>(m_batch.size()));
+
+	if (ImGui::Button(confirm.c_str(), Ui::Scaled(140.0f, 0.0f)))
+	{
+		CharaSounds::ReplaceMany(m_batch, m_status, sizeof(m_status));
+		m_batch.clear();
+		ImGui::CloseCurrentPopup();
+	}
+
+	ImGui::SameLine();
+
+	if (ImGui::Button(TrLabel("Cancel"), Ui::Scaled(110.0f, 0.0f)))
+	{
+		m_batch.clear();
+		ImGui::CloseCurrentPopup();
+	}
+
+	ImGui::EndPopup();
+}
+
 void SoundWindow::DrawRow(int index)
 {
 	const CharaSounds::Entry* const entry = CharaSounds::Get(index);
@@ -557,7 +773,7 @@ void SoundWindow::DrawRow(int index)
 		return;
 
 	const CharaSounds::State state = entry->state;
-	const bool isSelected = m_selectedRow == index;
+	const bool isSelected = IsSelected(index);
 
 	ImGui::PushID(index);
 	ImGui::TableNextRow();
@@ -569,7 +785,7 @@ void SoundWindow::DrawRow(int index)
 
 	if (ImGui::Selectable(entry->group.c_str(), isSelected, rowFlags))
 	{
-		m_selectedRow = index;
+		ClickRow(index);
 
 		if (ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Left))
 			CharaSounds::Play(index, m_status, sizeof(m_status));
@@ -577,10 +793,19 @@ void SoundWindow::DrawRow(int index)
 
 	if (ImGui::BeginPopupContextItem("##soundrow"))
 	{
-		m_selectedRow = index;
+		if (!isSelected)
+			SelectOnly(index);
 
 		if (ImGui::MenuItem(TrLabel("Play")))
 			CharaSounds::Play(index, m_status, sizeof(m_status));
+
+		if (m_selectionCount > 1)
+		{
+			const std::string label = TrFormat("Replace the %d selected...", m_selectionCount);
+
+			if (ImGui::MenuItem(label.c_str(), nullptr, false, !m_replaceMany.IsRunning()))
+				AskForBatch();
+		}
 
 		if (ImGui::MenuItem(TrLabel("New..."), nullptr, false, !m_replace.IsRunning()))
 			AskForPack(index);
@@ -666,6 +891,13 @@ void SoundWindow::UpdateVisible()
 		strcmp(m_filter, m_visibleFilter) == 0)
 	{
 		return;
+	}
+
+	if (chara != m_visibleChara || count != m_visibleFor)
+	{
+		ClearSelection();
+		m_selected.assign(static_cast<size_t>(count), 0);
+		m_selectedRow = -1;
 	}
 
 	m_visibleFor = count;
@@ -777,6 +1009,11 @@ void SoundWindow::DrawNewPack()
 				m_replace.BeginOpen("Choose a sound to use instead", kAudioFilter);
 			}
 
+			if (m_batchWanted && !m_replaceMany.IsRunning())
+				OpenBatchDialog();
+
+			m_batchWanted = false;
+
 			ImGui::CloseCurrentPopup();
 		}
 	}
@@ -786,6 +1023,7 @@ void SoundWindow::DrawNewPack()
 	if (ImGui::Button(TrLabel("Cancel"), Ui::Scaled(110.0f, 0.0f)))
 	{
 		m_wanted = -1;
+		m_batchWanted = false;
 		ImGui::CloseCurrentPopup();
 	}
 
@@ -845,6 +1083,7 @@ void SoundWindow::DrawReplace()
 {
 	UpdateVisible();
 	DrawNewPack();
+	DrawBatchConfirm();
 
 	const float footerLines = CharaSounds::StatusText()[0] != '\0' ? 2.2f : 1.2f;
 	const float footerHeight = ImGui::GetTextLineHeightWithSpacing() * footerLines +
@@ -870,6 +1109,7 @@ void SoundWindow::DrawReplace()
 	ImGui::EndChild();
 
 	UiText::Muted("Double-click a sound to play it. Right-click a sound or character for more options.");
+	UiText::Muted("Ctrl+click or Shift+click picks several sounds, then Replace the selected gives them new files in one go.");
 
 	if (CharaSounds::StatusText()[0] != '\0')
 		UiText::Muted("%s", CharaSounds::StatusText());
@@ -1173,6 +1413,11 @@ void SoundWindow::PumpDialogs()
 
 		m_saving = -1;
 	}
+
+	std::vector<std::string> pickedMany;
+
+	if (m_replaceMany.TakeResults(pickedMany) && !pickedMany.empty())
+		PlanBatch(pickedMany);
 
 	if (m_replace.TakeResult(picked) && m_replacing >= 0)
 	{

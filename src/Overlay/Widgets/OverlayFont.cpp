@@ -141,6 +141,24 @@ void OverlayFont::Load()
 	LOG("[OverlayFont] %s", g_status);
 }
 
+std::string OverlayFont::FacePath()
+{
+	if (FileExists(g_settings.fontPath))
+		return g_settings.fontPath;
+
+	const std::string directory = FontsDirectory();
+
+	for (int i = 0; i < kCandidateCount; ++i)
+	{
+		const std::string path = directory + kCandidates[i];
+
+		if (FileExists(path))
+			return path;
+	}
+
+	return std::string();
+}
+
 const char* OverlayFont::GetStatusText()
 {
 	return g_status;

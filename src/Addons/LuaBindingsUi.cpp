@@ -316,6 +316,32 @@ int LuaUiSetClipboard(lua_State* L)
 	return 0;
 }
 
+int LuaUiBeginTabBar(lua_State* L)
+{
+	lua_pushboolean(L, ImGui::BeginTabBar(luaL_checkstring(L, 1)) ? 1 : 0);
+	return 1;
+}
+
+int LuaUiEndTabBar(lua_State*)
+{
+	ImGui::EndTabBar();
+	return 0;
+}
+
+int LuaUiBeginTabItem(lua_State* L)
+{
+	const char* const label = luaL_checkstring(L, 1);
+	const ImGuiTabItemFlags flags = lua_toboolean(L, 2) ? ImGuiTabItemFlags_SetSelected : ImGuiTabItemFlags_None;
+	lua_pushboolean(L, ImGui::BeginTabItem(label, nullptr, flags) ? 1 : 0);
+	return 1;
+}
+
+int LuaUiEndTabItem(lua_State*)
+{
+	ImGui::EndTabItem();
+	return 0;
+}
+
 int LuaUiBeginChildCard(lua_State* L)
 {
 	const char* const id = luaL_checkstring(L, 1);
@@ -510,6 +536,10 @@ void LuaHost::RegisterUiBindings(lua_State* L)
 		{ "collapsing_header", LuaUiCollapsingHeader },
 		{ "set_next_item_width", LuaUiSetNextItemWidth },
 		{ "begin_disabled", LuaUiBeginDisabled },
+		{ "begin_tab_bar", LuaUiBeginTabBar },
+		{ "end_tab_bar", LuaUiEndTabBar },
+		{ "begin_tab_item", LuaUiBeginTabItem },
+		{ "end_tab_item", LuaUiEndTabItem },
 		{ "end_disabled", LuaUiEndDisabled },
 		{ "is_item_hovered", LuaUiIsItemHovered },
 		{ "set_tooltip", LuaUiSetTooltip },

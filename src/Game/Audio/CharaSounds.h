@@ -38,7 +38,14 @@ namespace CharaSounds
 	bool Play(int index, char* status, int statusSize);
 	bool Save(int index, const std::string& target, char* status, int statusSize);
 
+	struct Swap
+	{
+		int index = -1;
+		std::string source;
+	};
+
 	bool Replace(int index, const std::string& source, char* status, int statusSize);
+	int ReplaceMany(const std::vector<Swap>& swaps, char* status, int statusSize);
 	bool UseGame(int index, char* status, int statusSize);
 
 	std::string PackFolder();

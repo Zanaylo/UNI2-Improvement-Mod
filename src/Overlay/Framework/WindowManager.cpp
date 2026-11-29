@@ -3,6 +3,8 @@
 
 #include "Addons/AddonManager.h"
 #include "Overlay/Hud/Toast.h"
+#include "Overlay/Rml/RmlHost.h"
+#include "Core/Input/WindowMessages.h"
 
 #include "Core/Input/KeyboardCapture.h"
 #include "Core/Boot/ProcessTuning.h"
@@ -149,55 +151,6 @@ bool WantsTextInputThisFrame()
 	return ImGui::GetIO().WantTextInput;
 }
 
-bool HasClientMousePosition(UINT message)
-{
-	switch (message)
-	{
-	case WM_MOUSEMOVE:
-	case WM_LBUTTONDOWN: case WM_LBUTTONUP: case WM_LBUTTONDBLCLK:
-	case WM_RBUTTONDOWN: case WM_RBUTTONUP: case WM_RBUTTONDBLCLK:
-	case WM_MBUTTONDOWN: case WM_MBUTTONUP: case WM_MBUTTONDBLCLK:
-	case WM_XBUTTONDOWN: case WM_XBUTTONUP: case WM_XBUTTONDBLCLK:
-		return true;
-	default:
-		return false;
-	}
-}
-
-bool IsMouseMessage(UINT message)
-{
-	switch (message)
-	{
-	case WM_MOUSEMOVE:
-	case WM_LBUTTONDOWN: case WM_LBUTTONUP: case WM_LBUTTONDBLCLK:
-	case WM_RBUTTONDOWN: case WM_RBUTTONUP: case WM_RBUTTONDBLCLK:
-	case WM_MBUTTONDOWN: case WM_MBUTTONUP: case WM_MBUTTONDBLCLK:
-	case WM_XBUTTONDOWN: case WM_XBUTTONUP: case WM_XBUTTONDBLCLK:
-	case WM_MOUSEWHEEL:
-	case WM_MOUSEHWHEEL:
-		return true;
-	default:
-		return false;
-	}
-}
-
-bool IsKeyboardMessage(UINT message)
-{
-	switch (message)
-	{
-	case WM_KEYDOWN: case WM_KEYUP:
-	case WM_SYSKEYDOWN: case WM_SYSKEYUP:
-	case WM_CHAR: case WM_SYSCHAR:
-	case WM_DEADCHAR: case WM_SYSDEADCHAR:
-	case WM_UNICHAR:
-	case WM_IME_CHAR:
-	case WM_IME_STARTCOMPOSITION: case WM_IME_COMPOSITION: case WM_IME_ENDCOMPOSITION:
-		return true;
-	default:
-		return false;
-	}
-}
-
 LRESULT CALLBACK ModWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM lParam)
 {
 	WindowsPointer::OnWindowMessage();
@@ -302,6 +255,7 @@ void WindowManager::Shutdown()
 
 	m_container.reset();
 
+	RmlHost::Shutdown();
 	ImGui_ImplDX9_Shutdown();
 	ImGui_ImplWin32_Shutdown();
 	ImGui::DestroyContext();
@@ -362,19 +316,26 @@ LRESULT WindowManager::HandleWindowMessage(HWND window, UINT message, WPARAM wPa
 		return 1;
 	}
 
-	if (m_overlayActive)
-	{
-		ImGui_ImplWin32_WndProcHandler(window, message, wParam,
-			HasClientMousePosition(message) ? ScaleMousePosition(lParam) : lParam);
-	}
+	const LPARAM backBufferLParam = WindowMessages::HasClientMousePosition(message) ? ScaleMousePosition(lParam) : lParam;
 
-	if (m_blockGameMouse && IsMouseMessage(message))
+	if (m_overlayActive)
+		ImGui_ImplWin32_WndProcHandler(window, message, wParam, backBufferLParam);
+
+	const bool overlayHasMouse = m_overlayActive && ImGui::GetIO().WantCaptureMouse;
+
+	if (RmlHost::HandleMessage(window, message, wParam, backBufferLParam, overlayHasMouse))
 	{
 		outHandled = true;
 		return 1;
 	}
 
-	if (KeyboardCapture::HoldsKeyboard() && IsKeyboardMessage(message))
+	if (m_blockGameMouse && WindowMessages::IsMouseMessage(message))
+	{
+		outHandled = true;
+		return 1;
+	}
+
+	if (KeyboardCapture::HoldsKeyboard() && WindowMessages::IsKeyboardMessage(message))
 	{
 		outHandled = true;
 		return 1;
@@ -391,7 +352,7 @@ LRESULT WindowManager::HandleWindowMessage(HWND window, UINT message, WPARAM wPa
 		return 1;
 	}
 
-	if (io.WantCaptureMouse && IsMouseMessage(message))
+	if (io.WantCaptureMouse && WindowMessages::IsMouseMessage(message))
 	{
 		outHandled = true;
 		return 1;
@@ -891,7 +852,8 @@ void WindowManager::Render()
 	AnnounceUpdate();
 	AnnouncePatch();
 
-	m_overlayActive = (m_container != nullptr && m_container->AnyWindowOpen()) || AddonManager::AnyOverlayOpen();
+	m_overlayActive = (m_container != nullptr && m_container->AnyWindowOpen()) || AddonManager::AnyOverlayOpen() ||
+		RmlHost::WantsInput();
 
 	if (!m_overlayActive)
 		KeyboardCapture::ReleaseAll();
@@ -901,6 +863,8 @@ void WindowManager::Render()
 		AddonManager::OnD3D9Render();
 		m_device->EndScene();
 	}
+
+	RmlHost::OnRender(m_device);
 
 	const bool notifying = NotificationBar::HasPending();
 	const bool subtitling = SubtitleHud::IsShowing();
@@ -931,7 +895,7 @@ void WindowManager::Render()
 
 	ImGui::EndFrame();
 
-	KeyboardCapture::SetTextInputActive(m_overlayActive && WantsTextInputThisFrame());
+	KeyboardCapture::SetTextInputActive(m_overlayActive && (WantsTextInputThisFrame() || RmlHost::WantsTextInput()));
 
 	ImGui::Render();
 
@@ -950,6 +914,7 @@ void WindowManager::OnDeviceLost()
 		return;
 
 	AddonManager::OnDeviceLost();
+	RmlHost::OnDeviceLost();
 	ImGui_ImplDX9_InvalidateDeviceObjects();
 	m_deviceObjectsValid = false;
 }

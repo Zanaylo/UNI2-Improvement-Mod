@@ -11,6 +11,12 @@ sound list.
 - **New...**: pick an .ogg, .wav or .mp3 from anywhere on your computer.
 - **Back to original**: the game's sound again. Your file is kept, not deleted.
 
+**Many lines at once.** Ctrl+click or Shift+click to select several sounds (say `2000` to `2012`), then
+**Replace the N selected...** and pick all the new files in one go. A file named like a sound (`hyd_010_b_2003.wav`
+for `hyd_010_b_2003`) goes to that sound; the other files follow their name order, with numbers counted as
+numbers (`take2` before `take10`). A list shows which file goes where before anything is written. More files
+than sounds leaves the extra files out, fewer files leaves the last sounds as they are.
+
 Your changes are saved in a pack. The first change asks for a name, creates the pack under
 `UNI2-IM\Sounds` and gives it to that character. Everything after that goes in the same pack. The box
 next to the character switches packs or goes back to the game's own sounds.

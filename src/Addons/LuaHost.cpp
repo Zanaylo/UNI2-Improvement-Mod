@@ -1,5 +1,7 @@
 #include "Addons/LuaHost.h"
 
+#include "Addons/LuaRml.h"
+#include "Addons/LuaSockets.h"
 #include "Core/logger.h"
 #include "Game/Engine/SceneWatch.h"
 #include "Overlay/Framework/DropRouter.h"
@@ -289,6 +291,8 @@ bool LuaHost::LoadAddon(const std::string& id, const std::string& name, const st
 	RegisterCoreBindings(L);
 	RegisterUiBindings(L);
 	RegisterMediaBindings(L);
+	RegisterSocketBindings(L);
+	RegisterRmlBindings(L);
 
 	const std::string fullPath = folder + "\\" + entryScript;
 
@@ -316,6 +320,8 @@ void LuaHost::OnFrame()
 {
 	std::lock_guard<std::recursive_mutex> vmLock(g_vmMutex);
 	DrainHttpResults();
+	LuaSockets::Deliver();
+	LuaRml::Deliver();
 
 	const uint32_t scene = SceneWatch::Current();
 	const bool sceneChanged = g_hasLastScene && scene != g_lastScene;
@@ -498,6 +504,9 @@ void LuaHost::UnloadAll()
 		g_httpPending.clear();
 		g_httpCompleted.clear();
 	}
+
+	LuaSockets::CloseAll();
+	LuaRml::CloseAll();
 
 	for (std::unique_ptr<Instance>& instance : g_instances)
 	{
