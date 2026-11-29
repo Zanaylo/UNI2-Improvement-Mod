@@ -28,7 +28,6 @@ constexpr const char* kManifestName = "addon.ini";
 constexpr const char* kSourceFile = ".addon-source.json";
 constexpr const char* kCatalogAssetName = "addons-manifest.json";
 constexpr const char* kOfficialRepoUrl = "https://github.com/Zanaylo/UNI2-Improvement-Mod";
-constexpr const char* kRankWarsRepoUrl = "https://github.com/Zanaylo/UNI2-Rank-Wars-Addon";
 constexpr uint64_t kLargeArchiveWarnBytes = 500ull * 1024ull * 1024ull;
 constexpr uint64_t kMaxIconBytes = 2ull * 1024ull * 1024ull;
 
@@ -1154,25 +1153,6 @@ bool FetchAndInstallDirectOrDriveUrl(const std::string& gameDir, const std::stri
 	return true;
 }
 
-void AppendDefaultExternalEntries(std::vector<AddonCatalog::CatalogItem>& items)
-{
-	const bool hasRankWars = std::any_of(items.begin(), items.end(),
-		[](const AddonCatalog::CatalogItem& item) { return TextList::SameNoCase(item.id, "rank-wars"); });
-
-	if (hasRankWars)
-		return;
-
-	AddonCatalog::CatalogItem rw;
-	rw.id = "rank-wars";
-	rw.folder = "RankWars";
-	rw.name = "Rank Wars";
-	rw.author = "Zanaylo";
-	rw.description = "Automated Rank Wars matches, room creation and joining, live score pips HUD, and replay uploads.";
-	rw.source = "github";
-	rw.repo = kRankWarsRepoUrl;
-	items.push_back(std::move(rw));
-}
-
 bool LoadCatalogBase(const std::string& gameDir, std::vector<AddonCatalog::CatalogItem>& outItems,
 	std::string& outSourceNote)
 {
@@ -1191,7 +1171,6 @@ bool LoadCatalogBase(const std::string& gameDir, std::vector<AddonCatalog::Catal
 				AddonCatalog::ParseCatalogManifestJson(manifestJson, &hostRelease, outItems))
 			{
 				outSourceNote = "Release " + hostRelease.tag + " manifest";
-				AppendDefaultExternalEntries(outItems);
 				return true;
 			}
 		}
@@ -1213,13 +1192,11 @@ bool LoadCatalogBase(const std::string& gameDir, std::vector<AddonCatalog::Catal
 			if (AddonCatalog::ParseCatalogManifestJson(text, relPtr, outItems))
 			{
 				outSourceNote = "Local " + std::string(kCatalogAssetName);
-				AppendDefaultExternalEntries(outItems);
 				return true;
 			}
 		}
 	}
 
-	AppendDefaultExternalEntries(outItems);
 	outSourceNote = "GitHub releases";
 	return !outItems.empty();
 }
@@ -2053,7 +2030,6 @@ void AddonStore::BeginBootstrapOfficialBundle(const std::string& gameDir)
 		const std::string verLabel = !assetsPkg.modVersion.empty() ? ("v" + assetsPkg.modVersion) : assetsPkg.tag;
 		LoaderLog::Add("Installed IM Assets (" + verLabel + ") into UNI2-IM\\Assets (" + std::to_string(copied) + " files).");
 
-		AppendDefaultExternalEntries(catalog);
 		ResolveExternalCatalogItems(gameDir, catalog);
 
 		{

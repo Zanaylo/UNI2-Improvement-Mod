@@ -519,7 +519,7 @@ bool AddonCatalog::ParseCatalogManifestJson(const std::string& json, const GitHu
 		out.push_back(std::move(item));
 	}
 
-	return !out.empty();
+	return true;
 }
 
 bool AddonCatalog::ParseCatalogBundleInfo(const std::string& json, const GitHubRelease::Release* hostRelease,

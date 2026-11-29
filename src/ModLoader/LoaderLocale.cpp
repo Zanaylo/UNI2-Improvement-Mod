@@ -104,7 +104,7 @@ constexpr Entry kStrings[] = {
 	{ "msg_enabled", " enabled.", " ativado.", " activado." },
 	{ "msg_disabled", " disabled.", " desativado.", " desactivado." },
 	{ "msg_bootstrap_bundle", "First run detected - downloading IM Assets (BasePals, Patches, StageIcons, Shaders) into UNI2-IM\\Assets...", "Primeira execução detectada - baixando Assets do IM (BasePals, Patches, StageIcons, Shaders) para UNI2-IM\\Assets...", "Primer inicio detectado - descargando Assets de IM (BasePals, Patches, StageIcons, Shaders) en UNI2-IM\\Assets..." },
-	{ "url_placeholder", "Paste GitHub, Google Drive, or .zip link (e.g. https://github.com/Zanaylo/UNI2-Rank-Wars-Addon)", "Cole um link do GitHub, Google Drive ou .zip (ex: https://github.com/Zanaylo/UNI2-Rank-Wars-Addon)", "Pega un enlace de GitHub, Google Drive o .zip (ej: https://github.com/Zanaylo/UNI2-Rank-Wars-Addon)" },
+	{ "url_placeholder", "Paste GitHub, Google Drive, or .zip link (e.g. https://github.com/user/addon-repo)", "Cole um link do GitHub, Google Drive ou .zip (ex: https://github.com/user/addon-repo)", "Pega un enlace de GitHub, Google Drive o .zip (ej: https://github.com/user/addon-repo)" },
 	{ "modal_warn_title", "PACKAGE VALIDATION WARNING", "AVISO DE VALIDAÇÃO DO PACOTE", "ADVERTENCIA DE VALIDACIÓN DEL PAQUETE" },
 	{ "modal_warn_note", "Review the alerts above before proceeding. Only install if you trust the author and source of this package.", "Revise os alertas acima antes de continuar. Só instale se você confia no autor e na origem deste pacote.", "Revisa las alertas antes de continuar. Instala solo si confías en el autor y origen del paquete." },
 	{ "btn_cancel", "CANCEL", "CANCELAR", "CANCELAR" },
