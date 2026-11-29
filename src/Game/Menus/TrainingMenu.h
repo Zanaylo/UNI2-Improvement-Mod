@@ -54,6 +54,7 @@ namespace TrainingMenu
 	bool Install(IClient* client);
 
 	void OpenModal(IModal* modal);
+	void RequestReloadFromGlobals();
 
 	int GetValue(int id);
 	bool SetValue(int id, int value);

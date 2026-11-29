@@ -20,6 +20,7 @@ namespace TrainingSetup
 		Scope scope = Scope::General;
 		uint32_t blockVersion = 0;
 		std::vector<uint8_t> block;
+		std::vector<uint32_t> extras;
 		int homeChara = -1;
 		int dummyChara = -1;
 		std::vector<uint32_t> pair;

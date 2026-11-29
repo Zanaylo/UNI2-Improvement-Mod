@@ -106,6 +106,7 @@ std::atomic<DWORD> g_lastUpdate{ 0 };
 void* g_menu = nullptr;
 ExtraPage g_extra = {};
 std::atomic<void*> g_owner{ nullptr };
+std::atomic<bool> g_reloadRequested{ false };
 PageMemory g_memory = {};
 WindowState g_heldWindow = {};
 
@@ -567,6 +568,61 @@ int __fastcall HookedBuild(void* menu, void* unused)
 	return built;
 }
 
+bool CallSlot1Guarded(void* menu)
+{
+	__try
+	{
+		void** const vtable = *reinterpret_cast<void***>(menu);
+
+		if (vtable == nullptr)
+			return false;
+
+		const uintptr_t entry = reinterpret_cast<uintptr_t>(vtable[1]);
+
+		if (!IsAddressInGameModule(entry))
+			return false;
+
+		reinterpret_cast<BuildFn>(entry)(menu, nullptr);
+		return true;
+	}
+	__except (EXCEPTION_EXECUTE_HANDLER)
+	{
+		return false;
+	}
+}
+
+void ReloadOpenMenuIfRequested(void* menu)
+{
+	if (!g_reloadRequested.exchange(false))
+		return;
+
+	const bool wasExtra = g_extra.shown;
+
+	if (wasExtra)
+		ShowExtra(menu, false);
+
+	const int scroll = Field<int>(menu, GameOffsets::kTrainingMenuScroll);
+	const int pageBase = Field<int>(menu, GameOffsets::kTrainingMenuPageBase);
+	const int cursor = Field<int>(menu, GameOffsets::kTrainingMenuCursor);
+	const int cursorShown = Field<int>(menu, GameOffsets::kTrainingMenuCursorShown);
+	const int page = Field<int>(menu, GameOffsets::kTrainingMenuPage);
+	const int pageShown = Field<int>(menu, GameOffsets::kTrainingMenuPageShown);
+	const int pageAnim = Field<int>(menu, GameOffsets::kTrainingMenuPageAnim);
+
+	CallSlot1Guarded(menu);
+
+	Field<int>(menu, GameOffsets::kTrainingMenuScroll) = scroll;
+	Field<int>(menu, GameOffsets::kTrainingMenuPageBase) = pageBase;
+	Field<int>(menu, GameOffsets::kTrainingMenuCursor) = cursor;
+	Field<int>(menu, GameOffsets::kTrainingMenuCursorShown) = cursorShown;
+	Field<int>(menu, GameOffsets::kTrainingMenuPage) = page;
+	Field<int>(menu, GameOffsets::kTrainingMenuPageShown) = pageShown;
+	Field<int>(menu, GameOffsets::kTrainingMenuPageAnim) = pageAnim;
+
+	if (wasExtra)
+		ShowExtra(menu, true);
+}
+
 void __fastcall HookedUpdate(void* menu, void* unused)
 {
 	EXPECT_THREAD(ThreadRole::Role_Game);
@@ -577,6 +633,7 @@ void __fastcall HookedUpdate(void* menu, void* unused)
 		CloseModal(menu);
 
 	g_menu = menu;
+	ReloadOpenMenuIfRequested(menu);
 
 	if (!HoldForModal(menu) && !ConfirmedModRow(menu))
 	{
@@ -708,6 +765,11 @@ void TrainingMenu::OpenModal(IModal* modal)
 
 	HoldWindow(g_menu);
 	g_modal.store(modal);
+}
+
+void TrainingMenu::RequestReloadFromGlobals()
+{
+	g_reloadRequested.store(true);
 }
 
 int TrainingMenu::GetValue(int id)

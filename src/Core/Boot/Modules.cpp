@@ -120,6 +120,7 @@
 #include "Training/Dummy/PlayerControl.h"
 #include "Training/FrameStepper.h"
 #include "Training/QuickTraining.h"
+#include "Training/Setups/TrainingSetups.h"
 #include "Training/StageColor.h"
 #include "Training/TrainingSave.h"
 #include "Training/TrainingVisibility.h"
@@ -264,6 +265,7 @@ const Task kFrame[] = {
 	[] { BalanceRules::OnFrame(); },
 	[] { GameRestart::OnFrame(); },
 	[] { if (Loaded(FeatureCatalog::Id_Training)) FrameStepper::Update(); },
+	[] { if (Loaded(FeatureCatalog::Id_Training)) TrainingSetups::Tick(); },
 	[] { TrainingVisibility::Enforce(); },
 	[] { if (Loaded(FeatureCatalog::Id_Music)) OstImport::Update(); },
 	[] { if (Loaded(FeatureCatalog::Id_Stages)) StageImport::Update(); },

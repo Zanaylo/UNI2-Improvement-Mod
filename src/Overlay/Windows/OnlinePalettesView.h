@@ -2,6 +2,7 @@
 
 #include "Network/PaletteHub/PaletteHubJob.h"
 #include "Network/PaletteHub/PaletteHubProtocol.h"
+#include "Overlay/Widgets/CharaArtThumbnails.h"
 #include "Overlay/Widgets/PaletteThumbnails.h"
 
 #include <cstdint>
@@ -108,7 +109,10 @@ private:
 	void StartRemovePack();
 
 	void DrawToolbar();
-	void DrawCharacterCombo();
+	void DrawCharacterSidebar(float width, float height);
+	void DrawCharacterRow(int chara);
+	void DrawCharacterThumb(int chara, const ImVec2& box);
+	void SelectCharacter(int chara);
 	void DrawListingChoice();
 	void DrawSearch();
 	void DrawPackSort();
@@ -133,6 +137,7 @@ private:
 	Task m_running = Task::None;
 
 	PaletteThumbnails m_thumbnails;
+	CharaArtThumbnails m_portraits;
 	std::vector<std::string> m_charaNames;
 	std::vector<Entry> m_entries;
 	std::vector<PackEntry> m_packs;
@@ -162,4 +167,5 @@ private:
 
 	char m_query[32] = {};
 	char m_packQuery[32] = {};
+	char m_charaFilter[64] = {};
 };

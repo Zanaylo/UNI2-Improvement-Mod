@@ -95,11 +95,48 @@ void EmptyFolder(const std::string& folder)
 	FindClose(search);
 }
 
+bool StartsWithNoCase(const std::string& text, const char* prefix)
+{
+	const size_t length = strlen(prefix);
+
+	return text.size() >= length && _strnicmp(text.c_str(), prefix, length) == 0;
+}
+
+bool IsSafeRelativePath(const std::string& path)
+{
+	if (path.empty() || path[0] == '/' || path[0] == '\\' || path.find(':') != std::string::npos)
+		return false;
+
+	size_t cursor = 0;
+
+	while (cursor < path.size())
+	{
+		const size_t slash = path.find_first_of("/\\", cursor);
+		const size_t end = slash == std::string::npos ? path.size() : slash;
+
+		if (end - cursor == 2 && path[cursor] == '.' && path[cursor + 1] == '.')
+			return false;
+
+		cursor = slash == std::string::npos ? path.size() : slash + 1;
+	}
+
+	return true;
+}
+
 bool IsAllowedEntry(const std::string& name)
 {
-	return _stricmp(name.c_str(), UNI2_IM_ENTRY_DLL) == 0 ||
+	if (_stricmp(name.c_str(), UNI2_IM_ENTRY_DLL) == 0 ||
 		_stricmp(name.c_str(), UNI2_IM_UPDATER_EXE) == 0 ||
-		_stricmp(name.c_str(), UNI2_IM_MODLOADER_EXE) == 0;
+		_stricmp(name.c_str(), UNI2_IM_MODLOADER_EXE) == 0)
+	{
+		return true;
+	}
+
+	if (!IsSafeRelativePath(name))
+		return false;
+
+	return StartsWithNoCase(name, UNI2_IM_DATA_FOLDER "/Assets/") ||
+		StartsWithNoCase(name, UNI2_IM_DATA_FOLDER "\\Assets\\");
 }
 
 bool Validate(const std::string& path, std::string& outError)
@@ -147,18 +184,16 @@ ReleasePackage::Variant ReleasePackage::VariantOfDescription(const std::string& 
 	return Variant::Standard;
 }
 
-const GitHubRelease::Asset* ReleasePackage::Pick(const GitHubRelease::Release& release, Variant variant)
+const GitHubRelease::Asset* ReleasePackage::Pick(const GitHubRelease::Release& release, Variant)
 {
-	if (variant == Variant::Minimal)
-	{
-		const std::string wanted = std::string("UNI2-Improvement-Mod-") + release.version + kMinimalSuffix;
+	// Core binaries are identical across full and minimal packages; prefer the minimal zip so updates skip re-downloading assets.
+	const std::string minimalWanted = std::string("UNI2-Improvement-Mod-") + release.version + kMinimalSuffix;
 
-		if (const GitHubRelease::Asset* const exact = release.FindAsset(wanted.c_str()))
-			return exact;
+	if (const GitHubRelease::Asset* const exact = release.FindAsset(minimalWanted.c_str()))
+		return exact;
 
-		if (const GitHubRelease::Asset* const minimal = release.FindAssetEndingWith(kMinimalSuffix))
-			return minimal;
-	}
+	if (const GitHubRelease::Asset* const minimal = release.FindAssetEndingWith(kMinimalSuffix))
+		return minimal;
 
 	return PickStandard(release);
 }

@@ -10,4 +10,5 @@ namespace TrainingSetups
 
 	bool Capture(TrainingSetup::Scope scope, TrainingSetup::Setup& out, const char*& outError);
 	bool Apply(const TrainingSetup::Setup& setup, const char*& outError);
+	void Tick();
 }

@@ -45,6 +45,9 @@ unsigned HiddenMask()
 
 bool TrainingVisibility::IsAvailable(TrainingItems::Item item)
 {
+	if (item == TrainingItems::Item_TrainingSetups)
+		return false;
+
 	return TrainingItems::Available(Features::Shows(FeatureCatalog::Id_Training), HiddenMask(), item);
 }
 

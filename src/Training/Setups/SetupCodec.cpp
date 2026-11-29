@@ -105,20 +105,49 @@ std::vector<uint8_t> Pack(const TrainingSetup::Setup& setup)
 	writer.U32(setup.blockVersion);
 	writer.Bytes(setup.block.data(), setup.block.size());
 
-	if (setup.scope != TrainingSetup::Scope::Pair)
-		return writer.Result();
+	if (setup.scope == TrainingSetup::Scope::Pair)
+	{
+		writer.U32(static_cast<uint32_t>(setup.homeChara));
+		writer.U32(static_cast<uint32_t>(setup.dummyChara));
+		writer.U32(static_cast<uint32_t>(setup.pair.size()));
 
-	writer.U32(static_cast<uint32_t>(setup.homeChara));
-	writer.U32(static_cast<uint32_t>(setup.dummyChara));
-	writer.U32(static_cast<uint32_t>(setup.pair.size()));
+		for (uint32_t value : setup.pair)
+			writer.U32(value);
 
-	for (uint32_t value : setup.pair)
-		writer.U32(value);
+		for (const std::string& recording : setup.recordings)
+			writer.Bytes(recording.data(), recording.size());
+	}
 
-	for (const std::string& recording : setup.recordings)
-		writer.Bytes(recording.data(), recording.size());
+	if (!setup.extras.empty())
+	{
+		writer.U32(static_cast<uint32_t>(setup.extras.size()));
+
+		for (uint32_t value : setup.extras)
+			writer.U32(value);
+	}
 
 	return writer.Result();
+}
+
+bool UnpackExtras(Reader& reader, TrainingSetup::Setup& out)
+{
+	if (reader.Finished())
+		return true;
+
+	uint32_t count = 0;
+
+	if (!reader.U32(count) || count > kMostBytes / 4)
+		return false;
+
+	out.extras.resize(count);
+
+	for (uint32_t& value : out.extras)
+	{
+		if (!reader.U32(value))
+			return false;
+	}
+
+	return true;
 }
 
 bool UnpackPair(Reader& reader, TrainingSetup::Setup& out)
@@ -164,6 +193,9 @@ bool Unpack(const std::vector<uint8_t>& bytes, TrainingSetup::Setup& out)
 		return false;
 
 	if (out.scope == TrainingSetup::Scope::Pair && !UnpackPair(reader, out))
+		return false;
+
+	if (!UnpackExtras(reader, out))
 		return false;
 
 	return reader.Finished();

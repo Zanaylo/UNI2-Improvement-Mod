@@ -3,10 +3,13 @@
 #include "Core/FileSystem.h"
 #include "Core/Text/Language.h"
 #include "Core/logger.h"
+#include "Game/Audio/MusicAlbums.h"
 #include "Game/Tables/CharaTables.h"
 #include "Network/PaletteHub/PaletteHubFiles.h"
 #include "Network/Steam/SteamInterfaces.h"
 #include "Overlay/Widgets/ComboNav.h"
+#include "Overlay/Widgets/ListRow.h"
+#include "Overlay/Widgets/ModStyle.h"
 #include "Overlay/Widgets/PaletteCardFace.h"
 #include "Overlay/Widgets/UiText.h"
 #include "Overlay/Widgets/UiScale.h"
@@ -19,17 +22,43 @@
 
 #include <algorithm>
 #include <cstdio>
+#include <cstring>
 #include <utility>
 
 namespace {
 
+constexpr float kSidebarWidth = 220.0f;
+constexpr float kRowThumbWidth = 56.0f;
+constexpr float kRowThumbHeight = 42.0f;
+constexpr float kRounding = 4.0f;
 constexpr float kCharaComboWidth = 160.0f;
 constexpr float kSearchWidth = 200.0f;
-constexpr float kDetailsShare = 0.42f;
-constexpr float kMinDetailsWidth = 300.0f;
-constexpr float kMaxDetailsWidth = 520.0f;
+constexpr float kDetailsShare = 0.40f;
+constexpr float kMinDetailsWidth = 280.0f;
+constexpr float kMaxDetailsWidth = 480.0f;
+constexpr ImU32 kThumbBackdrop = IM_COL32(0x18, 0x18, 0x1c, 255);
+const ImVec4 kPlaceholderFill(0.18f, 0.18f, 0.22f, 1.0f);
 constexpr const char* kRemovePopup = "##remove-online-palette";
 constexpr const char* kRemovePackPopup = "##remove-online-pack";
+
+bool Holds(const std::string& text, const char* needle)
+{
+	if (needle[0] == '\0')
+		return true;
+
+	const size_t length = strlen(needle);
+
+	if (text.size() < length)
+		return false;
+
+	for (size_t at = 0; at + length <= text.size(); ++at)
+	{
+		if (_strnicmp(text.c_str() + at, needle, length) == 0)
+			return true;
+	}
+
+	return false;
+}
 
 int CharaOf(const std::vector<std::string>& names, const std::string& name)
 {
@@ -107,6 +136,7 @@ void OnlinePalettesView::Release()
 	m_job.Abandon();
 
 	m_thumbnails.Release();
+	m_portraits.Release();
 	m_entries.clear();
 	m_entries.shrink_to_fit();
 	m_packs.clear();
@@ -124,6 +154,7 @@ void OnlinePalettesView::Release()
 	m_lastTask = Task::None;
 	m_running = Task::None;
 	m_quotaAsked = false;
+	m_charaFilter[0] = '\0';
 }
 
 bool OnlinePalettesView::TakeLibraryChange()
@@ -682,16 +713,23 @@ void OnlinePalettesView::Draw(int suggestedChara)
 		StartLoad();
 
 	m_thumbnails.BeginFrame();
+	m_portraits.BeginFrame();
 
 	DrawToolbar();
 	DrawStatus();
 
 	const float height = ImGui::GetContentRegionAvail().y;
 	const float avail = ImGui::GetContentRegionAvail().x;
+	const float spacing = ImGui::GetStyle().ItemSpacing.x;
+	const float sidebarWidth = Ui::Scaled(kSidebarWidth);
+	const float rightAvail = (std::max)(0.0f, avail - sidebarWidth - spacing);
 	const float detailsWidth = (std::min)(Ui::Scaled(kMaxDetailsWidth),
-		(std::max)(Ui::Scaled(kMinDetailsWidth), avail * kDetailsShare));
+		(std::max)(Ui::Scaled(kMinDetailsWidth), rightAvail * kDetailsShare));
 	const float cardsWidth = (std::max)(Ui::Scaled(PaletteCardFace::kCardWidth),
-		avail - detailsWidth - ImGui::GetStyle().ItemSpacing.x);
+		rightAvail - detailsWidth - spacing);
+
+	DrawCharacterSidebar(sidebarWidth, height);
+	ImGui::SameLine();
 
 	if (ImGui::BeginChild("##onlinecards", ImVec2(cardsWidth, height), ImGuiChildFlags_Borders))
 		DrawCards();
@@ -705,8 +743,6 @@ void OnlinePalettesView::DrawToolbar()
 {
 	ImGui::BeginDisabled(m_job.IsBusy());
 
-	DrawCharacterCombo();
-	ImGui::SameLine();
 	DrawListingChoice();
 
 	if (m_listing == Listing::Newest)
@@ -729,43 +765,103 @@ void OnlinePalettesView::DrawToolbar()
 	ImGui::EndDisabled();
 }
 
-void OnlinePalettesView::DrawCharacterCombo()
+void OnlinePalettesView::DrawCharacterSidebar(float width, float height)
 {
-	const int count = static_cast<int>(m_charaNames.size());
-
-	if (count == 0)
-		return;
-
-	const bool disabled = m_listing == Listing::PopularAll || m_listing == Listing::Packs;
-	Ui::SetItemWidth(kCharaComboWidth);
-	ImGui::BeginDisabled(disabled);
-
-	int picked = m_chara;
-
-	if (ImGui::BeginCombo("##onlinechara", m_charaNames[m_chara].c_str()))
+	if (!ImGui::BeginChild("##onlinecharas", ImVec2(width, height), ImGuiChildFlags_Borders))
 	{
-		for (int chara = 0; chara < count; ++chara)
-		{
-			const bool selected = chara == m_chara;
-
-			if (ImGui::Selectable(m_charaNames[chara].c_str(), selected))
-				picked = chara;
-
-			ComboNav::KeepSelectedInView(selected);
-		}
-
-		ImGui::EndCombo();
+		ImGui::EndChild();
+		return;
 	}
 
-	if (!disabled && picked == m_chara)
-		picked = ComboNav::WheelTarget(m_chara, count);
+	ImGui::SetNextItemWidth(-1.0f);
+	ImGui::InputTextWithHint("##onlinecharasearch", Tr("Search character"), m_charaFilter, sizeof(m_charaFilter));
+
+	ImGui::BeginDisabled(m_job.IsBusy());
+
+	const int count = static_cast<int>(m_charaNames.size());
+
+	for (int chara = 0; chara < count; ++chara)
+		DrawCharacterRow(chara);
 
 	ImGui::EndDisabled();
+	ImGui::EndChild();
+}
 
-	if (picked == m_chara)
+void OnlinePalettesView::DrawCharacterThumb(int chara, const ImVec2& box)
+{
+	ImDrawList* const draw = ImGui::GetWindowDrawList();
+	const ImVec2 corner = ImGui::GetCursorScreenPos();
+	const ImVec2 bottomRight(corner.x + box.x, corner.y + box.y);
+	const float rounding = Ui::Scaled(kRounding);
+
+	draw->AddRectFilled(corner, bottomRight, kThumbBackdrop, rounding);
+
+	if (m_portraits.Draw(draw, chara, corner, box, false))
+	{
+		draw->AddRect(corner, bottomRight, ImGui::GetColorU32(ModStyle::kCardEdge), rounding);
+		ImGui::Dummy(box);
+		return;
+	}
+
+	draw->AddRectFilled(corner, bottomRight, ImGui::GetColorU32(kPlaceholderFill), rounding);
+
+	const std::string initials = MusicAlbums::Initials(m_charaNames[chara]);
+	const ImVec2 size = ImGui::CalcTextSize(initials.c_str());
+	draw->AddText(ImVec2(corner.x + (box.x - size.x) * 0.5f, corner.y + (box.y - size.y) * 0.5f),
+		ImGui::GetColorU32(ImGuiCol_TextDisabled), initials.c_str());
+	ImGui::Dummy(box);
+}
+
+void OnlinePalettesView::DrawCharacterRow(int chara)
+{
+	const std::string& name = m_charaNames[chara];
+
+	if (!Holds(name, m_charaFilter))
 		return;
 
-	m_chara = picked;
+	const bool characterScoped = m_listing == Listing::Newest || m_listing == Listing::PopularCharacter;
+	const bool selected = characterScoped && chara == m_chara && m_query[0] == '\0';
+	const ImVec2 thumb = Ui::Scaled(kRowThumbWidth, kRowThumbHeight);
+	const float wrap = (std::max)(Ui::Scaled(80.0f),
+		ImGui::GetContentRegionAvail().x - thumb.x - Ui::Scaled(18.0f));
+
+	ImGui::PushID(chara);
+
+	if (ListRow::Begin(selected, thumb.y))
+		SelectCharacter(chara);
+
+	DrawCharacterThumb(chara, thumb);
+	ImGui::SameLine();
+
+	ImGui::BeginGroup();
+	const float offset = (std::max)(0.0f, (thumb.y - ImGui::GetTextLineHeight()) * 0.5f);
+	ImGui::SetCursorPosY(ImGui::GetCursorPosY() + offset);
+	ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + wrap);
+	ImGui::TextUnformatted(name.c_str());
+	ImGui::PopTextWrapPos();
+	ImGui::EndGroup();
+
+	ImGui::PopID();
+}
+
+void OnlinePalettesView::SelectCharacter(int chara)
+{
+	const bool changedListing = m_listing == Listing::PopularAll || m_listing == Listing::Packs;
+
+	if (m_listing == Listing::PopularAll)
+	{
+		m_listing = Listing::PopularCharacter;
+	}
+	else if (m_listing == Listing::Packs)
+	{
+		m_listing = Listing::Newest;
+		m_packOpen = false;
+	}
+
+	if (!changedListing && chara == m_chara && m_query[0] == '\0')
+		return;
+
+	m_chara = chara;
 	m_query[0] = '\0';
 	m_page = 0;
 	StartLoad();

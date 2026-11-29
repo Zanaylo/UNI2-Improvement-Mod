@@ -63,7 +63,7 @@ function Build-Project {
 }
 
 $version = Get-ModVersion
-$stage = Join-Path $export "UNI2-Improvement-Mod-$version"
+$stage = Join-Path $export "UNI2-Improvement-Mod-$version-minimal"
 $zip = "$stage.zip"
 $manifest = Join-Path $export "manifest.json"
 
@@ -107,6 +107,13 @@ $manifestJson = [ordered]@{
     entryDll      = "dinput8.dll"
     modLoaderExe  = "UNI2ModLoader.exe"
     updaterExe    = "UNI2IMUpdater.exe"
+    variants      = @(
+        [ordered]@{
+            name      = "minimal"
+            assetName = Split-Path $zip -Leaf
+            sha256    = $hash
+        }
+    )
 } | ConvertTo-Json -Depth 4
 [IO.File]::WriteAllText($manifest, $manifestJson, (New-Object System.Text.UTF8Encoding $false))
 

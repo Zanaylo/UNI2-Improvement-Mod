@@ -20,6 +20,10 @@ void DrawTrainingItems()
 	for (int index = 0; index < TrainingItems::Item_COUNT; ++index)
 	{
 		const auto item = static_cast<TrainingItems::Item>(index);
+
+		if (item == TrainingItems::Item_TrainingSetups)
+			continue;
+
 		bool shown = TrainingVisibility::IsShown(item);
 
 		ImGui::PushID(index);

@@ -7,10 +7,12 @@
 #include "Game/Engine/GameState.h"
 #include "Game/Engine/OnlineState.h"
 #include "Game/Engine/SaveData.h"
+#include "Game/Menus/TrainingMenu.h"
 #include "Game/Replays/ReplayState.h"
 #include "Training/Dummy/DummyScript.h"
 #include "Training/Dummy/PlayerControl.h"
 
+#include <atomic>
 #include <vector>
 
 namespace {
@@ -35,10 +37,23 @@ constexpr PairArray kPairArrays[] = {
 	{ GameOffsets::kRecorderSlotActive, GameOffsets::kRecorderSlotCount },
 };
 
+constexpr uintptr_t kExtraGlobals[] = {
+	GameOffsets::kTrainingBattleSpeed,
+	GameOffsets::kTrainingVsMessage,
+	GameOffsets::kTrainingQuickRestart,
+	GameOffsets::kTrainingExtraOption,
+};
+
+constexpr size_t kExtraCount = sizeof(kExtraGlobals) / sizeof(kExtraGlobals[0]);
 constexpr size_t kBlockHeaderBytes = 2 * sizeof(uint32_t);
 constexpr size_t kBlockValueBytes = GameOffsets::kTrainingSettingsBytes - kBlockHeaderBytes;
 constexpr int kRecordingTextBytes = 64 * 1024;
 constexpr int kParseErrorBytes = 160;
+constexpr uint32_t kAllRecoveryGroundAndAir = 3;
+constexpr uint32_t kQuickRecoveryEnabled = 1;
+constexpr uint32_t kSceneBattle = 1;
+
+std::atomic<bool> g_pendingReset{ false };
 
 static_assert(TrainingSetup::kRecordingSlots == GameOffsets::kRecorderSlotCount,
 	"a setup holds one recording per game slot");
@@ -66,6 +81,52 @@ bool ReadBlockVersion(uint32_t& outVersion)
 	return TryReadDword(reinterpret_cast<const void*>(block), outVersion) &&
 		TryReadDword(reinterpret_cast<const void*>(block + sizeof(uint32_t)), size) &&
 		size == GameOffsets::kTrainingSettingsBytes;
+}
+
+bool ReadExtras(std::vector<uint32_t>& out)
+{
+	out.clear();
+	out.reserve(kExtraCount);
+
+	for (const uintptr_t rva : kExtraGlobals)
+	{
+		uint32_t value = 0;
+
+		if (!TryReadDword(reinterpret_cast<const void*>(RvaToAddress(rva)), value))
+			return false;
+
+		out.push_back(value);
+	}
+
+	return true;
+}
+
+bool WriteExtras(const std::vector<uint32_t>& values)
+{
+	if (values.empty())
+		return true;
+
+	const size_t count = values.size() < kExtraCount ? values.size() : kExtraCount;
+
+	for (size_t index = 0; index < count; ++index)
+	{
+		if (!TryWriteDword(reinterpret_cast<void*>(RvaToAddress(kExtraGlobals[index])), values[index]))
+			return false;
+	}
+
+	if (count > 1)
+	{
+		uint32_t side = 0;
+
+		if (TryReadDword(reinterpret_cast<const void*>(RvaToAddress(GameOffsets::kPlayerSideIndex)), side) && side < 2)
+		{
+			const uintptr_t live = RvaToAddress(GameOffsets::kTrainingVsMessageLive) +
+				static_cast<uintptr_t>(side) * GameOffsets::kTrainingVsMessageLiveStride;
+			TryWriteDword(reinterpret_cast<void*>(live), values[1]);
+		}
+	}
+
+	return true;
 }
 
 bool ReadPair(std::vector<uint32_t>& out)
@@ -109,6 +170,15 @@ bool WritePair(const std::vector<uint32_t>& values)
 	return true;
 }
 
+void ClearRecordingSlot(int slot)
+{
+	const uintptr_t container = RvaToAddress(GameOffsets::kRecorderContainer);
+	const uintptr_t record = container + GameOffsets::kRecorderTakeTable +
+		static_cast<uintptr_t>(slot) * GameOffsets::kRecorderTakeStride;
+
+	TryWriteDword(reinterpret_cast<void*>(record + GameOffsets::kRecorderTakeLength), 0);
+}
+
 void ReadRecordings(TrainingSetup::Setup& out)
 {
 	std::vector<char> text(kRecordingTextBytes);
@@ -129,13 +199,17 @@ int WriteRecordings(const TrainingSetup::Setup& setup)
 		const std::string& recording = setup.recordings[slot];
 
 		if (recording.empty())
+		{
+			ClearRecordingSlot(slot);
 			continue;
+		}
 
 		char error[kParseErrorBytes] = {};
 
 		if (!DummyScript::Parse(recording.c_str(), error, kParseErrorBytes))
 		{
 			LOG("Training setups: slot %d was not written, its recording did not read back: %s", slot + 1, error);
+			ClearRecordingSlot(slot);
 			continue;
 		}
 
@@ -143,6 +217,85 @@ int WriteRecordings(const TrainingSetup::Setup& setup)
 	}
 
 	return written;
+}
+
+bool IsTrainingMenuOpen()
+{
+	uint32_t instance = 0;
+	return TryReadDword(reinterpret_cast<const void*>(RvaToAddress(GameOffsets::kTrainingMenuInstance)), instance) &&
+		instance != 0;
+}
+
+void SyncLiveTrainingGlobals()
+{
+	const uintptr_t block = BlockAddress();
+	uint32_t restart = 0;
+
+	if (TryReadDword(reinterpret_cast<const void*>(block + GameOffsets::kTrainingBlockRestart), restart))
+		TryWriteDword(reinterpret_cast<void*>(RvaToAddress(GameOffsets::kTrainingRestartActive)), restart);
+
+	TryWriteDword(reinterpret_cast<void*>(RvaToAddress(GameOffsets::kTrainingLifeRefresh)), 1);
+	TryWriteDword(reinterpret_cast<void*>(RvaToAddress(GameOffsets::kTrainingDummyRecReset)), 0);
+
+	int32_t allRecovery = -1;
+	uint32_t throwRecovery = 0;
+	uint32_t airRecovery = 0;
+	uint32_t downRecovery = 0;
+	uint32_t quickRecovery = 0;
+
+	if (TryReadDword(reinterpret_cast<const void*>(block + GameOffsets::kTrainingBlockAirRecovery), airRecovery) &&
+		TryReadDword(reinterpret_cast<const void*>(block + GameOffsets::kTrainingBlockDownRecovery), downRecovery) &&
+		TryReadDword(reinterpret_cast<const void*>(block + GameOffsets::kTrainingBlockQuickRecovery), quickRecovery) &&
+		TryReadDword(reinterpret_cast<const void*>(block + GameOffsets::kTrainingBlockThrowRecovery), throwRecovery) &&
+		TryReadMemory(&allRecovery, reinterpret_cast<const void*>(block + GameOffsets::kTrainingBlockAllRecovery),
+			sizeof(allRecovery)))
+	{
+		if (allRecovery >= 0)
+		{
+			const uint32_t all = static_cast<uint32_t>(allRecovery);
+			airRecovery = all;
+			downRecovery = all;
+			quickRecovery = all == kAllRecoveryGroundAndAir ? kQuickRecoveryEnabled : all;
+		}
+
+		TryWriteDword(reinterpret_cast<void*>(RvaToAddress(GameOffsets::kLiveRecoveryAir)), airRecovery);
+		TryWriteDword(reinterpret_cast<void*>(RvaToAddress(GameOffsets::kLiveRecoveryDown)), downRecovery);
+		TryWriteDword(reinterpret_cast<void*>(RvaToAddress(GameOffsets::kLiveRecoveryThrow)), throwRecovery);
+		TryWriteDword(reinterpret_cast<void*>(RvaToAddress(GameOffsets::kLiveRecoveryQuick)), quickRecovery);
+	}
+
+	uint32_t enemyStatus = 0;
+	uint32_t side = 0;
+
+	if (TryReadDword(reinterpret_cast<const void*>(RvaToAddress(GameOffsets::kEnemyStatus)), enemyStatus) &&
+		enemyStatus != GameOffsets::kEnemyStatusController &&
+		TryReadDword(reinterpret_cast<const void*>(RvaToAddress(GameOffsets::kPlayerSideIndex)), side) && side < 2)
+	{
+		const uintptr_t dummyOffset = static_cast<uintptr_t>(side == 0 ? 1 : 0) * sizeof(uint32_t);
+		uint32_t padSlot = GameOffsets::kInputPadSlotNone;
+
+		if (TryReadDword(reinterpret_cast<const void*>(RvaToAddress(GameOffsets::kInputPadSlots) + dummyOffset), padSlot) &&
+			padSlot != GameOffsets::kInputPadSlotNone)
+		{
+			TryWriteDword(reinterpret_cast<void*>(RvaToAddress(GameOffsets::kInputPadSlots) + dummyOffset),
+				GameOffsets::kInputPadSlotNone);
+			TryWriteDword(reinterpret_cast<void*>(RvaToAddress(GameOffsets::kNetplayPadOwnerA) + dummyOffset), 0);
+		}
+	}
+}
+
+void TriggerTrainingReset()
+{
+	uint32_t sceneId = 0;
+
+	if (!TryReadDword(reinterpret_cast<const void*>(RvaToAddress(GameOffsets::kSceneId)), sceneId) ||
+		sceneId != kSceneBattle)
+	{
+		return;
+	}
+
+	SyncLiveTrainingGlobals();
+	TryWriteDword(reinterpret_cast<void*>(RvaToAddress(GameOffsets::kSceneRequest)), 1);
 }
 
 bool SamePair(const TrainingSetup::Setup& setup)
@@ -160,6 +313,9 @@ const char* RefusalFor(const TrainingSetup::Setup& setup)
 
 	if (!ReadBlockVersion(version) || setup.blockVersion != version || setup.block.size() != kBlockValueBytes)
 		return TrKey("This code is from another version of the game.");
+
+	if (!setup.extras.empty() && setup.extras.size() != kExtraCount)
+		return TrKey("This code was made by another version of the mod.");
 
 	if (setup.scope != TrainingSetup::Scope::Pair)
 		return nullptr;
@@ -216,7 +372,8 @@ bool TrainingSetups::Capture(TrainingSetup::Scope scope, TrainingSetup::Setup& o
 
 	if (!ReadBlockVersion(setup.blockVersion) ||
 		!TryReadMemory(setup.block.data(), reinterpret_cast<const void*>(BlockAddress() + kBlockHeaderBytes),
-			kBlockValueBytes))
+			kBlockValueBytes) ||
+		!ReadExtras(setup.extras))
 	{
 		outError = TrKey("The game's training settings could not be read.");
 		return false;
@@ -252,7 +409,7 @@ bool TrainingSetups::Apply(const TrainingSetup::Setup& setup, const char*& outEr
 		return false;
 
 	if (!TryWriteMemory(reinterpret_cast<void*>(BlockAddress() + kBlockHeaderBytes), setup.block.data(),
-		kBlockValueBytes))
+		kBlockValueBytes) || !WriteExtras(setup.extras))
 	{
 		outError = TrKey("The game's training settings could not be written.");
 		return false;
@@ -260,20 +417,55 @@ bool TrainingSetups::Apply(const TrainingSetup::Setup& setup, const char*& outEr
 
 	SaveData::MarkDirty();
 
-	if (setup.scope != TrainingSetup::Scope::Pair)
+	int recordings = 0;
+
+	if (setup.scope == TrainingSetup::Scope::Pair)
 	{
+		recordings = WriteRecordings(setup);
+
+		if (!WritePair(setup.pair))
+		{
+			outError = TrKey("The reversal actions could not be written.");
+			return false;
+		}
+	}
+
+	SyncLiveTrainingGlobals();
+
+	// If the native training pause menu is open, closing it runs slot2 and overwrites globals unless slot1 reloads it first.
+	if (IsTrainingMenuOpen())
+	{
+		TrainingMenu::RequestReloadFromGlobals();
+		g_pendingReset.store(true);
+	}
+	else
+	{
+		g_pendingReset.store(false);
+		TriggerTrainingReset();
+	}
+
+	if (setup.scope == TrainingSetup::Scope::Pair)
+		LOG("Training setups: pair settings applied, %d recording(s) written", recordings);
+	else
 		LOG("Training setups: general settings applied");
-		return true;
-	}
 
-	const int recordings = WriteRecordings(setup);
-
-	if (!WritePair(setup.pair))
-	{
-		outError = TrKey("The reversal actions could not be written.");
-		return false;
-	}
-
-	LOG("Training setups: pair settings applied, %d recording(s) written", recordings);
 	return true;
+}
+
+void TrainingSetups::Tick()
+{
+	if (!g_pendingReset.load())
+		return;
+
+	if (BlockedReason() != nullptr)
+	{
+		g_pendingReset.store(false);
+		return;
+	}
+
+	if (IsTrainingMenuOpen())
+		return;
+
+	g_pendingReset.store(false);
+	TriggerTrainingReset();
 }
