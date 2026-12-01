@@ -9,6 +9,7 @@
 #include "Overlay/Windows/OnlinePalettesView.h"
 #include "Overlay/Windows/PalettePackPublisher.h"
 #include "Palette/PaletteCatalog.h"
+#include "Palette/PaletteLocalPacks.h"
 
 #include <atomic>
 #include <string>
@@ -37,9 +38,13 @@ private:
 	void ReadWorn();
 
 	void DrawLocalTab();
+	void DrawHelpPopup();
 	void DrawDeleteConfirm();
 	void ConfirmDelete();
 	void DrawToolbar();
+	void DrawPackControls();
+	void DrawAddToPackPopup();
+	void DrawNewPackPopup();
 	void DrawCharacterList(float width, float height);
 	void DrawCharacterRow(const PaletteCatalog::Character& character, int matchingCount, float textWidth);
 	void DrawCharacterThumb(const PaletteCatalog::Character& character, const ImVec2& box);
@@ -61,8 +66,10 @@ private:
 	void DrawWearButtons(const PaletteCatalog::Character& character, const PaletteCatalog::Palette& palette);
 
 	const PaletteCatalog::Character* ActiveCharacter() const;
+	bool MatchesFilters(const PaletteCatalog::Character& character, const PaletteCatalog::Palette& palette) const;
 	void CollectMatches(const PaletteCatalog::Character& character);
 	int CountMatches(const PaletteCatalog::Character& character) const;
+	std::vector<PaletteLocalPacks::Item> CurrentPackTargets() const;
 	bool IsWorn(int chara, const char* file) const;
 
 	std::vector<PaletteCatalog::Character> m_characters;
@@ -105,5 +112,10 @@ private:
 	int m_wornChara[kPlayers] = { -1, -1 };
 	const char* m_wornFile[kPlayers] = {};
 
+	int m_activePack = -1;
+	bool m_openAddToPack = false;
+	bool m_openNewPack = false;
+	bool m_openHelp = false;
+	char m_newPackName[32] = {};
 	char m_filter[64] = {};
 };

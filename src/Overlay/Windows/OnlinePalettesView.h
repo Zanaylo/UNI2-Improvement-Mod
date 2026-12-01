@@ -4,6 +4,8 @@
 #include "Network/PaletteHub/PaletteHubProtocol.h"
 #include "Overlay/Widgets/CharaArtThumbnails.h"
 #include "Overlay/Widgets/PaletteThumbnails.h"
+#include "Palette/PaletteCatalog.h"
+#include "Palette/PaletteLocalPacks.h"
 
 #include <cstdint>
 #include <set>
@@ -21,7 +23,7 @@ public:
 
 	OnlinePalettesView();
 
-	void Draw(int suggestedChara);
+	void Draw(int suggestedChara, const std::vector<PaletteCatalog::Character>& localCharacters);
 	void DrawPublishButton(int chara, const std::vector<LocalPalette>& palettes);
 	void Release();
 
@@ -34,6 +36,7 @@ private:
 		PopularCharacter,
 		PopularAll,
 		Packs,
+		Mine,
 	};
 
 	enum class Task
@@ -43,6 +46,7 @@ private:
 		LoadPacks,
 		OpenPack,
 		Publish,
+		Update,
 		Quota,
 		Download,
 		DownloadPack,
@@ -73,8 +77,12 @@ private:
 		std::vector<Entry> entries;
 		std::vector<PackEntry> packs;
 		PaletteHubProtocol::PackDetail detail;
+		PaletteHubProtocol::Item updated;
 		bool more = false;
 		std::string itemId;
+		std::string packName;
+		std::string packDescription;
+		std::vector<PaletteLocalPacks::Item> packItems;
 		uint64_t downloads = 0;
 		int saved = 0;
 		int alreadyHad = 0;
@@ -86,6 +94,7 @@ private:
 	using Job = PaletteHubJob<Outcome>;
 
 	void EnsureCharacters(int suggestedChara);
+	void RefreshLocalSteamId();
 	void TakeOutcome();
 	void ApplyOutcome(Outcome& outcome);
 	void ApplyDownload(const Outcome& outcome);
@@ -101,6 +110,7 @@ private:
 	void StartLoadPackPalettes();
 	void StartOpenPack(const std::string& id);
 	void StartPublish(int chara, const std::vector<LocalPalette>& palettes);
+	void StartUpdate(const Entry& entry, const LocalPalette& replacement);
 	void StartQuota();
 	void StartDownload(const Entry& entry);
 	void StartDownloadPack();
@@ -123,8 +133,9 @@ private:
 	void DrawPackHeader();
 	void DrawPackFilter();
 	void DrawPager();
-	void DrawDetails(float height);
-	void DrawEntryActions(const Entry& entry);
+	void DrawDetails(float height, const std::vector<PaletteCatalog::Character>& localCharacters);
+	void DrawEntryActions(const Entry& entry, const std::vector<PaletteCatalog::Character>& localCharacters);
+	void DrawUpdatePopup(const Entry& entry, const std::vector<PaletteCatalog::Character>& localCharacters);
 	void DrawConfirm(const char* popup, const char* question, Task task);
 
 	const Entry* Selected() const;
@@ -146,6 +157,7 @@ private:
 
 	Listing m_listing = Listing::Newest;
 	int m_chara = -1;
+	int m_mineChara = -1;
 	int m_page = 0;
 	bool m_more = false;
 	bool m_loaded = false;
@@ -168,4 +180,6 @@ private:
 	char m_query[32] = {};
 	char m_packQuery[32] = {};
 	char m_charaFilter[64] = {};
+	std::string m_updateFile;
+	std::string m_updateTitle;
 };

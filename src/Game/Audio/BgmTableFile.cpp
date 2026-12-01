@@ -10,6 +10,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <string>
+#include <unordered_set>
 
 namespace {
 
@@ -45,11 +46,22 @@ size_t PackSection(const std::string& text)
 {
 	for (size_t at = 0; at < text.size();)
 	{
-		if (text.compare(at, 5, "#pack") == 0)
-			return at;
+		size_t content = at;
 
-		if (text.compare(at, 5, "[BGM_") == 0 && atoi(text.c_str() + at + 5) >= kFirstPackSlot)
-			return at;
+		while (content < text.size() && (text[content] == ' ' || text[content] == '\t'))
+			++content;
+
+		if (content + 5 <= text.size())
+		{
+			if (_strnicmp(text.c_str() + content, "#pack", 5) == 0)
+				return at;
+
+			if (_strnicmp(text.c_str() + content, "[BGM_", 5) == 0 &&
+				atoi(text.c_str() + content + 5) >= kFirstPackSlot)
+			{
+				return at;
+			}
+		}
 
 		const size_t end = text.find('\n', at);
 
@@ -60,6 +72,46 @@ size_t PackSection(const std::string& text)
 	}
 
 	return std::string::npos;
+}
+
+bool MissingGameSlots(const std::string& current, const std::string& game)
+{
+	std::unordered_set<int> present;
+
+	for (const BgmLayers::Section& section : BgmLayers::Sections(current))
+	{
+		if (section.slot >= 0 && section.slot < kFirstPackSlot && !section.file.empty())
+			present.insert(section.slot);
+	}
+
+	for (const BgmLayers::Section& section : BgmLayers::Sections(game))
+	{
+		if (section.slot >= 0 && section.slot < kFirstPackSlot && !section.file.empty() &&
+			present.count(section.slot) == 0)
+		{
+			return true;
+		}
+	}
+
+	return false;
+}
+
+std::vector<uint8_t> MergeWithGameTable(const std::string& current, const std::string& game)
+{
+	const size_t packSection = PackSection(current);
+	const std::string gamePart = packSection == std::string::npos ? current : current.substr(0, packSection);
+
+	std::string merged = BgmLayers::MergeGameSlots(game, gamePart);
+
+	if (packSection != std::string::npos)
+	{
+		if (!merged.empty() && merged.back() != '\n')
+			merged += "\r\n";
+
+		merged.append(current, packSection, current.size() - packSection);
+	}
+
+	return std::vector<uint8_t>(merged.begin(), merged.end());
 }
 
 }
@@ -126,26 +178,15 @@ bool BgmTableFile::ReadGameTable(std::vector<uint8_t>& out)
 
 bool BgmTableFile::Refresh(std::vector<uint8_t>& table)
 {
-	std::vector<uint8_t> refreshed;
+	std::vector<uint8_t> game;
 
-	if (!ReadGameTable(refreshed))
+	if (!ReadGameTable(game))
 		return false;
 
-	const std::string text(table.begin(), table.end());
-	const size_t packSection = PackSection(text);
+	const std::string currentText(table.begin(), table.end());
+	const std::string gameText(game.begin(), game.end());
 
-	if (packSection != std::string::npos)
-	{
-		if (!refreshed.empty() && refreshed.back() != '\n')
-		{
-			refreshed.push_back('\r');
-			refreshed.push_back('\n');
-		}
-
-		refreshed.insert(refreshed.end(), table.begin() + packSection, table.end());
-	}
-
-	table.swap(refreshed);
+	table = MergeWithGameTable(currentText, gameText);
 	return true;
 }
 
@@ -158,18 +199,25 @@ void BgmTableFile::Repair()
 	if (!ReadWholeFile(path, current, 0))
 		return;
 
-	std::vector<uint8_t> refreshed = current;
+	std::vector<uint8_t> game;
 
-	if (!Refresh(refreshed))
+	if (!ReadGameTable(game))
 	{
 		LOG("BgmTableFile: the game's slot table could not be found, so %s is left as it is",
 			path.c_str());
 		return;
 	}
 
+	const std::string currentText(current.begin(), current.end());
+	const std::string gameText(game.begin(), game.end());
+
+	if (!MissingGameSlots(currentText, gameText))
+		return;
+
+	const std::vector<uint8_t> refreshed = MergeWithGameTable(currentText, gameText);
+
 	if (refreshed == current || !WriteWhole(path, refreshed))
 		return;
 
-	LOG("BgmTableFile: %s carries the game's slots as the installed game ships them again",
-		path.c_str());
+	LOG("BgmTableFile: %s restored missing game slots while keeping custom edits", path.c_str());
 }

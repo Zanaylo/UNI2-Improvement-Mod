@@ -17,6 +17,8 @@ namespace BgmOverride
 
 	void Layer(FileIndex& into);
 
+	void SyncTable();
+
 	bool IsTable(const std::string& key);
 
 	int AddPackRecords(BgmSelectFile::Contents& contents, int limit);

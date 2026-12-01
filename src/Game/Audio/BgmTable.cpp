@@ -140,7 +140,8 @@ bool BgmTable::Bind(int id, const Entry& entry)
 		sizeof(loopPos));
 	TryWriteDword(reinterpret_cast<void*>(record + GameOffsets::kBgmVolume),
 		static_cast<uint32_t>(entry.volume >= 0 ? entry.volume : 10000));
-	TryWriteDword(reinterpret_cast<void*>(record + GameOffsets::kBgmNoRecording), 0);
+	TryWriteDword(reinterpret_cast<void*>(record + GameOffsets::kBgmNoRecording),
+		static_cast<uint32_t>(entry.noRecording));
 
 	return TryWriteDword(reinterpret_cast<void*>(record + GameOffsets::kBgmPresent), 1);
 }

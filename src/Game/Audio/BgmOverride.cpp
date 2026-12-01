@@ -8,11 +8,14 @@
 #include "Game/Audio/BgmPicker.h"
 #include "Game/Audio/BgmTable.h"
 #include "Game/Audio/BgmTableFile.h"
+#include "Game/Files/ModOptions.h"
 #include "Game/Files/ModPacks.h"
 
 #include <Windows.h>
 
 #include <algorithm>
+#include <cmath>
+#include <cstring>
 #include <unordered_set>
 #include <vector>
 
@@ -34,6 +37,9 @@ struct Source
 SRWLOCK g_lock = SRWLOCK_INIT;
 std::vector<Source> g_sources;
 std::vector<BgmLayers::Placed> g_placed;
+std::string g_servedText;
+volatile long g_tableRevision = 0;
+volatile long g_syncedRevision = -1;
 std::string g_gameTable;
 bool g_gameTableRead = false;
 
@@ -67,6 +73,22 @@ std::string PackFile(const std::string& folder, const char* gamePath)
 	return folder + "\\" + gamePath;
 }
 
+bool ReadPackFile(const ModPacks::Pack& pack, const char* gamePath, std::string& out)
+{
+	if (!pack.manifest.options.empty())
+	{
+		const std::vector<std::string> folders = ModOptions::ActiveFolders(pack.manifest.options, pack.optionValues);
+
+		for (size_t i = folders.size(); i-- > 0;)
+		{
+			if (ReadText(PackFile(pack.path + "\\" + folders[i], gamePath), out))
+				return true;
+		}
+	}
+
+	return ReadText(PackFile(pack.path, gamePath), out);
+}
+
 bool WriteIfChanged(const std::string& path, const std::string& text)
 {
 	std::string was;
@@ -89,12 +111,25 @@ int LayerOf(const std::vector<Source>& sources, const std::string& folder)
 	return -1;
 }
 
-void Remember(const std::vector<Source>& sources, const std::vector<BgmLayers::Placed>& placed)
+void Remember(const std::vector<Source>& sources, const std::vector<BgmLayers::Placed>& placed,
+	const std::string& servedText)
 {
+	bool changed = false;
+
 	AcquireSRWLockExclusive(&g_lock);
 	g_sources = sources;
 	g_placed = placed;
+
+	if (g_servedText != servedText)
+	{
+		g_servedText = servedText;
+		changed = true;
+	}
+
 	ReleaseSRWLockExclusive(&g_lock);
+
+	if (changed)
+		InterlockedIncrement(&g_tableRevision);
 }
 
 void LogPlaced(const std::vector<BgmLayers::Layer>& layers, const std::vector<BgmLayers::Placed>& placed,
@@ -136,7 +171,7 @@ void BgmOverride::Layer(FileIndex& into)
 	for (const ModPacks::Pack& pack : ModPacks::EnabledTopDown())
 	{
 		std::string table;
-		packTable = ReadText(PackFile(pack.path, kServedTable), table) || packTable;
+		packTable = ReadPackFile(pack, kServedTable, table) || packTable;
 
 		sources.push_back({ pack.path, false });
 		layers.push_back({ pack.manifest.name, table });
@@ -144,7 +179,7 @@ void BgmOverride::Layer(FileIndex& into)
 
 	if (!packTable)
 	{
-		Remember(sources, std::vector<BgmLayers::Placed>());
+		Remember(sources, std::vector<BgmLayers::Placed>(), userTable);
 		return;
 	}
 
@@ -154,7 +189,18 @@ void BgmOverride::Layer(FileIndex& into)
 
 	if (base.empty())
 	{
-		Remember(sources, std::vector<BgmLayers::Placed>());
+		std::string fallback;
+
+		for (const BgmLayers::Layer& layer : layers)
+		{
+			if (!layer.table.empty())
+			{
+				fallback = layer.table;
+				break;
+			}
+		}
+
+		Remember(sources, std::vector<BgmLayers::Placed>(), fallback);
 		LOG("BgmOverride: the game's music table could not be found, so the highest bgm.txt is used as it is");
 		return;
 	}
@@ -163,7 +209,7 @@ void BgmOverride::Layer(FileIndex& into)
 	const BgmLayers::Composed composed = BgmLayers::Compose(base, layers, lastPackSlot);
 	const std::string path = GetModRootPath(kGeneratedTable);
 
-	Remember(sources, composed.placed);
+	Remember(sources, composed.placed, composed.table);
 
 	if (WriteIfChanged(path, composed.table))
 	{
@@ -172,7 +218,76 @@ void BgmOverride::Layer(FileIndex& into)
 		LogPlaced(layers, composed.placed, lastPackSlot);
 	}
 
-	into.Add(FileIndex::Key(std::string(kServedTable)), path);
+	const std::string servedKey = FileIndex::Key(std::string(kServedTable));
+	const std::string localizedSuffix = "\\" + servedKey;
+	std::vector<std::string> shadowed;
+
+	for (const FileIndex::Map::value_type& entry : into.Entries())
+	{
+		if (entry.first.compare(0, 3, "___") == 0 && EndsWithNoCase(entry.first, localizedSuffix.c_str()))
+			shadowed.push_back(entry.first);
+	}
+
+	for (const std::string& key : shadowed)
+		into.Remove(key);
+
+	into.Add(servedKey, path);
+}
+
+void BgmOverride::SyncTable()
+{
+	const long revision = InterlockedCompareExchange(&g_tableRevision, 0, 0);
+
+	if (revision == InterlockedCompareExchange(&g_syncedRevision, 0, 0) || !BgmTable::IsPresent(1))
+		return;
+
+	if (InterlockedExchange(&g_syncedRevision, revision) == revision)
+		return;
+
+	std::string text;
+
+	AcquireSRWLockShared(&g_lock);
+	text = g_servedText;
+	ReleaseSRWLockShared(&g_lock);
+
+	if (text.empty())
+		return;
+
+	const int lastSlot = BgmTable::LastPackSlot();
+	int updated = 0;
+
+	for (const BgmLayers::Entry& want : BgmLayers::Entries(text))
+	{
+		if (want.slot < 0 || want.slot > lastSlot)
+			continue;
+
+		BgmTable::Entry current = {};
+		BgmTable::Read(want.slot, current);
+
+		const bool same = current.present &&
+			_stricmp(current.file, want.file.c_str()) == 0 &&
+			current.loops == want.loops &&
+			static_cast<float>(current.loopPos) == static_cast<float>(want.loopPos) &&
+			current.volume == want.volume &&
+			current.noRecording == want.noRecording;
+
+		if (same)
+			continue;
+
+		BgmTable::Entry next = {};
+		next.present = true;
+		next.loops = want.loops;
+		next.loopPos = want.loopPos;
+		next.volume = want.volume;
+		next.noRecording = want.noRecording;
+		strncpy_s(next.file, want.file.c_str(), _TRUNCATE);
+
+		if (BgmTable::Bind(want.slot, next))
+			++updated;
+	}
+
+	if (updated > 0)
+		LOG("BgmOverride: synced %d music slot(s) into the live music table", updated);
 }
 
 bool BgmOverride::IsTable(const std::string& key)

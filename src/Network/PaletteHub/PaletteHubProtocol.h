@@ -122,7 +122,8 @@ namespace PaletteHubProtocol
 
 	std::vector<std::pair<size_t, size_t>> Batches(size_t count);
 
-	std::string NewestPath(const std::string& chara, const std::string& query, int page);
+	std::string NewestPath(const std::string& chara, const std::string& query, int page,
+		const std::string& authorId = "");
 	std::string PopularPath(const std::string& chara);
 	std::string ItemPath(const std::string& id);
 	std::string DownloadPath(const std::string& id);

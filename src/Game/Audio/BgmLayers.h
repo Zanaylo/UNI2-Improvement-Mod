@@ -15,6 +15,16 @@ namespace BgmLayers
 		std::string text;
 	};
 
+	struct Entry
+	{
+		int slot;
+		std::string file;
+		bool loops;
+		double loopPos;
+		int volume;
+		int noRecording;
+	};
+
 	struct Layer
 	{
 		std::string name;
@@ -35,6 +45,10 @@ namespace BgmLayers
 	};
 
 	std::vector<Section> Sections(const std::string& table);
+
+	std::vector<Entry> Entries(const std::string& table);
+
+	std::string MergeGameSlots(const std::string& base, const std::string& overlay);
 
 	Composed Compose(const std::string& base, const std::vector<Layer>& layersTopDown, int lastPackSlot);
 

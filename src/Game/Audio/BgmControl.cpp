@@ -10,6 +10,7 @@
 #include "Game/Audio/LibraryRemap.h"
 #include "Game/Audio/BgmTableFile.h"
 #include "Game/Audio/BgmNames.h"
+#include "Game/Audio/BgmOverride.h"
 #include "Game/Audio/BgmRules.h"
 #include "Game/Audio/BgmTable.h"
 #include "Game/Audio/BgmVolume.h"
@@ -361,8 +362,13 @@ void ReportTableOnce()
 			++custom;
 	}
 
-	LOG("BgmControl: %d vanilla slot(s), %d pack slot(s), %d library track(s), window slot %d",
-		vanilla, custom, BgmLibrary::Count(), BgmLibrary::WindowSlot());
+	BgmTable::Entry menu = {};
+	BgmTable::Entry network = {};
+	BgmTable::Read(40, menu);
+	BgmTable::Read(41, network);
+
+	LOG("BgmControl: %d vanilla slot(s), %d pack slot(s), %d library track(s), window slot %d (slot 40='%s', slot 41='%s')",
+		vanilla, custom, BgmLibrary::Count(), BgmLibrary::WindowSlot(), menu.file, network.file);
 }
 
 int Shuffled(int asked)
@@ -433,6 +439,7 @@ bool GameStartIsRedundant()
 bool __fastcall HookedBgmPlay(int id, void* edx)
 {
 	g_lastRequested = id;
+	BgmOverride::SyncTable();
 	ReportTableOnce();
 
 	if (id < 0)
@@ -873,6 +880,7 @@ int BgmControl::PinnedId()
 
 void BgmControl::OnFrame()
 {
+	BgmOverride::SyncTable();
 	ClearOrphanPause();
 	ForgetDrawAfterBattle();
 

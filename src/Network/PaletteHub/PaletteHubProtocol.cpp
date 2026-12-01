@@ -345,7 +345,8 @@ std::vector<std::pair<size_t, size_t>> PaletteHubProtocol::Batches(size_t count)
 	return batches;
 }
 
-std::string PaletteHubProtocol::NewestPath(const std::string& chara, const std::string& query, int page)
+std::string PaletteHubProtocol::NewestPath(const std::string& chara, const std::string& query, int page,
+	const std::string& authorId)
 {
 	std::string path = "/v1/palettes?";
 
@@ -356,6 +357,9 @@ std::string PaletteHubProtocol::NewestPath(const std::string& chara, const std::
 
 	if (!query.empty())
 		path += "&q=" + UrlEncode(query);
+
+	if (!authorId.empty())
+		path += "&author=" + UrlEncode(authorId);
 
 	return path;
 }

@@ -217,13 +217,15 @@ void NoteMiss(const char* path, const std::string& key)
 	if (NoteStage(path, key, "nothing of ours answered it"))
 		return;
 
+	const bool bgmTable = (key == "bgm.txt" || EndsWithNoCase(key, "\\bgm.txt")) &&
+		key.compare(0, 8, "uni2-im\\") != 0;
 	const bool theme = key.size() > 4 && key.compare(key.size() - 4, 4, ".pat") == 0;
 	const bool sound = key.compare(0, 3, "se\\") == 0;
 
-	if (!theme && !sound)
+	if (!bgmTable && !theme && !sound)
 		return;
 
-	if (InterlockedIncrement(&g_misses) > kLoggedMisses)
+	if (!bgmTable && InterlockedIncrement(&g_misses) > kLoggedMisses)
 		return;
 
 	LOG("ModFiles: the game opened %s and nothing of ours answered it", path);
@@ -279,11 +281,12 @@ bool Lookup(const char* path, std::string& out)
 	}
 
 	const bool sound = key.compare(0, 3, "se\\") == 0;
+	const bool bgmTable = key == "bgm\\bgm.txt" || EndsWithNoCase(key, "\\bgm\\bgm.txt");
 
 	if (NoteStage(path, key, out.c_str()))
 		return true;
 
-	if (InterlockedIncrement(&g_hits) <= kLoggedRedirects ||
+	if (bgmTable || InterlockedIncrement(&g_hits) <= kLoggedRedirects ||
 		(sound && InterlockedIncrement(&g_soundHits) <= kLoggedRedirects))
 	{
 		LOG("ModFiles: %s -> %s", path, out.c_str());

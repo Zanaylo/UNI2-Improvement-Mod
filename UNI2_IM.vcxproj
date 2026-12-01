@@ -654,6 +654,7 @@
     <ClCompile Include="src\Palette\EffectBuffer.cpp" />
     <ClCompile Include="src\Palette\PaletteSearch.cpp" />
     <ClCompile Include="src\Palette\PaletteCatalog.cpp" />
+    <ClCompile Include="src\Palette\PaletteLocalPacks.cpp" />
     <ClCompile Include="src\Palette\PaletteGradient.cpp" />
     <ClCompile Include="src\Palette\EntrySelection.cpp" />
     <ClCompile Include="src\Palette\PaletteMirror.cpp" />
@@ -1405,6 +1406,7 @@
     <ClInclude Include="src\Palette\EffectBuffer.h" />
     <ClInclude Include="src\Palette\PaletteSearch.h" />
     <ClInclude Include="src\Palette\PaletteCatalog.h" />
+    <ClInclude Include="src\Palette\PaletteLocalPacks.h" />
     <ClInclude Include="src\Palette\PaletteGradient.h" />
     <ClInclude Include="src\Palette\EntrySelection.h" />
     <ClInclude Include="src\Palette\PaletteMirror.h" />

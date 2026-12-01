@@ -79,8 +79,9 @@ including names and pictures in `mod.ini`, are on [Stages](Stages).
 The game reads its music list, `Bgm\bgm.txt`, once at startup too. It is not replaced by the highest
 mod's copy: every mod's tracks are added to the game's own list, with yours from `UNI2-IM\Mods\Bgm`.
 
-- Slots up to 99 are the game's. A mod's copy of them is ignored; to change one of the game's songs,
-  replace its `.ogg` instead.
+- Slots up to 99 are the game's. Unchanged copies of them in a mod's `bgm.txt` are ignored so an
+  older pack does not overwrite game updates, while slots that a mod or `UNI2-IM\Mods\Bgm\bgm.txt`
+  actually changed (file, loop point, volume, etc.) override the game's slot in list order.
 - Slots 100 to 998 are for mods: the game only has 200 slots, and the mod gives it 1000. When two
   mods use the same slot, the higher one keeps it and the other track moves to the next free slot, so
   both can be played. Your own file always keeps its slots. Slot 999 stays free for the mod's music

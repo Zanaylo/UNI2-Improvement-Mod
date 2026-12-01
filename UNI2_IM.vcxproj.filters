@@ -1773,6 +1773,9 @@
     <ClCompile Include="src\Palette\PaletteCatalog.cpp">
       <Filter>Palette</Filter>
     </ClCompile>
+    <ClCompile Include="src\Palette\PaletteLocalPacks.cpp">
+      <Filter>Palette</Filter>
+    </ClCompile>
     <ClCompile Include="src\Palette\PaletteGradient.cpp">
       <Filter>Palette</Filter>
     </ClCompile>
@@ -4119,6 +4122,9 @@
       <Filter>Palette</Filter>
     </ClInclude>
     <ClInclude Include="src\Palette\PaletteCatalog.h">
+      <Filter>Palette</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Palette\PaletteLocalPacks.h">
       <Filter>Palette</Filter>
     </ClInclude>
     <ClInclude Include="src\Palette\PaletteGradient.h">
