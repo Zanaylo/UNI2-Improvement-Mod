@@ -8,4 +8,5 @@ namespace SteamCallbackGate
 	void Verify();
 
 	bool AddFilter(DropFn drop, void* user);
+	void ClearFilters();
 }

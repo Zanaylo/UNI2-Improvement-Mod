@@ -733,6 +733,7 @@ void ClearNetplayTools()
 	HostSetCatchUp(nullptr, nullptr);
 	HostSetPresentSkip(nullptr, nullptr);
 	KeyboardCapture::SetModalScreen(false);
+	SteamCallbackGate::ClearFilters();
 }
 
 Uni2AddonHost BuildHostTable()

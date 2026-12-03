@@ -245,3 +245,12 @@ bool SteamCallbackGate::AddFilter(DropFn drop, void* user)
 
 	return false;
 }
+
+void SteamCallbackGate::ClearFilters()
+{
+	for (Filter& filter : g_filters)
+	{
+		filter.drop.store(nullptr, std::memory_order_release);
+		filter.user.store(nullptr, std::memory_order_relaxed);
+	}
+}
