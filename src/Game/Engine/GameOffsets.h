@@ -1447,4 +1447,20 @@ namespace GameOffsets
 	constexpr int kColourNameSwatches = 3;
 
 	constexpr uintptr_t kPlayerDataSelectColour = 0x10;
+
+	constexpr uintptr_t kFnObjectDraw = 0x1ce3c0;
+	constexpr uintptr_t kCharaObjectFlags = 0x7c;
+	constexpr uint32_t kCutInPortraitMask = 0x00c00000;
+	constexpr int kObjectTypeVTableSlot = 3;
+	constexpr int kObjectTypeCharacter = 1;
+	constexpr int kObjectTypeEffect = 2;
+
+	constexpr uintptr_t kFnBlackoutDraw = 0x12b3d0;
+	constexpr uintptr_t kFnBlackoutAlpha = 0x12b360;
+	constexpr uintptr_t kBlackoutActiveIndex = 0x5a4f94;
+	constexpr uintptr_t kBlackoutEntriesBegin = 0x5a4f98;
+	constexpr size_t kBlackoutEntryStride = 0x5c;
+	constexpr uintptr_t kBlackoutEntryDone = 0x0c;
+	constexpr uintptr_t kBlackoutEntryTeam = 0x14;
+	constexpr int kBlackoutFadeSlotCount = 3;
 }

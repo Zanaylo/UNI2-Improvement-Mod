@@ -327,7 +327,11 @@ Help	Ajuda	Ayuda
 Hidden stages	Cenários ocultos	Escenarios ocultos
 Hidden stages, and stages from other French-Bread games you have.	Cenários ocultos e cenários de outros jogos da French-Bread que você tem.	Escenarios ocultos y escenarios de otros juegos de French-Bread que tengas.
 Hide IR	Ocultar IR	Ocultar IR
+Hide EX / super flash	Ocultar fundo de EX / super	Ocultar fondo de EX / super
 Hide characters and effects	Ocultar personagens e efeitos	Ocultar personajes y efectos
+Hide effects	Ocultar efeitos	Ocultar efectos
+Hide the characters	Ocultar personagens	Ocultar personajes
+Hides the EX and super flash background, screen darkening and cut-in portrait. Useful with Flat colour stage. Offline only.	Oculta o fundo do flash de EX e super, o escurecimento da tela e o retrato de cut-in. Útil com Cenário de cor sólida. Somente offline.	Oculta el fondo del flash de EX y super, el oscurecimiento de pantalla y el retrato de cut-in. Útil con Escenario de color plano. Solo offline.
 Hide other players' names	Ocultar o nome dos outros jogadores	Ocultar los nombres de otros jugadores
 Hide room names in the room search	Ocultar nomes de sala na busca de salas	Ocultar los nombres de sala en la búsqueda de salas
 Hide the HUD	Ocultar o HUD	Ocultar el HUD
@@ -742,6 +746,8 @@ Steam work thread: %s, slowest job %.1f ms	Thread de trabalho da Steam: %s, tare
 Stop	Parar	Detener
 Stop watching	Parar de assistir	Dejar de ver
 Stops asking about %s. A newer release will still be announced.	Para de perguntar sobre %s. Versões mais novas continuam sendo avisadas.	Deja de preguntar por %s. Las versiones más nuevas se siguen avisando.
+Stops drawing projectiles, hit sparks and super effects. Offline only.	Para de desenhar projéteis, faíscas de golpe e efeitos de especiais. Somente offline.	Deja de dibujar proyectiles, chispas de impacto y efectos de especiales. Solo offline.
+Stops drawing the characters. The match keeps running as normal, and the stage and HUD stay. Offline only.	Para de desenhar os personagens. A luta continua normal, com o cenário e o HUD visíveis. Somente offline.	Deja de dibujar a los personajes. La pelea sigue normal, con el escenario y el HUD visibles. Solo offline.
 Strength	Força	Intensidad
 Subtitle file	Arquivo de legendas	Archivo de subtítulos
 Subtitles	Legendas	Subtítulos

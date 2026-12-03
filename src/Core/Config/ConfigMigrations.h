@@ -6,7 +6,7 @@
 
 namespace ConfigMigrations
 {
-	constexpr int kCurrent = 8;
+	constexpr int kCurrent = 9;
 
 	enum class Kind
 	{

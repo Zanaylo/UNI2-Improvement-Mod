@@ -44,6 +44,10 @@ constexpr Step kSteps[] = {
 		"enabled by default for 120 FPS menus and 60 FPS matches" },
 	{ 8, Kind::Set, "Netplay", "NetLog", "1", nullptr, nullptr,
 		"enabled by default for netplay diagnostics" },
+	{ 9, Kind::Set, "Video", "TimerResolution", "1", nullptr, nullptr,
+		"1 ms Windows timer keeps post-Present sleeps from stretching frames past 16.7 ms" },
+	{ 9, Kind::Set, "Video", "PowerThrottlingOptOut", "1", nullptr, nullptr,
+		"keeps Windows from parking the game thread on low-power cores mid-match" },
 };
 
 constexpr int Newest()

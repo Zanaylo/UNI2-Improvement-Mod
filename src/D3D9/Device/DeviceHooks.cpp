@@ -182,6 +182,7 @@ HRESULT STDMETHODCALLTYPE HookedReset(IDirect3DDevice9* device, D3DPRESENT_PARAM
 		StageCapture::OnDeviceLost();
 		RenderTargetPool::OnDeviceLost();
 		ScaledTargets::OnDeviceLost();
+		CharaSmoothing::OnDeviceLost();
 		StageDetail::OnDeviceLost();
 		ExclusiveSupersample::OnDeviceLost(device);
 		ResetClock::OnModReleased();
@@ -776,6 +777,7 @@ HRESULT STDMETHODCALLTYPE HookedPresent(IDirect3DDevice9* device, const RECT* so
 
 	DrawTrace::OnPresentEnd();
 	CleanFrame::OnPresent();
+	CharaSmoothing::OnPresent();
 
 	if (device == g_device && IsFastForwardingUnseen())
 	{

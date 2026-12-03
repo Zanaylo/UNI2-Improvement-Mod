@@ -202,3 +202,6 @@
 { GameOffsets::kFnDeserializeHudOverlay, "kFnDeserializeHudOverlay", "53 8B DC 83 EC 08 83 E4 F8 83 C4 04 55 8B 6B 04 89 6C 24 04 8B EC 83 EC 08 56 57 8B 7B 08 8B 07 0F C8 A3 ?? ?? ?? ?? 8B 47 08 8B 77 04 0F C8 A3" },
 { GameOffsets::kFnDeserializePaniManager, "kFnDeserializePaniManager", "55 8B EC 83 EC 18 53 56 57 8B F9 8B 4D 08 89 7D E8 8B 41 01 8A 19 0F C8 89 47 1C 84 DB 8B 41 05 0F C8 89 47 20" },
 { GameOffsets::kFnDeserializePaniAnime, "kFnDeserializePaniAnime", "55 8B EC 6A FF 68 ?? ?? ?? ?? 64 A1 00 00 00 00 50 83 EC 1C 53 56 57 A1 ?? ?? ?? ?? 33 C5 50 8D 45 F4 64 A3 00 00 00 00 8B D9 89 5D EC 8B 7D 08" },
+{ GameOffsets::kFnObjectDraw, "kFnObjectDraw", "53 8B DC 83 EC 08 83 E4 F8 83 C4 04 55 8B 6B 04 89 6C 24 04 8B EC 81 EC C8 00 00 00 56 57 8B 7B 08 88 55 E7 88 4D FF C7 45 E8 FF 00 00 00 83 BF B0 06 00 00 00" },
+{ GameOffsets::kFnBlackoutDraw, "kFnBlackoutDraw", "55 8B EC 6A FF 68 ?? ?? ?? ?? 64 A1 00 00 00 00 50 83 EC 6C A1 ?? ?? ?? ?? 33 C5 89 45 F0 53 56 57 50 8D 45 F4 64 A3 00 00 00 00 33 DB B9 ?? ?? ?? ?? 68 ?? ?? ?? ?? 89 5D 8C" },
+{ GameOffsets::kFnBlackoutAlpha, "kFnBlackoutAlpha", "A1 ?? ?? ?? ?? 0F 57 C9 85 C0 78 0E 6B C8 5C A1 ?? ?? ?? ?? F3 0F 10 4C 01 54" },

@@ -26,6 +26,7 @@ constexpr double kOnTargetWithinMs = 0.5;
 constexpr double kSlowestScanlineReadMs = 0.05;
 constexpr double kAnchorRetryEveryMs = 0.25;
 constexpr double kAnchorRetryStopsBeforeTargetMs = 2.0;
+constexpr int kMaxAnchorTriesPerFrame = 4;
 constexpr double kBiasSafetyMs = 1.0;
 constexpr double kHybridSpinMarginMs = 1.5;
 constexpr double kMaxHybridWaitMs = 20.0;
@@ -95,6 +96,7 @@ volatile LONG g_halfPeriod = 0;
 bool g_needsAnchor = false;
 bool g_clockFailed = false;
 int64_t g_nextAnchorTry = 0;
+int g_anchorTriesThisFrame = 0;
 int64_t g_gamePeriodTicks = 0;
 int64_t g_framePeriodTicks = 0;
 int64_t g_plannedWindowStart = 0;
@@ -231,9 +233,16 @@ void TakeAnchorWhenDue(int64_t now)
 	if (!g_needsAnchor || now < g_nextAnchorTry)
 		return;
 
+	if (g_anchorTriesThisFrame >= kMaxAnchorTriesPerFrame)
+	{
+		g_needsAnchor = false;
+		return;
+	}
+
 	if (g_framePlan.planned && now > g_framePlan.plan.targetTicks - MsToTicks(kAnchorRetryStopsBeforeTargetMs))
 		return;
 
+	++g_anchorTriesThisFrame;
 	const ScanlineClock::Reading reading = Clock().Sample();
 	g_needsAnchor = reading == ScanlineClock::Reading::Unusable;
 	g_clockFailed = g_clockFailed || reading == ScanlineClock::Reading::Failed;
@@ -249,6 +258,7 @@ void PlanThisFrame()
 {
 	g_needsAnchor = true;
 	g_nextAnchorTry = 0;
+	g_anchorTriesThisFrame = 0;
 	TakeAnchorWhenDue(Now());
 
 	const int64_t now = Now();

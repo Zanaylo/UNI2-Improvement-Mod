@@ -42,6 +42,7 @@
 #include "Palette/NetworkPick.h"
 #include "Palette/PaletteChoice.h"
 #include "Palette/RoomPalette.h"
+#include "Training/CharacterDraw.h"
 #include "Training/Meter/FrameMeter.h"
 #include "Training/FrameStepper.h"
 #include "Training/Meter/InputLagMeter.h"
@@ -666,7 +667,7 @@ void WindowManager::HandleHotkeys()
 		BattleCockpit::SetHidden(!BattleCockpit::IsHidden());
 
 	if (Hotkeys::Pressed(Hotkeys::Action_HideFighters) && !OnlineState::IsOnline())
-		CleanFrame::SetFightersHidden(!CleanFrame::FightersHidden());
+		CharacterDraw::Toggle();
 
 	if (Hotkeys::Pressed(Hotkeys::Action_RestartGame))
 		RestartFromHotkey();

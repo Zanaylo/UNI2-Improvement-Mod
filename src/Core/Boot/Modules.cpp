@@ -123,6 +123,8 @@
 #include "Palette/PaletteSeat.h"
 #include "Palette/PaletteTexture.h"
 #include "Screens/ScreenDirector.h"
+#include "Training/CharacterDraw.h"
+#include "Training/CutInDraw.h"
 #include "Training/Dummy/PlayerControl.h"
 #include "Training/FrameStepper.h"
 #include "Training/QuickTraining.h"
@@ -207,6 +209,8 @@ const NamedStep kGameHooks[] = {
 	{ "game hooks: async cg free", [] { AsyncCgFree::Install(); } },
 	{ "game hooks: chara tracker", [] { CharaTracker::Install(); } },
 	{ "game hooks: frame stepper", [] { FrameStepper::Initialize(); }, FeatureCatalog::Id_Training },
+	{ "game hooks: character draw", [] { CharacterDraw::Install(); }, FeatureCatalog::Id_Training },
+	{ "game hooks: cut-in draw", [] { CutInDraw::Install(); }, FeatureCatalog::Id_Training },
 	{ "game hooks: player control", [] { PlayerControl::Initialize(); }, FeatureCatalog::Id_Training },
 	{ "game hooks: palette memory", [] { if (g_modVals.showLegacyPalettes) PaletteMemory::Install(); }, FeatureCatalog::Id_Palettes },
 	{ "game hooks: palette owner probe", [] { PaletteOwnerProbe::Install(); }, FeatureCatalog::Id_Palettes },

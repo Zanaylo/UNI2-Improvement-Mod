@@ -713,6 +713,8 @@
     <ClCompile Include="src\Game\Engine\PlayerState.cpp" />
     <ClCompile Include="src\Game\Replays\ReplayState.cpp" />
     <ClCompile Include="src\Game\Lobby\SteamNames.cpp" />
+    <ClCompile Include="src\Training\CharacterDraw.cpp" />
+    <ClCompile Include="src\Training\CutInDraw.cpp" />
     <ClCompile Include="src\Training\FrameStepper.cpp" />
     <ClCompile Include="src\Training\StopTime.cpp" />
     <ClCompile Include="src\Training\StageColor.cpp" />
@@ -1443,6 +1445,8 @@
     <ClInclude Include="src\Game\Engine\PlayerState.h" />
     <ClInclude Include="src\Game\Replays\ReplayState.h" />
     <ClInclude Include="src\Game\Lobby\SteamNames.h" />
+    <ClInclude Include="src\Training\CharacterDraw.h" />
+    <ClInclude Include="src\Training\CutInDraw.h" />
     <ClInclude Include="src\Training\FrameStepper.h" />
     <ClInclude Include="src\Training\StopTime.h" />
     <ClInclude Include="src\Training\StageColor.h" />

@@ -10,6 +10,8 @@
 #include "Overlay/Hud/HealthReadout.h"
 #include "Overlay/Hud/ProrationHud.h"
 #include "Overlay/Windows/HitboxOverlay.h"
+#include "Training/CharacterDraw.h"
+#include "Training/CutInDraw.h"
 #include "Training/FrameStepper.h"
 
 namespace {
@@ -32,7 +34,11 @@ const Toggle kToggles[] = {
 	{ TrainingItems::Item_HealthValues, [] { return HealthReadout::IsVisible(); }, [] { HealthReadout::SetVisible(false); } },
 	{ TrainingItems::Item_Proration, [] { return ProrationHud::IsVisible(); }, [] { ProrationHud::SetVisible(false); } },
 	{ TrainingItems::Item_HideHud, [] { return BattleCockpit::IsHidden(); }, [] { BattleCockpit::SetHidden(false); } },
-	{ TrainingItems::Item_HideCharacters, [] { return CleanFrame::FightersHidden(); }, [] { CleanFrame::SetFightersHidden(false); } },
+	{ TrainingItems::Item_HideCharacters,
+		[] { return CharacterDraw::IsHidden() || CharacterDraw::EffectsHidden() || CutInDraw::IsHidden() ||
+			CleanFrame::FightersHidden(); },
+		[] { CharacterDraw::SetHidden(false); CharacterDraw::SetEffectsHidden(false);
+			CutInDraw::SetHidden(false); CleanFrame::SetFightersHidden(false); } },
 	{ TrainingItems::Item_FrameStep, [] { return FrameStepper::IsPaused(); }, [] { FrameStepper::SetPaused(false); } },
 };
 

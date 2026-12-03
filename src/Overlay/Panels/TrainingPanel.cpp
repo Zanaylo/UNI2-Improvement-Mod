@@ -29,6 +29,8 @@
 #include "Palette/ColourSlots.h"
 #include "Palette/PaletteLibrary.h"
 #include "Palette/PaletteManager.h"
+#include "Training/CharacterDraw.h"
+#include "Training/CutInDraw.h"
 #include "Training/Dummy/DummyScript.h"
 #include "Training/Dummy/PlayerControl.h"
 #include "Training/FrameStepper.h"
@@ -225,22 +227,107 @@ void DrawHideHudToggle()
 	}
 }
 
-void DrawHideFightersToggle()
+void DrawPlayerSideFilter(const char* id, bool (*isHidden)(int), void (*setHidden)(int, bool))
+{
+	ImGui::Indent();
+	ImGui::PushID(id);
+
+	bool p1 = isHidden(0);
+	if (ImGui::Checkbox(TrLabel("Player 1"), &p1))
+		setHidden(0, p1);
+
+	ImGui::SameLine();
+
+	bool p2 = isHidden(1);
+	if (ImGui::Checkbox(TrLabel("Player 2"), &p2))
+		setHidden(1, p2);
+
+	ImGui::PopID();
+	ImGui::Unindent();
+}
+
+void DrawHideCharactersToggle()
 {
 	if (!Shows(TrainingItems::Item_HideCharacters))
 		return;
 
-	bool fightersHidden = CleanFrame::FightersHidden();
+	if (!CharacterDraw::IsAvailable())
+	{
+		ImGui::TextDisabled("%s: %s", Tr("Hide the characters"), CharacterDraw::StatusText());
+		return;
+	}
+
+	bool hidden = CharacterDraw::IsHidden();
 	ImGui::BeginDisabled(OnlineState::IsOnline());
 
-	if (ImGui::Checkbox(TrLabel("Hide characters and effects"), &fightersHidden))
-		CleanFrame::SetFightersHidden(fightersHidden);
-
-	ImGui::EndDisabled();
+	if (ImGui::Checkbox(TrLabel("Hide the characters"), &hidden))
+		CharacterDraw::SetHidden(hidden);
 
 	if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
-		ImGui::SetTooltip(Tr("Draws only the stage. The match keeps running as usual. Offline only, "
-			"and it turns off when the game closes."));
+	{
+		ImGui::SetTooltip(Tr("Stops drawing the characters. The match keeps running as normal, and "
+			"the stage and HUD stay. Offline only."));
+	}
+
+	if (g_modVals.hideFightersKey != 0)
+	{
+		ImGui::SameLine();
+		ImGui::TextDisabled("(%s)", GetNameFromVirtualKey(g_modVals.hideFightersKey));
+	}
+
+	if (hidden)
+		DrawPlayerSideFilter("hide_characters", CharacterDraw::PlayerHidden, CharacterDraw::SetPlayerHidden);
+
+	ImGui::EndDisabled();
+}
+
+void DrawHideEffectsToggle()
+{
+	if (!Shows(TrainingItems::Item_HideCharacters) || !CharacterDraw::IsAvailable())
+		return;
+
+	bool hidden = CharacterDraw::EffectsHidden();
+	ImGui::BeginDisabled(OnlineState::IsOnline());
+
+	if (ImGui::Checkbox(TrLabel("Hide effects"), &hidden))
+		CharacterDraw::SetEffectsHidden(hidden);
+
+	if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
+		ImGui::SetTooltip(Tr("Stops drawing projectiles, hit sparks and super effects. Offline only."));
+
+	if (hidden)
+		DrawPlayerSideFilter("hide_effects", CharacterDraw::EffectsPlayerHidden, CharacterDraw::SetEffectsPlayerHidden);
+
+	ImGui::EndDisabled();
+}
+
+void DrawHideCutInToggle()
+{
+	if (!Shows(TrainingItems::Item_HideCharacters))
+		return;
+
+	if (!CutInDraw::IsAvailable())
+	{
+		ImGui::TextDisabled("%s: %s", Tr("Hide EX / super flash"), CutInDraw::StatusText());
+		return;
+	}
+
+	bool hidden = CutInDraw::IsHidden();
+	ImGui::BeginDisabled(OnlineState::IsOnline());
+
+	if (ImGui::Checkbox(TrLabel("Hide EX / super flash"), &hidden))
+		CutInDraw::SetHidden(hidden);
+
+	if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
+	{
+		ImGui::SetTooltip(Tr("Hides the EX and super flash background, screen darkening and cut-in "
+			"portrait. Useful with Flat colour stage. Offline only."));
+	}
+
+	if (hidden)
+		DrawPlayerSideFilter("hide_cutin", CutInDraw::PlayerHidden, CutInDraw::SetPlayerHidden);
+
+	ImGui::EndDisabled();
 }
 
 void DrawHitboxControls()
@@ -252,7 +339,9 @@ void DrawHitboxControls()
 	DrawHealthToggle();
 	DrawProrationToggle();
 	DrawHideHudToggle();
-	DrawHideFightersToggle();
+	DrawHideCharactersToggle();
+	DrawHideEffectsToggle();
+	DrawHideCutInToggle();
 }
 
 void DrawPauseControls()

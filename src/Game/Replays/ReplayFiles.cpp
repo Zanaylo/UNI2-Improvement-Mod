@@ -1637,7 +1637,7 @@ void ReplayFiles::Update()
 
 	countdown = 60;
 
-	if (NetLink::InSession())
+	if (NetLink::InSession() || GameState::IsInMatch())
 		return;
 
 	const HoldSignedIn held;

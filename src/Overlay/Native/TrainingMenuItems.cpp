@@ -15,6 +15,7 @@
 #include "Overlay/Native/HudOpacityItems.h"
 #include "Overlay/Native/OptionScreen.h"
 #include "Overlay/Windows/HitboxOverlay.h"
+#include "Training/CharacterDraw.h"
 
 #include <atomic>
 
@@ -66,8 +67,8 @@ const Binding kBindings[] = {
 		&ProrationHud::IsVisible, &ProrationHud::SetVisible, nullptr },
 	{ 0x1007, "Characters and Effects",
 		"Hide the characters, their shadows and the effects, so only the stage is drawn.",
-		[]() { return !CleanFrame::FightersHidden(); },
-		[](bool shown) { CleanFrame::SetFightersHidden(!shown); }, nullptr },
+		[]() { return !(CharacterDraw::IsHidden() && CharacterDraw::EffectsHidden()); },
+		[](bool shown) { CharacterDraw::SetHidden(!shown); CharacterDraw::SetEffectsHidden(!shown); }, nullptr },
 };
 
 constexpr int kBindingCount = static_cast<int>(sizeof(kBindings) / sizeof(kBindings[0]));
