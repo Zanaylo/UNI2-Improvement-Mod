@@ -164,6 +164,22 @@ void SaveStateBlob::WriteBe32(uint8_t* bytes, uint32_t value)
 	bytes[3] = static_cast<uint8_t>(value & 0xffu);
 }
 
+uint32_t SaveStateBlob::ReadLe32(const uint8_t* bytes)
+{
+	return static_cast<uint32_t>(bytes[0]) |
+		(static_cast<uint32_t>(bytes[1]) << 8) |
+		(static_cast<uint32_t>(bytes[2]) << 16) |
+		(static_cast<uint32_t>(bytes[3]) << 24);
+}
+
+void SaveStateBlob::WriteLe32(uint8_t* bytes, uint32_t value)
+{
+	bytes[0] = static_cast<uint8_t>(value & 0xffu);
+	bytes[1] = static_cast<uint8_t>((value >> 8) & 0xffu);
+	bytes[2] = static_cast<uint8_t>((value >> 16) & 0xffu);
+	bytes[3] = static_cast<uint8_t>((value >> 24) & 0xffu);
+}
+
 bool SaveStateBlob::SerializeFile(const Snapshot& snapshot, std::vector<uint8_t>& outBytes)
 {
 	if (snapshot.data.empty() || snapshot.data.size() > kMaxDataBytes ||
@@ -290,6 +306,12 @@ bool SaveStateBlob::Relocate(const Snapshot& snapshot, uintptr_t currentGameBase
 		{
 			WriteError(errorBuffer, errorSize, "relocation offset out of range");
 			return false;
+		}
+
+		if (reloc.kind == static_cast<uint32_t>(RelocKind::GameRvaLe))
+		{
+			WriteLe32(outBuffer.data() + reloc.blobOffset, static_cast<uint32_t>(currentGameBase + reloc.target));
+			continue;
 		}
 
 		uint32_t resolved = 0;

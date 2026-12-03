@@ -994,9 +994,12 @@ namespace GameOffsets
 	constexpr uintptr_t kFnGgpoPeer2PeerCtor = 0x9d110;
 	constexpr uintptr_t kFnGameOperatorDeleteSized = 0x99082;
 	constexpr uintptr_t kFnSerializeBattleState = 0x1bff80;
+	constexpr uintptr_t kFnSerializeChara = 0x145ed0;
 	constexpr uintptr_t kFnSerializeBattleObject = 0x147a10;
+	constexpr uintptr_t kFnSerializeActiveObjectTable = 0x12d6c0;
 	constexpr uintptr_t kFnSerializeEffectList = 0x1b50c0;
 	constexpr uintptr_t kFnSerializeHitRecord = 0x14db70;
+	constexpr uintptr_t kFnSerializeTrackedSlotData = 0x16bf20;
 	constexpr uintptr_t kFnDeserializeHudOverlay = 0x12a430;
 	constexpr uintptr_t kFnDeserializePaniManager = 0x206410;
 	constexpr uintptr_t kFnDeserializePaniAnime = 0x2068d0;

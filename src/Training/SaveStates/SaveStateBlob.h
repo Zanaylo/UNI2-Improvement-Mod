@@ -7,7 +7,7 @@
 namespace SaveStateBlob
 {
 	constexpr uint32_t kMagic = 0x54533255u;
-	constexpr uint32_t kFormatVersion = 4;
+	constexpr uint32_t kFormatVersion = 5;
 	constexpr int kAssetAnchorCount = 15;
 	constexpr uint32_t kFlagUnresolvedHeapPointer = 1u << 0;
 
@@ -18,6 +18,7 @@ namespace SaveStateBlob
 		PatternPtr = 3,
 		FramePtr = 4,
 		FrameExtraPtr = 5,
+		GameRvaLe = 6,
 	};
 
 	struct Relocation
@@ -63,6 +64,8 @@ namespace SaveStateBlob
 
 	uint32_t ReadBe32(const uint8_t* bytes);
 	void WriteBe32(uint8_t* bytes, uint32_t value);
+	uint32_t ReadLe32(const uint8_t* bytes);
+	void WriteLe32(uint8_t* bytes, uint32_t value);
 
 	bool SerializeFile(const Snapshot& snapshot, std::vector<uint8_t>& outBytes);
 	bool DeserializeFile(const uint8_t* bytes, size_t size, Snapshot& outSnapshot);

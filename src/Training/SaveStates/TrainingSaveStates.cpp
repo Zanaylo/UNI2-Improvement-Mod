@@ -32,6 +32,14 @@ constexpr uint32_t kMaxFrames = 4096u;
 constexpr int kHa6BankAnchorCount = 12;
 constexpr uint32_t kSubObjSerializedBytes = 0x41u;
 constexpr uint32_t kSubObjAssetBufOffset = 0x3du;
+constexpr uintptr_t kCharaChildSlotsOffset = 0x7e4u;
+constexpr int kCharaChildSlotCount = 32;
+constexpr uintptr_t kObjChildVecTagOffset = 0x3fcu;
+constexpr uintptr_t kObjChildVecBeginOffset = 0x400u;
+constexpr uintptr_t kObjChildVecEndOffset = 0x404u;
+constexpr uint32_t kMaxObjChildPointers = 256u;
+constexpr uint32_t kTrackedSlotHeaderBackOffset = 0x0du;
+constexpr uintptr_t kTrackedSlotOwnerOffset = 0x10u;
 
 struct FieldBinding
 {
@@ -72,6 +80,8 @@ struct CaptureState
 	SaveStateBlob::Anchors anchors = {};
 	std::vector<SaveStateBlob::Relocation> relocations;
 	int unresolvedHeapPointers = 0;
+	const void* lastBattleObject = nullptr;
+	const uint8_t* lastBattleObjectEnd = nullptr;
 };
 
 struct SlotEntry
@@ -101,17 +111,23 @@ struct ScanJob
 };
 
 typedef int(__stdcall* SerializeBattleStateFn)(int mode, uint8_t* buffer, int unused);
+typedef int(__fastcall* SerializeCharaFn)(uint8_t* buffer, void* chara);
 typedef int(__fastcall* SerializeBattleObjectFn)(uint8_t* buffer, void* object);
+typedef int(__fastcall* SerializeActiveObjectTableFn)(void* table, void* unused, uint8_t* buffer);
 typedef int(__fastcall* SerializeEffectListFn)(void* list, void* unused, uint8_t* buffer, uint8_t* seen);
 typedef int(__fastcall* SerializeHitRecordFn)(uint8_t* buffer, void* entry);
+typedef int(__fastcall* SerializeTrackedSlotDataFn)(void* slotData, void* unused, uint8_t* buffer);
 typedef int(__cdecl* DeserializeHudOverlayFn)(uint8_t* buffer);
 typedef int(__fastcall* DeserializePaniManagerFn)(void* manager, void* unused, uint8_t* buffer);
 typedef int(__fastcall* DeserializePaniAnimeFn)(void* anime, void* unused, uint8_t* buffer, uint8_t flag);
 
 GameHook<SerializeBattleStateFn> g_serializeStateHook("SerializeBattleState");
+GameHook<SerializeCharaFn> g_serializeCharaHook("SerializeChara");
 GameHook<SerializeBattleObjectFn> g_serializeObjectHook("SerializeBattleObject");
+GameHook<SerializeActiveObjectTableFn> g_serializeActiveObjectTableHook("SerializeActiveObjectTable");
 GameHook<SerializeEffectListFn> g_serializeEffectListHook("SerializeEffectList");
 GameHook<SerializeHitRecordFn> g_serializeHitRecordHook("SerializeHitRecord");
+GameHook<SerializeTrackedSlotDataFn> g_serializeTrackedSlotDataHook("SerializeTrackedSlotData");
 GameHook<DeserializeHudOverlayFn> g_deserializeHudOverlayHook("DeserializeHudOverlay");
 GameHook<DeserializePaniManagerFn> g_deserializePaniManagerHook("DeserializePaniManager");
 GameHook<DeserializePaniAnimeFn> g_deserializePaniAnimeHook("DeserializePaniAnime");
@@ -1038,6 +1054,204 @@ bool SyncMatchFast()
 	return true;
 }
 
+void RecordGamePointer(uint32_t blobOffset, uint32_t raw, SaveStateBlob::RelocKind kind, const char* context)
+{
+	if (raw == 0)
+		return;
+
+	if (raw >= g_capture.gameBase && raw < g_capture.gameEnd)
+	{
+		g_capture.relocations.push_back({ blobOffset,
+			static_cast<uint32_t>(kind),
+			static_cast<uint32_t>(raw - g_capture.gameBase), 0, 0 });
+		return;
+	}
+
+	if (raw >= kMinHeapPointer)
+	{
+		++g_capture.unresolvedHeapPointers;
+		LOG("TrainingSaveStates: unexpected %s pointer 0x%08x", context, raw);
+	}
+}
+
+int __fastcall HookedSerializeActiveObjectTable(void* table, void* unused, uint8_t* buffer)
+{
+	const int written = g_serializeActiveObjectTableHook.Original()(table, unused, buffer);
+
+	if (!g_capture.active || table == nullptr || buffer == nullptr || written < 8)
+		return written;
+
+	if (buffer < g_capture.base || buffer + written > g_capture.base + g_capture.maxBytes)
+		return written;
+
+	const uint32_t capacity = SaveStateBlob::ReadBe32(buffer);
+	const uint32_t tableBaseOffset = static_cast<uint32_t>(buffer - g_capture.base);
+
+	for (uint32_t i = 0; i < capacity; ++i)
+	{
+		const uint32_t relOffset = tableBaseOffset + 8u + i * 5u + 1u;
+
+		if (static_cast<size_t>(relOffset) + 4u > g_capture.maxBytes)
+			break;
+
+		const uint32_t raw = SaveStateBlob::ReadBe32(g_capture.base + relOffset);
+		RecordGamePointer(relOffset, raw, SaveStateBlob::RelocKind::GameRva, "active object table");
+	}
+
+	return written;
+}
+
+int __fastcall HookedSerializeChara(uint8_t* buffer, void* chara)
+{
+	if (g_capture.active)
+	{
+		g_capture.lastBattleObject = nullptr;
+		g_capture.lastBattleObjectEnd = nullptr;
+	}
+
+	const int written = g_serializeCharaHook.Original()(buffer, chara);
+
+	if (!g_capture.active || buffer == nullptr || chara == nullptr)
+		return written;
+
+	if (g_capture.lastBattleObject != chara || g_capture.lastBattleObjectEnd == nullptr)
+		return written;
+
+	const uint8_t* const slotsBuf = g_capture.lastBattleObjectEnd;
+	const size_t slotsBytes = static_cast<size_t>(kCharaChildSlotCount) * sizeof(uint32_t);
+
+	if (slotsBuf < g_capture.base || slotsBuf + slotsBytes > g_capture.base + g_capture.maxBytes)
+		return written;
+
+	const uint8_t* const charaBytes = static_cast<const uint8_t*>(chara);
+	const uint32_t slotsBaseOffset = static_cast<uint32_t>(slotsBuf - g_capture.base);
+
+	for (int i = 0; i < kCharaChildSlotCount; ++i)
+	{
+		const uint32_t blobOffset = slotsBaseOffset + static_cast<uint32_t>(i) * 4u;
+		const uint32_t raw = SaveStateBlob::ReadBe32(g_capture.base + blobOffset);
+		const uint32_t live = *reinterpret_cast<const uint32_t*>(charaBytes + kCharaChildSlotsOffset + static_cast<uintptr_t>(i) * 4u);
+
+		if (raw != live)
+		{
+			++g_capture.unresolvedHeapPointers;
+			LOG("TrainingSaveStates: chara child slot[%d] mismatch (buf 0x%08x vs obj 0x%08x)", i, raw, live);
+			continue;
+		}
+
+		if (raw != 0 && IsAlignedSlotPointer(raw))
+			RecordGamePointer(blobOffset, raw, SaveStateBlob::RelocKind::GameRva, "chara child slot");
+	}
+
+	return written;
+}
+
+int __fastcall HookedSerializeTrackedSlotData(void* slotData, void* unused, uint8_t* buffer)
+{
+	const int written = g_serializeTrackedSlotDataHook.Original()(slotData, unused, buffer);
+
+	if (!g_capture.active || slotData == nullptr || buffer == nullptr || written < 0x30)
+		return written;
+
+	if (buffer < g_capture.base + kTrackedSlotHeaderBackOffset || buffer + 0x30 > g_capture.base + g_capture.maxBytes)
+		return written;
+
+	const uint32_t baseOffset = static_cast<uint32_t>(buffer - g_capture.base);
+	const uint32_t headerPtr = SaveStateBlob::ReadBe32(buffer - kTrackedSlotHeaderBackOffset);
+
+	if (headerPtr != 0 && IsAlignedSlotPointer(headerPtr))
+		RecordGamePointer(baseOffset - kTrackedSlotHeaderBackOffset, headerPtr, SaveStateBlob::RelocKind::GameRva, "tracked slot header");
+
+	const uint32_t ownerPtr = SaveStateBlob::ReadLe32(buffer);
+	uint32_t liveOwner = 0;
+
+	if (ownerPtr != 0 && TryReadDword(static_cast<const uint8_t*>(slotData) + kTrackedSlotOwnerOffset, liveOwner) &&
+		ownerPtr == liveOwner && IsAlignedSlotPointer(ownerPtr))
+	{
+		RecordGamePointer(baseOffset, ownerPtr, SaveStateBlob::RelocKind::GameRvaLe, "tracked slot owner");
+	}
+
+	return written;
+}
+
+void TryCaptureChildPointerVector(const uint8_t* objBytes, uint8_t* buffer, int written, uint32_t objBlobBase)
+{
+	const uint32_t vecBegin = *reinterpret_cast<const uint32_t*>(objBytes + kObjChildVecBeginOffset);
+	const uint32_t vecEnd = *reinterpret_cast<const uint32_t*>(objBytes + kObjChildVecEndOffset);
+
+	if (vecBegin < kMinHeapPointer || vecEnd <= vecBegin)
+		return;
+
+	const uint32_t count = (vecEnd - vecBegin) >> 2;
+	if (count == 0 || count > kMaxObjChildPointers)
+		return;
+
+	const int patternBytes = static_cast<int>(8u + count * 4u);
+	if (written < patternBytes)
+		return;
+
+	std::vector<uint32_t> livePtrs(count);
+	if (!TryReadMemory(livePtrs.data(), reinterpret_cast<const void*>(vecBegin), count * sizeof(uint32_t)))
+		return;
+
+	bool hasSlotPtr = false;
+	for (uint32_t ptr : livePtrs)
+	{
+		if (ptr != 0 && IsAlignedSlotPointer(ptr))
+		{
+			hasSlotPtr = true;
+			break;
+		}
+	}
+
+	if (!hasSlotPtr)
+		return;
+
+	const uint32_t liveTag = *reinterpret_cast<const uint32_t*>(objBytes + kObjChildVecTagOffset);
+	int matchedPos = -1;
+
+	for (int pos = written - patternBytes; pos >= 0; --pos)
+	{
+		if (SaveStateBlob::ReadBe32(buffer + pos) != liveTag ||
+			SaveStateBlob::ReadBe32(buffer + pos + 4) != count)
+		{
+			continue;
+		}
+
+		bool allMatch = true;
+		for (uint32_t i = 0; i < count; ++i)
+		{
+			if (SaveStateBlob::ReadBe32(buffer + pos + 8 + static_cast<int>(i) * 4) != livePtrs[i])
+			{
+				allMatch = false;
+				break;
+			}
+		}
+
+		if (allMatch)
+		{
+			matchedPos = pos;
+			break;
+		}
+	}
+
+	if (matchedPos < 0)
+	{
+		++g_capture.unresolvedHeapPointers;
+		LOG("TrainingSaveStates: could not locate child pointer vector (%u entries) in BattleObject", count);
+		return;
+	}
+
+	for (uint32_t i = 0; i < count; ++i)
+	{
+		if (livePtrs[i] != 0 && IsAlignedSlotPointer(livePtrs[i]))
+		{
+			const uint32_t blobOffset = objBlobBase + static_cast<uint32_t>(matchedPos) + 8u + i * 4u;
+			RecordGamePointer(blobOffset, livePtrs[i], SaveStateBlob::RelocKind::GameRva, "BattleObject child vector");
+		}
+	}
+}
+
 int __fastcall HookedSerializeEffectList(void* list, void* unused, uint8_t* buffer, uint8_t* seen)
 {
 	const int written = g_serializeEffectListHook.Original()(list, unused, buffer, seen);
@@ -1425,6 +1639,10 @@ int __fastcall HookedSerializeBattleObject(uint8_t* buffer, void* object)
 	}
 
 	TryCaptureSubObjAsset(objBytes, buffer, written, objBlobBase);
+	TryCaptureChildPointerVector(objBytes, buffer, written, objBlobBase);
+
+	g_capture.lastBattleObject = object;
+	g_capture.lastBattleObjectEnd = written > 0 ? buffer + written : nullptr;
 
 	return written;
 }
@@ -1451,6 +1669,8 @@ int __stdcall HookedSerializeBattleState(int mode, uint8_t* buffer, int unused)
 	g_capture.commonObj = RvaToAddress(GameOffsets::kCommonBattleObject);
 	g_capture.relocations.clear();
 	g_capture.unresolvedHeapPointers = 0;
+	g_capture.lastBattleObject = nullptr;
+	g_capture.lastBattleObjectEnd = nullptr;
 	CaptureLiveAnchors(g_capture.anchors);
 
 	const int written = g_serializeStateHook.Original()(mode, buffer, unused);
@@ -1544,9 +1764,12 @@ bool TrainingSaveStates::Install()
 	}
 
 	const bool hooked =
+		g_serializeActiveObjectTableHook.InstallRva(GameOffsets::kFnSerializeActiveObjectTable, &HookedSerializeActiveObjectTable) &&
+		g_serializeCharaHook.InstallRva(GameOffsets::kFnSerializeChara, &HookedSerializeChara) &&
 		g_serializeEffectListHook.InstallRva(GameOffsets::kFnSerializeEffectList, &HookedSerializeEffectList) &&
 		g_serializeHitRecordHook.InstallRva(GameOffsets::kFnSerializeHitRecord, &HookedSerializeHitRecord) &&
 		g_serializeObjectHook.InstallRva(GameOffsets::kFnSerializeBattleObject, &HookedSerializeBattleObject) &&
+		g_serializeTrackedSlotDataHook.InstallRva(GameOffsets::kFnSerializeTrackedSlotData, &HookedSerializeTrackedSlotData) &&
 		g_serializeStateHook.InstallRva(GameOffsets::kFnSerializeBattleState, &HookedSerializeBattleState) &&
 		g_deserializeHudOverlayHook.InstallRva(GameOffsets::kFnDeserializeHudOverlay, &HookedDeserializeHudOverlay) &&
 		g_deserializePaniManagerHook.InstallRva(GameOffsets::kFnDeserializePaniManager, &HookedDeserializePaniManager) &&
