@@ -11,8 +11,33 @@ namespace NetLink
 		Backend_None,
 		Backend_Players,
 		Backend_Spectator,
+		Backend_Custom,
 		Backend_Unknown
 	};
+
+	struct CustomSessionInfo
+	{
+		uint64_t peerId;
+		uint32_t peerState;
+		int players;
+		int spectators;
+		int ping;
+		int kbps;
+		int pending;
+		int localBehind;
+		int remoteBehind;
+		bool synchronizing;
+		bool isSpectator;
+	};
+
+	using CustomSessionFn = bool(__stdcall*)(uintptr_t session, CustomSessionInfo& out, void* user);
+	using ConfirmedFrameFn = int(__stdcall*)(uintptr_t session, void* user);
+	using ReadConfirmedInputFn = bool(__stdcall*)(uintptr_t session, int frame, uint8_t* out32, void* user);
+
+	void SetCustomProvider(CustomSessionFn fn, void* user);
+	void SetConfirmedInputProvider(ConfirmedFrameFn getConfirmed, ReadConfirmedInputFn readInput, void* user);
+	int CustomConfirmedFrame(uintptr_t session);
+	bool ReadCustomConfirmedInput(uintptr_t session, int frame, uint8_t* out32);
 
 	struct Endpoint
 	{
@@ -31,6 +56,7 @@ namespace NetLink
 		bool resolved;
 		uint32_t session;
 		Backend backend;
+		bool customSpectator;
 		bool layoutValid;
 		bool synchronizing;
 		int players;

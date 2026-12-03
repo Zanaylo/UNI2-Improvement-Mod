@@ -13,14 +13,16 @@ namespace {
 
 constexpr const char* kMemberKey = "uni2im";
 constexpr const char* kPickKey = "uni2im_pick";
+constexpr const char* kGekkoKey = "uni2_gekkonet";
 constexpr DWORD kRetryMs = 5000;
-constexpr DWORD kScanMs = 2000;
+constexpr DWORD kScanMs = 1000;
 
 SRWLOCK g_lock = SRWLOCK_INIT;
 ModPresence::Member g_members[ModPresence::kMaxMembers] = {};
 ModPresence::Member g_scan[ModPresence::kMaxMembers] = {};
 int g_roomSize = 0;
 int g_modCount = 0;
+int g_gekkoCount = 0;
 uint64_t g_lobby = 0;
 uint64_t g_self = 0;
 
@@ -36,6 +38,7 @@ void Forget(uint64_t lobby)
 	g_lobby = lobby;
 	g_roomSize = 0;
 	g_modCount = 0;
+	g_gekkoCount = 0;
 	ReleaseSRWLockExclusive(&g_lock);
 
 	g_published = false;
@@ -85,6 +88,7 @@ void Scan(uint64_t lobby, DWORD now)
 	const int count = SteamInterfaces::GetNumLobbyMembers(lobby);
 	const int size = count < ModPresence::kMaxMembers ? count : ModPresence::kMaxMembers;
 	int modded = 0;
+	int gekko = 0;
 
 	for (int i = 0; i < size; ++i)
 	{
@@ -94,6 +98,13 @@ void Scan(uint64_t lobby, DWORD now)
 
 		if (member.id == 0)
 			continue;
+
+		const char* const gekkoVal = SteamInterfaces::GetLobbyMemberData(lobby, member.id, kGekkoKey);
+		if (gekkoVal[0] == '1' && gekkoVal[1] == '\0')
+		{
+			member.hasGekko = true;
+			++gekko;
+		}
 
 		const char* const version = SteamInterfaces::GetLobbyMemberData(lobby, member.id, kMemberKey);
 
@@ -107,14 +118,16 @@ void Scan(uint64_t lobby, DWORD now)
 	}
 
 	AcquireSRWLockExclusive(&g_lock);
-	const bool changed = modded != g_modCount || size != g_roomSize;
+	const bool changed = modded != g_modCount || gekko != g_gekkoCount || size != g_roomSize;
 	memcpy(g_members, g_scan, sizeof(g_members));
 	g_roomSize = size;
 	g_modCount = modded;
+	g_gekkoCount = gekko;
 	ReleaseSRWLockExclusive(&g_lock);
 
 	if (changed)
-		NetLog::Write("presence: %d of %d in lobby %llu run the mod", modded, size, static_cast<unsigned long long>(lobby));
+		NetLog::Write("presence: %d of %d in lobby %llu run the mod (%d with GekkoNet)", modded, size,
+			static_cast<unsigned long long>(lobby), gekko);
 }
 
 }
@@ -131,12 +144,16 @@ void ModPresence::Tick(const NetLink::Snapshot& snapshot)
 	if (snapshot.lobby != g_lobby)
 		Forget(snapshot.lobby);
 
-	if (snapshot.lobby == 0 || !NetGate::MayTouchRoom(snapshot))
+	if (snapshot.lobby == 0)
 		return;
 
 	const DWORD now = GetTickCount();
 
-	Publish(snapshot.lobby, now);
+	if (NetGate::MayTouchRoom(snapshot))
+		Publish(snapshot.lobby, now);
+
+	// Keep scanning the local Steam lobby member cache even while a match is running
+	// so late-joining room members are discovered by RoomWatchHost (Join in Progress).
 	Scan(snapshot.lobby, now);
 }
 
@@ -153,6 +170,11 @@ int ModPresence::RoomSize()
 int ModPresence::ModCount()
 {
 	return g_modCount;
+}
+
+int ModPresence::GekkoCount()
+{
+	return g_gekkoCount;
 }
 
 bool ModPresence::MemberAt(int index, Member& out)
@@ -185,6 +207,25 @@ bool ModPresence::PeerHasMod(uint64_t id)
 
 	ReleaseSRWLockShared(&g_lock);
 	return hasMod;
+}
+
+bool ModPresence::PeerHasGekko(uint64_t id)
+{
+	if (id == 0)
+		return false;
+
+	bool hasGekko = false;
+
+	AcquireSRWLockShared(&g_lock);
+
+	for (int i = 0; i < g_roomSize; ++i)
+	{
+		if (g_members[i].id == id)
+			hasGekko = g_members[i].hasGekko;
+	}
+
+	ReleaseSRWLockShared(&g_lock);
+	return hasGekko;
 }
 
 bool ModPresence::RoomAgrees(const char* pick)

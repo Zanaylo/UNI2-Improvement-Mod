@@ -32,6 +32,7 @@
 #include "Game/Patches/GamePatches.h"
 #include "Game/Audio/BgmCeiling.h"
 #include "Game/Audio/BgmPicker.h"
+#include "Game/Engine/AsyncCgFree.h"
 #include "Game/Engine/GameOffsets.h"
 #include "Game/Stages/BgCeiling.h"
 #include "Game/Files/InstallCheck.h"
@@ -518,6 +519,7 @@ BOOL APIENTRY DllMain(HMODULE hModule, DWORD reasonForCall, LPVOID reserved)
 		}
 
 		AddonManager::Shutdown();
+		AsyncCgFree::Shutdown();
 		SoundOutput::Stop();
 		NetplayTick::Shutdown();
 		WindowManager::GetInstance().Shutdown();

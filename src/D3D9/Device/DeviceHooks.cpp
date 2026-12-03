@@ -1,4 +1,5 @@
 ﻿#include "D3D9/Device/DeviceHooks.h"
+#include "Addons/AddonManager.h"
 #include "Core/ThreadRole.h"
 #include "Core/Boot/Modules.h"
 
@@ -20,6 +21,7 @@
 #include "D3D9/Device/GameCaller.h"
 #include "D3D9/Device/PresentTuning.h"
 #include "D3D9/Device/PretransformedDraws.h"
+#include "D3D9/Device/RenderTargetPool.h"
 #include "D3D9/Device/ScaledDeviceState.h"
 #include "D3D9/Device/ScaledTargets.h"
 #include "D3D9/Device/StageDetail.h"
@@ -96,20 +98,30 @@ volatile LONG g_watching = 0;
 bool g_setTextureActive = true;
 bool g_drawsActive = true;
 bool g_clearActive = true;
+bool g_inModRender = false;
+
+struct ModRenderGuard
+{
+	bool prev;
+	ModRenderGuard() : prev(g_inModRender) { g_inModRender = true; }
+	~ModRenderGuard() { g_inModRender = prev; }
+};
 
 const char* HeldDefaultResources()
 {
 	static char text[160];
 
 	const int palettes = PaletteTexture::HeldVolatileCount();
+	const int pooled = RenderTargetPool::HeldCount();
 
-	snprintf(text, sizeof(text), "%s%s%s%s%s%s%s",
+	snprintf(text, sizeof(text), "%s%s%s%s%s%s%s%s",
 		WindowManager::GetInstance().HoldsDeviceResources() ? "overlay " : "",
 		FrozenFrame::HoldsDeviceResources() ? "frozen-frame " : "",
 		QuadRenderer::HoldsDeviceResources() ? "quads " : "",
 		PostChain::HoldsDeviceResources() ? "post-chain " : "",
 		SceneUpscale::HoldsDeviceResources() ? "upscale " : "",
 		StageDetail::HoldsDeviceResources() ? "stage-detail " : "",
+		pooled > 0 ? "rt-pool " : "",
 		palettes > 0 ? "palette-textures" : "");
 
 	return text[0] != 0 ? text : "none of the mod's";
@@ -161,12 +173,14 @@ HRESULT STDMETHODCALLTYPE HookedReset(IDirect3DDevice9* device, D3DPRESENT_PARAM
 		InterlockedExchange(&g_deviceLost, 1);
 
 		WindowManager::GetInstance().OnDeviceLost();
+		AddonManager::OnDeviceLost();
 		FrozenFrame::OnDeviceLost();
 		QuadRenderer::OnDeviceLost();
 		PaletteTexture::OnDeviceLost();
 		PostChain::OnDeviceLost();
 		SceneUpscale::OnDeviceLost();
 		StageCapture::OnDeviceLost();
+		RenderTargetPool::OnDeviceLost();
 		ScaledTargets::OnDeviceLost();
 		StageDetail::OnDeviceLost();
 		ExclusiveSupersample::OnDeviceLost(device);
@@ -201,6 +215,7 @@ HRESULT STDMETHODCALLTYPE HookedReset(IDirect3DDevice9* device, D3DPRESENT_PARAM
 			InterlockedExchange(&g_deviceLost, 0);
 
 			WindowManager::GetInstance().OnDeviceReset();
+			AddonManager::OnDeviceReset();
 			FrozenFrame::OnDeviceReset(device, g_presentParameters.BackBufferWidth,
 				g_presentParameters.BackBufferHeight, g_presentParameters.BackBufferFormat);
 		}
@@ -293,7 +308,7 @@ void NoteClear(const ClearSignature& seen)
 HRESULT STDMETHODCALLTYPE HookedClear(IDirect3DDevice9* device, DWORD count, const D3DRECT* rects,
 	DWORD flags, D3DCOLOR color, float z, DWORD stencil)
 {
-	if (g_installed && device != g_device)
+	if (g_inModRender || (g_installed && device != g_device))
 		return g_clearHook.Original()(device, count, rects, flags, color, z, stencil);
 
 	const bool recolouring = StageColor::IsEnabled();
@@ -329,7 +344,7 @@ HRESULT STDMETHODCALLTYPE HookedClear(IDirect3DDevice9* device, DWORD count, con
 HRESULT STDMETHODCALLTYPE HookedSetTexture(IDirect3DDevice9* device, DWORD stage,
 	IDirect3DBaseTexture9* texture)
 {
-	if (g_installed && device != g_device)
+	if (g_inModRender || (g_installed && device != g_device))
 		return g_setTextureHook.Original()(device, stage, texture);
 
 	IDirect3DBaseTexture9* bound = texture;
@@ -349,7 +364,7 @@ HRESULT STDMETHODCALLTYPE HookedSetTexture(IDirect3DDevice9* device, DWORD stage
 HRESULT STDMETHODCALLTYPE HookedDrawPrimitive(IDirect3DDevice9* device, D3DPRIMITIVETYPE type,
 	UINT startVertex, UINT primitiveCount)
 {
-	if (g_installed && device != g_device)
+	if (g_inModRender || (g_installed && device != g_device))
 		return g_drawPrimitiveHook.Original()(device, type, startVertex, primitiveCount);
 
 	PaletteDrawProbe::OnDraw();
@@ -379,7 +394,7 @@ HRESULT STDMETHODCALLTYPE HookedDrawIndexedPrimitive(IDirect3DDevice9* device,
 	D3DPRIMITIVETYPE type, INT baseVertexIndex, UINT minVertexIndex, UINT numVertices,
 	UINT startIndex, UINT primitiveCount)
 {
-	if (g_installed && device != g_device)
+	if (g_inModRender || (g_installed && device != g_device))
 	{
 		return g_drawIndexedPrimitiveHook.Original()(device, type, baseVertexIndex, minVertexIndex,
 			numVertices, startIndex, primitiveCount);
@@ -422,7 +437,7 @@ HRESULT STDMETHODCALLTYPE HookedDrawIndexedPrimitive(IDirect3DDevice9* device,
 HRESULT STDMETHODCALLTYPE HookedDrawPrimitiveUP(IDirect3DDevice9* device, D3DPRIMITIVETYPE type,
 	UINT primitiveCount, const void* vertexData, UINT stride)
 {
-	if (g_installed && device != g_device)
+	if (g_inModRender || (g_installed && device != g_device))
 		return g_drawPrimitiveUPHook.Original()(device, type, primitiveCount, vertexData, stride);
 
 	PaletteDrawProbe::OnDraw();
@@ -444,7 +459,7 @@ HRESULT STDMETHODCALLTYPE HookedDrawIndexedPrimitiveUP(IDirect3DDevice9* device,
 	D3DPRIMITIVETYPE type, UINT minVertexIndex, UINT numVertices, UINT primitiveCount,
 	const void* indexData, D3DFORMAT indexFormat, const void* vertexData, UINT stride)
 {
-	if (g_installed && device != g_device)
+	if (g_inModRender || (g_installed && device != g_device))
 	{
 		return g_drawIndexedPrimitiveUPHook.Original()(device, type, minVertexIndex, numVertices,
 			primitiveCount, indexData, indexFormat, vertexData, stride);
@@ -718,24 +733,31 @@ HRESULT STDMETHODCALLTYPE HookedPresent(IDirect3DDevice9* device, const RECT* so
 			}
 		}
 
-		if (Features::IsLoaded(FeatureCatalog::Id_Graphics))
-			PostChain::Apply(device);
-
 		{
-			Profiler::Scope scope(Profiler::Section_PresentMeterHud);
+			const ModRenderGuard modRender;
 
-			ScreenDirector::Render(device);
+			if (Features::IsLoaded(FeatureCatalog::Id_Graphics))
+				PostChain::Apply(device);
 
-			if (QuadRenderer::Begin(device))
 			{
-				Modules::Run(Modules::Group_Hud, device);
-				QuadRenderer::End();
-			}
-		}
+				Profiler::Scope scope(Profiler::Section_PresentMeterHud);
 
-		{
-			Profiler::Scope scope(Profiler::Section_PresentOverlay);
-			WindowManager::GetInstance().Render();
+				ScreenDirector::Render(device);
+
+				if (QuadRenderer::Begin(device))
+				{
+					Modules::Run(Modules::Group_Hud, device);
+					QuadRenderer::End();
+				}
+
+				if (AddonManager::HasD3D9Renderers())
+					AddonManager::OnD3D9Render();
+			}
+
+			{
+				Profiler::Scope scope(Profiler::Section_PresentOverlay);
+				WindowManager::GetInstance().Render();
+			}
 		}
 
 		if (!frozenBeforeOverlay && FrameStepper::NeedsFrozenFrameReplay() && !FrozenFrame::IsValid())
@@ -842,6 +864,7 @@ void AttachRendering(IDirect3DDevice9* device)
 	BgGrade::Initialize();
 	BgGrade::Attach(device);
 
+	RenderTargetPool::Attach(device);
 	ScaledTargets::Attach(device);
 	PretransformedDraws::Attach(device);
 }

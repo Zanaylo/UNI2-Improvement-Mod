@@ -377,6 +377,43 @@ void QuadRenderer::StrokeRect(float x, float y, float width, float height, float
 	FillRect(x + width - thickness, y + thickness, thickness, height - thickness * 2.0f, color);
 }
 
+void QuadRenderer::FillCircle(float cx, float cy, float radius, uint32_t color, int segments)
+{
+	if (g_device == nullptr || radius <= 0.0f)
+		return;
+
+	if (segments < 8)
+		segments = 8;
+	if (segments > 64)
+		segments = 64;
+
+	if (g_batchTexture != nullptr)
+	{
+		Flush();
+		g_batchTexture = nullptr;
+	}
+
+	const uint32_t faded = ColourAlpha::Faded(color, g_opacity);
+	const float centerX = cx - 0.5f;
+	const float centerY = cy - 0.5f;
+	const float step = 6.28318530718f / static_cast<float>(segments);
+
+	const Vertex center = { centerX, centerY, 0.0f, 1.0f, faded, 0.5f, 0.5f };
+
+	for (int i = 0; i < segments; ++i)
+	{
+		const float a0 = step * static_cast<float>(i);
+		const float a1 = step * static_cast<float>(i + 1);
+
+		const Vertex v0 = { centerX + cosf(a0) * radius, centerY + sinf(a0) * radius, 0.0f, 1.0f, faded, 0.5f, 0.5f };
+		const Vertex v1 = { centerX + cosf(a1) * radius, centerY + sinf(a1) * radius, 0.0f, 1.0f, faded, 0.5f, 0.5f };
+
+		g_batch.push_back(center);
+		g_batch.push_back(v0);
+		g_batch.push_back(v1);
+	}
+}
+
 void QuadRenderer::TexturedRect(IDirect3DTexture9* texture, float x, float y, float width,
 	float height, float u0, float v0, float u1, float v1, uint32_t tint)
 {

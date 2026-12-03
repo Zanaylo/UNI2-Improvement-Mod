@@ -151,7 +151,15 @@ void Settle(int index, bool release, bool keepInFlight, const Outgoing& state)
 	ReleaseSRWLockExclusive(&g_outboxLock);
 }
 
-bool Deliver(int index, const NetLink::Snapshot& snapshot, DWORD now)
+enum class Delivery
+{
+	Dropped,
+	Held,
+	Refused,
+	Sent,
+};
+
+Delivery Deliver(int index, const NetLink::Snapshot& snapshot, DWORD now)
 {
 	const char* why = "";
 	const NetGate::Verdict verdict = NetGate::Judge(g_sending.request, snapshot, now, why);
@@ -161,7 +169,7 @@ bool Deliver(int index, const NetLink::Snapshot& snapshot, DWORD now)
 	{
 		NetLog::Write("mod send of %s to %llu dropped: %s", g_sending.label, to, why);
 		Settle(index, true, false, g_sending);
-		return true;
+		return Delivery::Dropped;
 	}
 
 	if (verdict == NetGate::Verdict_Hold)
@@ -171,7 +179,7 @@ bool Deliver(int index, const NetLink::Snapshot& snapshot, DWORD now)
 
 		g_sending.holdLogged = true;
 		Settle(index, false, true, g_sending);
-		return false;
+		return Delivery::Held;
 	}
 
 	if (!SteamNetwork::SendTo(g_sending.request.to, g_sending.data, g_sending.request.size))
@@ -181,14 +189,14 @@ bool Deliver(int index, const NetLink::Snapshot& snapshot, DWORD now)
 
 		g_sending.refusedLogged = true;
 		Settle(index, false, true, g_sending);
-		return false;
+		return Delivery::Refused;
 	}
 
 	NetGate::NoteSent(g_sending.request, now);
 	NetLog::Write("mod sent %s, %d B to %llu after %lu ms", g_sending.label, g_sending.request.size, to,
 		now - g_sending.request.queuedAt);
 	Settle(index, true, false, g_sending);
-	return true;
+	return Delivery::Sent;
 }
 
 bool Store()
@@ -272,14 +280,24 @@ void ModChannel::Flush(const NetLink::Snapshot& snapshot)
 		return;
 
 	const DWORD now = GetTickCount();
-	int attempts = 0;
+	int sends = 0;
 	int held[kOutboxSlots] = {};
 	int heldCount = 0;
 
-	for (int index = Checkout(); index >= 0 && attempts < kSendsPerFlush; index = Checkout(), ++attempts)
+	for (int scanned = 0; sends < kSendsPerFlush && scanned < kOutboxSlots; ++scanned)
 	{
-		if (!Deliver(index, snapshot, now))
+		const int index = Checkout();
+
+		if (index < 0)
+			break;
+
+		const Delivery outcome = Deliver(index, snapshot, now);
+
+		if (outcome == Delivery::Held || outcome == Delivery::Refused)
 			held[heldCount++] = index;
+
+		if (outcome == Delivery::Sent || outcome == Delivery::Refused)
+			++sends;
 	}
 
 	if (heldCount == 0)

@@ -36,6 +36,8 @@ namespace QuadRenderer
 
 	void StrokeRect(float x, float y, float width, float height, float thickness, uint32_t color);
 
+	void FillCircle(float cx, float cy, float radius, uint32_t color, int segments = 24);
+
 	void TexturedRect(IDirect3DTexture9* texture, float x, float y, float width, float height,
 		float u0, float v0, float u1, float v1, uint32_t tint);
 

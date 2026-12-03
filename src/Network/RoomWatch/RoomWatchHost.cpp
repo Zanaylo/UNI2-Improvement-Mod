@@ -30,6 +30,7 @@ constexpr int kMostWatchers = 7;
 constexpr int kHistoryWindow = 480;
 constexpr int kMostQueued = 8;
 constexpr DWORD kStreamEveryMs = 100;
+constexpr DWORD kCustomStreamEveryMs = 50;
 constexpr DWORD kRewindAfterMs = 2000;
 constexpr DWORD kStallMs = 15000;
 constexpr DWORD kMessageTtlMs = 5000;
@@ -39,6 +40,7 @@ constexpr DWORD kAnnounceTtlMs = 2000;
 constexpr int kJoinSyncTimeoutMs = 60000;
 constexpr int kNoEndpoint = -1;
 constexpr int kAddFailed = -1;
+constexpr int kCustomLiveCursor = -2;
 constexpr int kSteamIdBits = 32;
 constexpr const char* kLoopback = "127.0.0.1";
 
@@ -92,7 +94,25 @@ bool IsFirstInRoomOrder()
 
 bool IsPlaying(const NetLink::Snapshot& link)
 {
-	return link.backend == NetLink::Backend_Players && link.layoutValid && link.hasPeer;
+	return (link.backend == NetLink::Backend_Players || link.backend == NetLink::Backend_Custom) &&
+		!link.customSpectator && link.layoutValid && link.hasPeer;
+}
+
+int InputBytesFor(const NetLink::Snapshot& link)
+{
+	return link.backend == NetLink::Backend_Custom ? RoomWatchWire::kInputBytes : g_log.InputBytes();
+}
+
+int ConfirmedFrameFor(const NetLink::Snapshot& link)
+{
+	return link.backend == NetLink::Backend_Custom ? NetLink::CustomConfirmedFrame(link.session) : g_log.Confirmed();
+}
+
+bool ReadFrameFor(const NetLink::Snapshot& link, int frame, uint8_t* out)
+{
+	return link.backend == NetLink::Backend_Custom
+		? NetLink::ReadCustomConfirmedInput(link.session, frame, out)
+		: g_log.Read(frame, out);
 }
 
 bool IsRoomMatch()
@@ -191,7 +211,7 @@ void StopHosting(const char* why)
 	g_session = 0;
 }
 
-void Accept(uint64_t from)
+void Accept(uint64_t from, const NetLink::Snapshot& link)
 {
 	const DWORD now = GetTickCount();
 	Watcher* watcher = Find(from);
@@ -212,7 +232,7 @@ void Accept(uint64_t from)
 	RoomWatchWire::Accepted accepted = {};
 	accepted.message = RoomWatchWire::Make(RoomWatchWire::Type_Accepted, 0);
 	accepted.seed = ReadGameInt(GameOffsets::kMatchSeedCounter) - 1;
-	accepted.confirmed = g_log.Confirmed();
+	accepted.confirmed = ConfirmedFrameFor(link);
 	accepted.localSide = ReadGameInt(GameOffsets::kMatchLocalSide);
 	accepted.remoteSide = ReadGameInt(GameOffsets::kMatchRemoteSide);
 	TryReadMemory(accepted.records, reinterpret_cast<const void*>(RvaToAddress(GameOffsets::kMatchRecords)),
@@ -240,7 +260,7 @@ void OnJoin(uint64_t from, const NetLink::Snapshot& link)
 	if (!ModPresence::PeerHasMod(from))
 		NetLog::Write("room watch host: %llu is not in this room's last scan, accepted anyway", static_cast<unsigned long long>(from));
 
-	Accept(from);
+	Accept(from, link);
 }
 
 int CallAddSpectator(uintptr_t session, uint64_t id)
@@ -289,6 +309,23 @@ void OnReady(uint64_t from, const NetLink::Snapshot& link)
 	if (watcher == nullptr || watcher->added || !MayHost(link))
 		return;
 
+	if (link.backend == NetLink::Backend_Custom)
+	{
+		watcher->added = true;
+		watcher->synchronized = true;
+		watcher->endpoint = kNoEndpoint;
+
+		RoomWatchWire::Added added = {};
+		added.message = RoomWatchWire::Make(RoomWatchWire::Type_Added, 0);
+		added.result = 0;
+		added.cursor = kCustomLiveCursor;
+		Send(from, &added, sizeof(added), kMessageTtlMs, "room watch added");
+
+		NetLog::Write("room watch host: %llu joins custom-backend match via confirmed input stream",
+			static_cast<unsigned long long>(from));
+		return;
+	}
+
 	int cursor = 0;
 	const int index = ReadInt(link.session + GameOffsets::kGgpoSpectatorCount);
 	const int result = AddEndpoint(link.session, from, cursor);
@@ -311,7 +348,7 @@ void OnReady(uint64_t from, const NetLink::Snapshot& link)
 		ReadInt(link.session + GameOffsets::kGgpoSpectatorCount));
 }
 
-void OnAck(uint64_t from, const uint8_t* data, int size)
+void OnAck(uint64_t from, const uint8_t* data, int size, const NetLink::Snapshot& link)
 {
 	Watcher* watcher = Find(from);
 
@@ -321,7 +358,9 @@ void OnAck(uint64_t from, const uint8_t* data, int size)
 	RoomWatchWire::Ack ack = {};
 	memcpy(&ack, data, sizeof(ack));
 
-	if (ack.contiguous > watcher->acked)
+	const int confirmed = ConfirmedFrameFor(link);
+
+	if (ack.contiguous > watcher->acked || (confirmed >= 0 && ack.contiguous >= confirmed))
 		watcher->progressAt = GetTickCount();
 
 	watcher->acked = (std::max)(watcher->acked, static_cast<int>(ack.contiguous));
@@ -342,14 +381,14 @@ void OnLeave(uint64_t from)
 	NetLog::Write("room watch host: %llu stopped watching", static_cast<unsigned long long>(from));
 }
 
-int PackBatch(int first, int last)
+int PackBatch(const NetLink::Snapshot& link, int first, int last)
 {
-	const int bytes = g_log.InputBytes();
+	const int bytes = InputBytesFor(link);
 	int count = 0;
 
 	for (int frame = first; frame <= last && count < RoomWatchWire::kMostFramesPerBatch; ++frame, ++count)
 	{
-		if (!g_log.Read(frame, g_batch + sizeof(RoomWatchWire::History) + count * bytes))
+		if (!ReadFrameFor(link, frame, g_batch + sizeof(RoomWatchWire::History) + count * bytes))
 			break;
 	}
 
@@ -378,20 +417,20 @@ void Rewind(Watcher& watcher, DWORD now)
 	watcher.rewoundAt = now;
 }
 
-void StreamTo(Watcher& watcher, DWORD now)
+void StreamTo(const NetLink::Snapshot& link, Watcher& watcher, DWORD now)
 {
 	if (HistoryPlan::IsDone(watcher.acked, watcher.firstLive) || ModChannel::Queued() >= kMostQueued)
 		return;
 
 	Rewind(watcher, now);
 
-	const int last = HistoryPlan::LastToSend(g_log.Confirmed(), watcher.acked, watcher.firstLive, kHistoryWindow);
-	const int count = PackBatch(watcher.sentThrough + 1, last);
+	const int last = HistoryPlan::LastToSend(ConfirmedFrameFor(link), watcher.acked, watcher.firstLive, kHistoryWindow);
+	const int count = PackBatch(link, watcher.sentThrough + 1, last);
 
 	if (count == 0)
 		return;
 
-	const int size = static_cast<int>(sizeof(RoomWatchWire::History)) + count * g_log.InputBytes();
+	const int size = static_cast<int>(sizeof(RoomWatchWire::History)) + count * InputBytesFor(link);
 
 	if (ModChannel::SendDirectTo(watcher.id, g_batch, size, kHistoryTtlMs, "room watch history"))
 		watcher.sentThrough += count;
@@ -436,16 +475,18 @@ void SettleEndpoints(uintptr_t session)
 	}
 }
 
-void Stream(DWORD now)
+void Stream(const NetLink::Snapshot& link, DWORD now)
 {
-	if (now - g_streamedAt < kStreamEveryMs || g_log.InputBytes() == 0)
+	const DWORD interval = link.backend == NetLink::Backend_Custom ? kCustomStreamEveryMs : kStreamEveryMs;
+
+	if (now - g_streamedAt < interval || InputBytesFor(link) == 0)
 		return;
 
 	g_streamedAt = now;
 	DropStalled(now);
 
 	for (Watcher& watcher : g_watchers)
-		StreamTo(watcher, now);
+		StreamTo(link, watcher, now);
 }
 
 }
@@ -474,9 +515,13 @@ void RoomWatchHost::Update()
 
 	const DWORD now = GetTickCount();
 
-	g_log.Capture(link.session);
-	SettleEndpoints(link.session);
-	Stream(now);
+	if (link.backend == NetLink::Backend_Players)
+	{
+		g_log.Capture(link.session);
+		SettleEndpoints(link.session);
+	}
+
+	Stream(link, now);
 	Announce(now);
 }
 
@@ -493,7 +538,7 @@ void RoomWatchHost::Receive(uint8_t type, const uint8_t* data, int size, uint64_
 		OnReady(from, link);
 		return;
 	case RoomWatchWire::Type_Ack:
-		OnAck(from, data, size);
+		OnAck(from, data, size, link);
 		return;
 	case RoomWatchWire::Type_Leave:
 		OnLeave(from);

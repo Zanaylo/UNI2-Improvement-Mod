@@ -18,6 +18,7 @@ private:
 	void DrawStartCapture();
 	void DrawReplayUpload();
 	void DrawSpectatorCatchUp();
+	void DrawMatchConnect();
 	void DrawRoomWatch();
 	void DrawCensorship();
 	void DrawSteamPresence();

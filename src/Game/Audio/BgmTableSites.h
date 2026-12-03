@@ -21,7 +21,7 @@ namespace BgmTableSites
 		std::vector<size_t> clears;
 	};
 
-	Plan Find(const uint8_t* code, size_t size, const Table& stock);
+	Plan Find(const uint8_t* code, size_t size, const std::vector<size_t>& relocations, const Table& stock);
 
 	bool Expected(const Plan& plan);
 

@@ -21,12 +21,13 @@ uint32_t g_lastSession = 0;
 NetLink::Backend g_lastBackend = NetLink::Backend_None;
 bool g_lastOnline = false;
 bool g_lastBlind = false;
+bool g_lastCustomSpectator = false;
 
 char g_status[160] = "not read yet";
 
 bool ReadOnline(const NetLink::Snapshot& link)
 {
-	if (link.backend == NetLink::Backend_Spectator)
+	if (link.backend == NetLink::Backend_Spectator || link.customSpectator)
 		return true;
 
 	if (NetLink::IsBlind())
@@ -73,12 +74,13 @@ void OnlineState::Update()
 
 	const bool blind = NetLink::IsBlind();
 	const bool changed = link.session != g_lastSession || link.backend != g_lastBackend || g_online != g_lastOnline ||
-		blind != g_lastBlind;
+		blind != g_lastBlind || link.customSpectator != g_lastCustomSpectator;
 
 	g_lastSession = link.session;
 	g_lastBackend = link.backend;
 	g_lastOnline = g_online;
 	g_lastBlind = blind;
+	g_lastCustomSpectator = link.customSpectator;
 
 	if (!changed)
 		return;
@@ -94,7 +96,9 @@ bool OnlineState::IsOnline()
 
 bool OnlineState::HasSession()
 {
-	return g_lastBackend == NetLink::Backend_Players || g_lastBackend == NetLink::Backend_Spectator;
+	return g_lastBackend == NetLink::Backend_Players ||
+		g_lastBackend == NetLink::Backend_Spectator ||
+		g_lastBackend == NetLink::Backend_Custom;
 }
 
 bool OnlineState::IsNetplay()
@@ -104,7 +108,7 @@ bool OnlineState::IsNetplay()
 
 bool OnlineState::IsSpectating()
 {
-	return g_lastBackend == NetLink::Backend_Spectator;
+	return g_lastBackend == NetLink::Backend_Spectator || g_lastCustomSpectator;
 }
 
 bool OnlineState::IsBlind()

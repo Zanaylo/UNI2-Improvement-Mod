@@ -43,6 +43,7 @@ namespace SpectateHost
 	const char* Code();
 
 	void Snapshot(std::vector<Viewer>& out);
+	int WatchingCount();
 
 	void Approve(uint64_t id);
 	void Kick(uint64_t id);

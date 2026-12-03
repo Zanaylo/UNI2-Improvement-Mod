@@ -16,6 +16,7 @@ namespace {
 
 constexpr DWORD kMaxSubstitutedMs = 2;
 constexpr int kWindow = 240;
+constexpr int kMaxDrainPerPass = 32;
 
 #ifndef CREATE_WAITABLE_TIMER_HIGH_RESOLUTION
 #define CREATE_WAITABLE_TIMER_HIGH_RESOLUTION 0x00000002
@@ -27,11 +28,14 @@ GameHook<SleepFn> g_sleepHook("Sleep");
 
 bool g_installed = false;
 volatile LONG g_enabled = 0;
+volatile LONG g_skipPostPresent = 0;
 
 DWORD g_pumpThreadId = 0;
 DWORD g_pumpThreadChecked = 0;
+HWND g_gameWindow = nullptr;
 
 uintptr_t g_gameThreadSleepReturn = 0;
+uintptr_t g_postPresentSleepReturn = 0;
 uintptr_t g_replaySkipFrameAddress = 0;
 uintptr_t g_replayPausedAddress = 0;
 uintptr_t g_replayFastForwardBlockAddress = 0;
@@ -103,9 +107,39 @@ DWORD ResolvePumpThread()
 	if (thread == 0 || process != GetCurrentProcessId())
 		return 0;
 
+	g_gameWindow = reinterpret_cast<HWND>(handle);
 	g_pumpThreadId = thread;
 	LOG("[PumpWait] pump thread is %lu", thread);
 	return g_pumpThreadId;
+}
+
+bool IsWindowMinimized()
+{
+	if (g_gameWindow == nullptr)
+		ResolvePumpThread();
+
+	return g_gameWindow != nullptr && IsIconic(g_gameWindow) != FALSE;
+}
+
+bool DrainQueuedMessages()
+{
+	MSG message = {};
+	int drained = 0;
+
+	while (drained < kMaxDrainPerPass && PeekMessageA(&message, nullptr, 0, 0, PM_REMOVE) != FALSE)
+	{
+		if (message.message == WM_QUIT)
+		{
+			PostQuitMessage(static_cast<int>(message.wParam));
+			return true;
+		}
+
+		TranslateMessage(&message);
+		DispatchMessageA(&message);
+		++drained;
+	}
+
+	return drained > 0;
 }
 
 void RecordWait(double microseconds, DWORD result)
@@ -164,24 +198,39 @@ bool IsReplayFastForwarding()
 void WINAPI HookedSleep(DWORD milliseconds)
 {
 	const bool pumpEnabled = InterlockedCompareExchange(&g_enabled, 0, 0) != 0;
+	const bool skipPostPresent = InterlockedCompareExchange(&g_skipPostPresent, 0, 0) != 0;
 	const bool replayFastForward = IsReplayFastForwarding();
 
-	if ((!pumpEnabled && !replayFastForward) || milliseconds > kMaxSubstitutedMs)
+	if ((!pumpEnabled && !skipPostPresent && !replayFastForward) || milliseconds > kMaxSubstitutedMs)
 	{
 		++g_passedThrough;
 		g_sleepHook.Original()(milliseconds);
 		return;
 	}
 
-	if (replayFastForward && g_gameThreadSleepReturn != 0 &&
-		reinterpret_cast<uintptr_t>(_ReturnAddress()) == g_gameThreadSleepReturn)
+	const uintptr_t caller = reinterpret_cast<uintptr_t>(_ReturnAddress());
+
+	if (replayFastForward && g_gameThreadSleepReturn != 0 && caller == g_gameThreadSleepReturn)
+		return;
+
+	if (skipPostPresent &&
+		((g_postPresentSleepReturn != 0 && caller == g_postPresentSleepReturn) ||
+			(g_gameThreadSleepReturn != 0 && caller == g_gameThreadSleepReturn)) &&
+		!IsWindowMinimized())
 	{
+		return;
+	}
+
+	if (!pumpEnabled)
+	{
+		++g_passedThrough;
+		g_sleepHook.Original()(milliseconds);
 		return;
 	}
 
 	if (GetCurrentThreadId() != ResolvePumpThread())
 	{
-		if (!pumpEnabled || milliseconds == 0 || !SleepPrecisely(milliseconds))
+		if (milliseconds == 0 || !SleepPrecisely(milliseconds))
 		{
 			++g_passedThrough;
 			g_sleepHook.Original()(milliseconds);
@@ -189,6 +238,9 @@ void WINAPI HookedSleep(DWORD milliseconds)
 
 		return;
 	}
+
+	if (DrainQueuedMessages())
+		return;
 
 	DWORD mask = QS_SENDMESSAGE;
 	if (pumpEnabled && g_modVals.pumpWaitAllInput)
@@ -234,6 +286,7 @@ bool PumpWait::Install()
 	QueryPerformanceFrequency(&g_frequency);
 
 	g_gameThreadSleepReturn = RvaToAddress(GameOffsets::kSiteGameThreadSleepReturn);
+	g_postPresentSleepReturn = RvaToAddress(GameOffsets::kSitePostPresentSleepReturn);
 	g_replaySkipFrameAddress = RvaToAddress(GameOffsets::kReplaySkipFrame);
 	g_replayPausedAddress = RvaToAddress(GameOffsets::kReplayPaused);
 	g_replayFastForwardBlockAddress = RvaToAddress(GameOffsets::kReplayFastForwardBlock);
@@ -251,16 +304,21 @@ bool PumpWait::Install()
 
 void PumpWait::Apply()
 {
-	if (!g_installed && !Compat::SafeMode())
+	const bool safe = !Compat::SafeMode();
+	const bool wantedPump = g_modVals.pumpWait && safe;
+	const bool wantedSkip = g_modVals.skipPostPresentSleep && safe;
+
+	if (!g_installed && (wantedPump || wantedSkip))
 		Install();
 
-	const bool wanted = g_modVals.pumpWait && !Compat::SafeMode();
-	InterlockedExchange(&g_enabled, wanted ? 1 : 0);
+	InterlockedExchange(&g_enabled, wantedPump ? 1 : 0);
+	InterlockedExchange(&g_skipPostPresent, wantedSkip ? 1 : 0);
 }
 
 void PumpWait::Shutdown()
 {
 	InterlockedExchange(&g_enabled, 0);
+	InterlockedExchange(&g_skipPostPresent, 0);
 }
 
 bool PumpWait::IsActive()

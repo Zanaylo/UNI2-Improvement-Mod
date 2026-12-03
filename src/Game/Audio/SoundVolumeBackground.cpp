@@ -4,6 +4,7 @@
 #include "Core/Profiler.h"
 #include "Core/SpikeWatch.h"
 #include "Core/logger.h"
+#include "Game/Audio/SoundStatusCache.h"
 #include "Game/Audio/VolumeQueue.h"
 #include "Hooks/GameHook.h"
 
@@ -115,6 +116,7 @@ void ApplyWaiting()
 		InterlockedAdd64(&g_backgroundTicks, Profiler::Now() - began);
 		InterlockedIncrement(&g_applied);
 		InterlockedDecrement(&g_waiting);
+		SwitchToThread();
 	}
 }
 
@@ -131,7 +133,11 @@ ULONG STDMETHODCALLTYPE HookedRelease(IDirectSoundBuffer* buffer)
 	while (InterlockedCompareExchange(&g_waiting, 0, 0) > 0 && StillWaiting(buffer))
 		SwitchToThread();
 
-	return g_releaseHook.Original()(buffer);
+	const ULONG remaining = g_releaseHook.Original()(buffer);
+	if (remaining == 0)
+		SoundStatusCache::OnBufferDestroyed(buffer);
+
+	return remaining;
 }
 
 HRESULT STDMETHODCALLTYPE HookedSetVolume(IDirectSoundBuffer* buffer, LONG volume)

@@ -239,7 +239,8 @@ bool RollbackStats::IsNetplayActive()
 
 bool RollbackStats::HasSession()
 {
-	return NetLink::Current().backend == NetLink::Backend_Players;
+	const NetLink::Backend backend = NetLink::Current().backend;
+	return backend == NetLink::Backend_Players || backend == NetLink::Backend_Custom;
 }
 
 int RollbackStats::GetFrame()

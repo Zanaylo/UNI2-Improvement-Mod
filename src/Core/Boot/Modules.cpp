@@ -13,9 +13,12 @@
 #include "Core/SpikeWatch.h"
 #include "Core/FramePhases.h"
 #include "Core/Input/WindowsPointer.h"
+#include "Core/Boot/ProcessTuning.h"
 #include "Core/StallSampler.h"
 #include "Game/Audio/SoundHolderGuard.h"
+#include "Game/Audio/SoundStatusCache.h"
 #include "Game/Audio/SoundVolumeBackground.h"
+#include "Game/Engine/AsyncCgFree.h"
 #include "Core/logger.h"
 #include "D3D9/Device/SceneScale.h"
 #include "D3D9/Post/SceneUpscale.h"
@@ -37,6 +40,7 @@
 #include "Game/Display/DisplaySync.h"
 #include "Game/Display/HudOpacity.h"
 #include "Game/Display/InputHistoryView.h"
+#include "Game/Display/MenuFrameRate.h"
 #include "Game/Display/PotatoMode.h"
 #include "Game/Display/PumpWait.h"
 #include "Game/Engine/Camera.h"
@@ -83,6 +87,7 @@
 #include "Game/Subtitles/SubtitleWatch.h"
 #include "Hooks/InputProbe.h"
 #include "Network/BackgroundUpload.h"
+#include "Network/MatchConnectSpeed.h"
 #include "Network/ModChannel.h"
 #include "Network/NetplayTick.h"
 #include "Core/Boot/BackgroundPriority.h"
@@ -195,7 +200,9 @@ const NamedStep kGameHooks[] = {
 	{ "game hooks: frame phases", [] { FramePhases::Prepare(); } },
 	{ "game hooks: windows pointer", [] { WindowsPointer::Install(); } },
 	{ "game hooks: sound volume", [] { SoundVolumeBackground::Install(); } },
+	{ "game hooks: sound status cache", [] { SoundStatusCache::Install(); } },
 	{ "game hooks: sound holder guard", [] { SoundHolderGuard::Install(); } },
+	{ "game hooks: async cg free", [] { AsyncCgFree::Install(); } },
 	{ "game hooks: chara tracker", [] { CharaTracker::Install(); } },
 	{ "game hooks: frame stepper", [] { FrameStepper::Initialize(); }, FeatureCatalog::Id_Training },
 	{ "game hooks: player control", [] { PlayerControl::Initialize(); }, FeatureCatalog::Id_Training },
@@ -231,14 +238,18 @@ const NamedStep kGameHooks[] = {
 	{ "game hooks: stage cards", [] { StageCards::Initialize(); }, FeatureCatalog::Id_Stages },
 	{ "game hooks: bgm control", [] { BgmControl::Initialize(); }, FeatureCatalog::Id_Music },
 	{ "game hooks: pump wait", [] { PumpWait::Apply(); } },
+	{ "game hooks: menu frame rate", [] { MenuFrameRate::Install(); } },
 	{ "game hooks: keyboard seat saved", [] { KeyboardSeat::ApplySaved(); } },
 	{ "game hooks: save state pool", [] { SaveStatePatch::Install(); }, FeatureCatalog::Id_NetcodePatches },
 	{ "game hooks: time sync", [] { TimeSyncPatch::Install(); }, FeatureCatalog::Id_NetcodePatches },
 	{ "game hooks: round trip smoothing", [] { RoundTripSmoothing::Install(); }, FeatureCatalog::Id_NetcodePatches },
+	{ "game hooks: match connect speed", [] { MatchConnectSpeed::Install(); } },
 	{ "game hooks: room automation", [] { RoomAutomation::Install(); } },
 };
 
 const Task kPresentBegin[] = {
+	[] { ProcessTuning::OnGameThread(); },
+	[] { MenuFrameRate::OnFrame(); },
 	[] { DisplaySync::OnFrame(); },
 	[] { SceneWatch::OnFrame(); },
 	[] { if (!ScreenDirector::kOnHold) CharaSelectProbe::OnFrame(); },

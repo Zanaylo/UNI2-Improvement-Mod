@@ -484,7 +484,13 @@ void EffectPaint::OnFrame()
 	if (!g_installed)
 		return;
 
-	g_overlayOpen = WindowManager::GetInstance().IsOverlayActive();
+	WindowContainer* const container = WindowManager::GetInstance().GetContainer();
+	auto isOpen = [container](WindowType type) {
+		IWindow* const w = container != nullptr ? container->GetWindow(type) : nullptr;
+		return w != nullptr && w->IsOpen();
+	};
+	g_overlayOpen = isOpen(WindowType_Palette) || isOpen(WindowType_PaletteEditor) ||
+		isOpen(WindowType_PaletteLibrary) || isOpen(WindowType_NativePalette);
 	g_anyPreviewing = g_players[0].previewing || g_players[1].previewing;
 	g_anyDoppel = PalettePaint::HasCompanion(0) || PalettePaint::HasCompanion(1);
 

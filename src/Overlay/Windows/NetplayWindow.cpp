@@ -14,6 +14,7 @@
 #include "Network/GgpoLogCapture.h"
 #include "Network/InputDelay.h"
 #include "Network/InputDelayRule.h"
+#include "Network/MatchConnectSpeed.h"
 #include "Network/ModChannel.h"
 #include "Network/ModHandshake.h"
 #include "Network/ModPresence.h"
@@ -147,6 +148,8 @@ void NetplayWindow::Draw()
 		DrawReplayUpload();
 		ImGui::Separator();
 		DrawSpectatorCatchUp();
+		ImGui::Separator();
+		DrawMatchConnect();
 		ImGui::Separator();
 		DrawRoomWatch();
 		ImGui::EndTabItem();
@@ -354,6 +357,54 @@ void NetplayWindow::DrawSpectatorCatchUp()
 		g_modVals.versusCatchUp = versus;
 		Settings::SaveInt(kNetplaySection, "VersusCatchUp", versus ? 1 : 0);
 	}
+}
+
+void NetplayWindow::DrawMatchConnect()
+{
+	ImGui::TextUnformatted(Tr("Match connection speed & timeouts"));
+	UiText::Help("Speeds up the pre-match profile transfer, prevents high-ping connection timeouts, "
+		"and sends compressed profiles in a single round trip between modded players. Works against unmodded opponents too.");
+
+	bool fastConnect = g_modVals.fastMatchConnect;
+
+	if (ImGui::Checkbox(TrLabel("Faster match connect and high-ping timeout fix"), &fastConnect))
+	{
+		g_modVals.fastMatchConnect = fastConnect;
+		MatchConnectSpeed::SetFastConnectEnabled(fastConnect);
+		Settings::SaveInt(kNetplaySection, "FastMatchConnect", fastConnect ? 1 : 0);
+	}
+
+	bool standbyFix = g_modVals.standbyLagFix;
+
+	if (ImGui::Checkbox(TrLabel("Avoid training standby hitch when a match is found"), &standbyFix))
+	{
+		g_modVals.standbyLagFix = standbyFix;
+		MatchConnectSpeed::SetStandbyLagFixEnabled(standbyFix);
+		Settings::SaveInt(kNetplaySection, "StandbyLagFix", standbyFix ? 1 : 0);
+	}
+
+	const MatchConnectSpeed::Stats stats = MatchConnectSpeed::GetStats();
+
+	if (!stats.installed)
+	{
+		UiText::Muted("Not installed on this game version.");
+		return;
+	}
+
+	if (stats.fastConnectEnabled)
+	{
+		UiText::Muted("Patches active: %d/%d | Mod fast transfers: %ld sent, %ld recv | Vanilla trims: %ld (%ld reliable chunks)",
+			stats.patchesApplied, stats.patchesTotal, stats.fastSendCount, stats.fastRecvCount,
+			stats.vanillaTrimCount, stats.reliableChunkCount);
+
+		if (stats.lastRawBytes > 0)
+		{
+			UiText::Muted("Last compressed profile: %u B -> %u B", stats.lastRawBytes, stats.lastCompressedBytes);
+		}
+	}
+
+	if (stats.standbyLagFixEnabled && stats.standbySkipCount > 0)
+		UiText::Muted("Training standby mutex hitches avoided: %ld", stats.standbySkipCount);
 }
 
 void NetplayWindow::DrawRoomWatch()
@@ -613,8 +664,12 @@ void NetplayWindow::DrawRoomTab()
 
 			const std::string name = SteamNames::Resolve(member.id);
 
-			if (member.hasMod)
+			if (member.hasMod && member.hasGekko)
+				UiText::Good("  %s (%s + GekkoNet)", name.c_str(), member.version);
+			else if (member.hasMod)
 				UiText::Good("  %s (%s)", name.c_str(), member.version);
+			else if (member.hasGekko)
+				UiText::Good("  %s (GekkoNet)", name.c_str());
 			else
 				UiText::Muted("  %s (no mod)", name.c_str());
 		}

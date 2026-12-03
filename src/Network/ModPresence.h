@@ -16,6 +16,7 @@ namespace ModPresence
 		char version[kVersionBytes];
 		char pick[ModHandshake::kDataIdBytes];
 		bool hasMod;
+		bool hasGekko;
 	};
 
 	void SetPick(const char* pick);
@@ -24,8 +25,10 @@ namespace ModPresence
 	bool InRoom();
 	int RoomSize();
 	int ModCount();
+	int GekkoCount();
 	bool MemberAt(int index, Member& out);
 
 	bool PeerHasMod(uint64_t id);
+	bool PeerHasGekko(uint64_t id);
 	bool RoomAgrees(const char* pick);
 }

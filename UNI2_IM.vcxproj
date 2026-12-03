@@ -428,6 +428,8 @@
     <ClCompile Include="src\Network\SaveStatePool.cpp" />
     <ClCompile Include="src\Network\TimeSyncPatch.cpp" />
     <ClCompile Include="src\Network\TimeSyncTuning.cpp" />
+    <ClCompile Include="src\Network\BulkRle.cpp" />
+    <ClCompile Include="src\Network\MatchConnectSpeed.cpp" />
     <ClCompile Include="src\Network\NetcodeChoice.cpp" />
     <ClCompile Include="src\Network\BackgroundUpload.cpp" />
     <ClCompile Include="src\Network\BattleProgress.cpp" />
@@ -537,8 +539,11 @@
     <ClCompile Include="src\Hooks\HookManager.cpp" />
     <ClCompile Include="src\Hooks\HookStub.cpp" />
     <ClCompile Include="src\Hooks\CompareTrampoline.cpp" />
+    <ClCompile Include="src\Hooks\BaseRelocations.cpp" />
     <ClCompile Include="src\Network\OnlineContext.cpp" />
+    <ClCompile Include="src\Game\Audio\SoundStatusCache.cpp" />
     <ClCompile Include="src\Game\Audio\SoundVolumeBackground.cpp" />
+    <ClCompile Include="src\Game\Engine\AsyncCgFree.cpp" />
     <ClCompile Include="src\Game\Audio\SoundHolderGuard.cpp" />
     <ClCompile Include="src\Game\Audio\SoundHolderCheck.cpp" />
     <ClCompile Include="src\Game\Audio\VolumeQueue.cpp" />
@@ -765,6 +770,7 @@
     <ClCompile Include="src\D3D9\Device\ResetTimeline.cpp" />
     <ClCompile Include="src\D3D9\Device\ExclusiveSupersample.cpp" />
     <ClCompile Include="src\D3D9\Device\SceneScale.cpp" />
+    <ClCompile Include="src\D3D9\Device\RenderTargetPool.cpp" />
     <ClCompile Include="src\D3D9\Device\ScaledTargets.cpp" />
     <ClCompile Include="src\D3D9\Device\SmoothMagnification.cpp" />
     <ClCompile Include="src\D3D9\Device\ScreenArtSharpening.cpp" />
@@ -821,6 +827,7 @@
     <ClCompile Include="src\Game\Display\PumpWait.cpp" />
     <ClCompile Include="src\Game\Display\FrameWaitSkip.cpp" />
     <ClCompile Include="src\Game\Display\DisplaySync.cpp" />
+    <ClCompile Include="src\Game\Display\MenuFrameRate.cpp" />
     <ClCompile Include="src\Game\Display\DelayBias.cpp" />
     <ClCompile Include="src\Game\Display\DisplayGrid.cpp" />
     <ClCompile Include="src\Game\Display\PhaseStats.cpp" />
@@ -1180,6 +1187,8 @@
     <ClInclude Include="src\Network\SaveStatePool.h" />
     <ClInclude Include="src\Network\TimeSyncPatch.h" />
     <ClInclude Include="src\Network\TimeSyncTuning.h" />
+    <ClInclude Include="src\Network\BulkRle.h" />
+    <ClInclude Include="src\Network\MatchConnectSpeed.h" />
     <ClInclude Include="src\Network\NetcodeChoice.h" />
     <ClInclude Include="src\Network\BackgroundUpload.h" />
     <ClInclude Include="src\Network\BattleProgress.h" />
@@ -1261,8 +1270,11 @@
     <ClInclude Include="src\Hooks\HookManager.h" />
     <ClInclude Include="src\Hooks\HookStub.h" />
     <ClInclude Include="src\Hooks\CompareTrampoline.h" />
+    <ClInclude Include="src\Hooks\BaseRelocations.h" />
     <ClInclude Include="src\Network\OnlineContext.h" />
+    <ClInclude Include="src\Game\Audio\SoundStatusCache.h" />
     <ClInclude Include="src\Game\Audio\SoundVolumeBackground.h" />
+    <ClInclude Include="src\Game\Engine\AsyncCgFree.h" />
     <ClInclude Include="src\Game\Audio\SoundHolderGuard.h" />
     <ClInclude Include="src\Game\Audio\SoundHolderCheck.h" />
     <ClInclude Include="src\Game\Audio\VolumeQueue.h" />
@@ -1486,6 +1498,7 @@
     <ClInclude Include="src\D3D9\Device\ResetTimeline.h" />
     <ClInclude Include="src\D3D9\Device\ExclusiveSupersample.h" />
     <ClInclude Include="src\D3D9\Device\SceneScale.h" />
+    <ClInclude Include="src\D3D9\Device\RenderTargetPool.h" />
     <ClInclude Include="src\D3D9\Device\ScaledTargets.h" />
     <ClInclude Include="src\D3D9\Device\SmoothMagnification.h" />
     <ClInclude Include="src\D3D9\Device\ScreenArtSharpening.h" />
@@ -1561,6 +1574,7 @@
     <ClInclude Include="src\Game\Display\PumpWait.h" />
     <ClInclude Include="src\Game\Display\FrameWaitSkip.h" />
     <ClInclude Include="src\Game\Display\DisplaySync.h" />
+    <ClInclude Include="src\Game\Display\MenuFrameRate.h" />
     <ClInclude Include="src\Game\Display\DelayBias.h" />
     <ClInclude Include="src\Game\Display\DisplayGrid.h" />
     <ClInclude Include="src\Game\Display\PhaseStats.h" />

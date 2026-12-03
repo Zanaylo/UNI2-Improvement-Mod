@@ -25,6 +25,11 @@
 #include "Game/Tables/CharaTables.h"
 #include "Hooks/HookManager.h"
 #include "Network/GameResults.h"
+#include "Network/ModPresence.h"
+#include "Network/NetLink.h"
+#include "Network/RoomWatch/RoomWatchHost.h"
+#include "Network/Spectate/SpectateHost.h"
+#include "Network/SpectatorStore.h"
 #include "Network/Steam/RichPresence.h"
 #include "Network/Steam/SteamInterfaces.h"
 #include "Overlay/Hud/NotificationBar.h"
@@ -485,6 +490,135 @@ void __stdcall HostConfigSetInt(const char* section, const char* key, int value)
 	Settings::SaveInt(section, key, value);
 }
 
+Uni2QueryNetSessionFn g_netSessionCb = nullptr;
+void* g_netSessionUser = nullptr;
+Uni2AddonHost g_hostTable = {};
+
+bool __stdcall QueryAddonNetSession(uintptr_t session, NetLink::CustomSessionInfo& out, void*)
+{
+	if (g_netSessionCb == nullptr)
+		return false;
+
+	Uni2NetSessionStatus status = {};
+
+	if (!g_netSessionCb(session, &status, g_netSessionUser))
+		return false;
+
+	out.peerId = status.peerSteamId;
+	out.peerState = status.peerState;
+	out.players = status.players;
+	out.spectators = status.spectators;
+	out.ping = status.pingMs;
+	out.kbps = status.kbpsSent;
+	out.pending = status.pendingOutput;
+	out.localBehind = status.localFramesBehind;
+	out.remoteBehind = status.remoteFramesBehind;
+	out.synchronizing = status.synchronizing;
+	out.isSpectator = status.isSpectator;
+	return true;
+}
+
+void __stdcall HostRegisterNetSessionProvider(Uni2QueryNetSessionFn cb, void* user)
+{
+	g_netSessionCb = cb;
+	g_netSessionUser = user;
+	NetLink::SetCustomProvider(cb != nullptr ? &QueryAddonNetSession : nullptr, nullptr);
+}
+
+bool __stdcall HostIsSpectatorStoreHeld()
+{
+	return SpectatorStore::IsHeld();
+}
+
+void __stdcall HostRegisterConfirmedInputProvider(
+	Uni2GetConfirmedFrameFn getConfirmed,
+	Uni2ReadConfirmedInputFn readInput,
+	void* user)
+{
+	NetLink::SetConfirmedInputProvider(getConfirmed, readInput, user);
+}
+
+int __stdcall HostGetRawScene()
+{
+	return static_cast<int>(SceneWatch::Raw());
+}
+
+bool __stdcall HostGetLobbyMemberData(uint64_t steamId, const char* key, char* outBuf, size_t outSize)
+{
+	if (key == nullptr || outBuf == nullptr || outSize == 0)
+		return false;
+
+	outBuf[0] = '\0';
+
+	// Room-wide cached GekkoNet count (safe on D3D9 render thread).
+	if (steamId == 0 && strcmp(key, "__room_gekko_count") == 0)
+	{
+		char countBuf[16] = {};
+		snprintf(countBuf, sizeof(countBuf), "%d", ModPresence::GekkoCount());
+		return CopyStringOut(countBuf, outBuf, outSize);
+	}
+
+	if (steamId == 0)
+		return false;
+
+	// Serve GekkoNet presence directly from ModPresence's SRWLOCK-protected cache
+	// so D3D9 render callbacks never call into SteamMatchmaking from Present().
+	if (strcmp(key, "uni2_gekkonet") == 0)
+	{
+		if (!ModPresence::PeerHasGekko(steamId))
+			return false;
+
+		return CopyStringOut("1", outBuf, outSize);
+	}
+
+	const NetLink::Snapshot& link = NetLink::Current();
+	if (link.lobby == 0)
+		return false;
+
+	const char* const value = SteamInterfaces::GetLobbyMemberData(link.lobby, steamId, key);
+	if (value == nullptr || value[0] == '\0')
+		return false;
+
+	return CopyStringOut(value, outBuf, outSize);
+}
+
+void __stdcall HostGetNetplaySummary(
+	int* outBackend,
+	bool* outSynchronizing,
+	int* outPeerState,
+	int* outSpectators,
+	bool* outInRoom,
+	int* outRoomSize)
+{
+	const NetLink::Snapshot& link = NetLink::Current();
+	const NetLink::Backend reportedBackend = (link.backend == NetLink::Backend_Spectator && SpectatorStore::IsFeedOnly())
+		? NetLink::Backend_Custom
+		: link.backend;
+
+	if (outBackend != nullptr)
+		*outBackend = static_cast<int>(reportedBackend);
+	if (outSynchronizing != nullptr)
+		*outSynchronizing = link.synchronizing;
+	if (outPeerState != nullptr)
+		*outPeerState = link.hasPeer ? static_cast<int>(link.peer.state) : -1;
+
+	int spectators = link.spectators + SpectateHost::WatchingCount() + RoomWatchHost::Watchers();
+	if (spectators == 0 && (link.customSpectator || link.backend == NetLink::Backend_Spectator) &&
+		ModPresence::InRoom() && ModPresence::RoomSize() > 2)
+	{
+		spectators = ModPresence::RoomSize() - 2;
+	}
+	if (spectators < 0)
+		spectators = 0;
+
+	if (outSpectators != nullptr)
+		*outSpectators = spectators;
+	if (outInRoom != nullptr)
+		*outInRoom = ModPresence::InRoom();
+	if (outRoomSize != nullptr)
+		*outRoomSize = ModPresence::RoomSize();
+}
+
 Uni2AddonHost BuildHostTable()
 {
 	g_gameDir = GetModDirectory();
@@ -533,6 +667,12 @@ Uni2AddonHost BuildHostTable()
 	host.configGetInt = &HostConfigGetInt;
 	host.configSetString = &HostConfigSetString;
 	host.configSetInt = &HostConfigSetInt;
+	host.registerNetSessionProvider = &HostRegisterNetSessionProvider;
+	host.isSpectatorStoreHeld = &HostIsSpectatorStoreHeld;
+	host.registerConfirmedInputProvider = &HostRegisterConfirmedInputProvider;
+	host.getRawScene = &HostGetRawScene;
+	host.getLobbyMemberData = &HostGetLobbyMemberData;
+	host.getNetplaySummary = &HostGetNetplaySummary;
 	return host;
 }
 
@@ -739,7 +879,7 @@ void AddonManager::Initialize()
 	if (!g_discovered)
 		Discover(root);
 
-	const Uni2AddonHost host = BuildHostTable();
+	g_hostTable = BuildHostTable();
 
 	for (Record& record : g_records)
 	{
@@ -758,7 +898,7 @@ void AddonManager::Initialize()
 		}
 
 		if (ok && record.manifest.IsNative())
-			ok = LoadNative(record, host, record.error);
+			ok = LoadNative(record, g_hostTable, record.error);
 
 		record.loaded = ok;
 
@@ -828,6 +968,9 @@ void AddonManager::Shutdown()
 	g_nativeDevices.clear();
 	g_nativeGameEvents.clear();
 	g_nativeButtons.clear();
+	g_netSessionCb = nullptr;
+	g_netSessionUser = nullptr;
+	NetLink::SetCustomProvider(nullptr, nullptr);
 	g_nativeBlocksInput.store(false, std::memory_order_release);
 	g_records.clear();
 	g_enabledFolders.clear();

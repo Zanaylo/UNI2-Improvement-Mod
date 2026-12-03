@@ -6,6 +6,7 @@
 #include "Core/utils.h"
 #include "Game/Audio/BgmTableSites.h"
 #include "Game/Engine/GameOffsets.h"
+#include "Hooks/BaseRelocations.h"
 #include "Hooks/HookManager.h"
 
 #include <Windows.h>
@@ -141,9 +142,15 @@ bool BgmCeiling::Initialize()
 	if (!IsAddressInGameModule(stock))
 		return Fail("the music table is not where this game version expects it");
 
+	std::vector<size_t> relocations;
+
+	if (!BaseRelocations::InRange(GetGameBaseAddress(), GetGameModuleSize(), text, textBytes, relocations))
+		return Fail("the game's relocation table could not be read, so it keeps 200 slots");
+
 	const BgmTableSites::Table from = { static_cast<uint32_t>(stock),
 		static_cast<uint32_t>(GameOffsets::kBgmTableStride), kStockSlots };
-	const BgmTableSites::Plan plan = BgmTableSites::Find(reinterpret_cast<const uint8_t*>(text), textBytes, from);
+	const BgmTableSites::Plan plan = BgmTableSites::Find(reinterpret_cast<const uint8_t*>(text), textBytes,
+		relocations, from);
 
 	LOG("BgmCeiling: %d field reference(s), %d table end(s), %d bound check(s), %d clear(s)",
 		static_cast<int>(plan.fields.size()), static_cast<int>(plan.ends.size()),

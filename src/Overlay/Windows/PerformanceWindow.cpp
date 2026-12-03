@@ -11,12 +11,16 @@
 #include "D3D9/Device/GraphicsWrapper.h"
 #include "Core/Config/Features.h"
 #include "D3D9/Device/PresentTuning.h"
+#include "D3D9/Device/RenderTargetPool.h"
 #include "D3D9/Device/ScaledTargets.h"
+#include "Game/Audio/SoundStatusCache.h"
+#include "Game/Engine/AsyncCgFree.h"
 #include "Game/Engine/Camera.h"
 #include "Game/Display/DisplaySync.h"
 #include "Game/Display/EngineQuality.h"
 #include "Game/Display/Improvements.h"
 #include "Game/Display/InternalResolution.h"
+#include "Game/Display/MenuFrameRate.h"
 #include "Game/Display/PotatoMode.h"
 #include "Game/Display/PotatoStage.h"
 #include "Game/Display/SceneLayer.h"
@@ -141,6 +145,63 @@ const Option kOptions[] = {
 		TrKey("The game changes the volume of every loaded sound one by one, and each change takes about 3 ms, "
 		"which freezes the picture. This hands those changes to a background thread. A sound that starts "
 		"right then can play at its old volume for a moment. Game default: off."),
+	},
+	{
+		&g_modVals.gameThreadPriority,
+		"GameThreadPriority",
+		TrKey("Boost game thread scheduling (MMCSS)"),
+		TrKey("Keeps the game thread from being preempted by background apps."),
+		TrKey("Registers the game's render thread with Windows Multimedia Class Scheduler (Games) so frame "
+		"deadlines are less likely to slip under CPU load. Default: on."),
+	},
+	{
+		&g_modVals.skipPostPresentSleep,
+		"SkipPostPresentSleep",
+		TrKey("Skip redundant post-frame sleeps"),
+		TrKey("Removes ~2 ms of jitter between Present and the next input read."),
+		TrKey("The engine calls Sleep(1) twice after Present even though its frame limiter already paces every "
+		"frame. Skipping them while the window is visible tightens frame pacing and DelayBias. Default: on."),
+	},
+	{
+		&g_modVals.hybridFrameWait,
+		"HybridFrameWait",
+		TrKey("Use a hybrid high-resolution frame wait"),
+		TrKey("Replaces the engine's 100% CPU busy-wait loop with a high-res timer and short final spin."),
+		TrKey("Uses a high-resolution Windows waitable timer until 1.5 ms before the frame deadline, then "
+		"finishes with a yielded spin loop for microsecond accuracy without burning a full CPU core. Default: on."),
+	},
+	{
+		&g_modVals.soundStatusCache,
+		"SoundStatusCache",
+		TrKey("Cache sound voice playback status"),
+		TrKey("Avoids DirectSound kernel lock stalls when sound effects start mid-match."),
+		TrKey("Tracks DirectSound Play and Stop calls so the engine's voice lookup does not hit DirectSound's "
+		"kernel lock on idle voices every time a sound effect plays. Default: on."),
+	},
+	{
+		&g_modVals.asyncCgFree,
+		"AsyncCgFree",
+		TrKey("Free sprite memory in the background"),
+		TrKey("Removes the ~80 ms freeze when leaving a match."),
+		TrKey("The game frees up to 6,000 sprite heap allocations one by one on the game thread at match exit. "
+		"This hands those frees to a background worker thread. Default: on."),
+	},
+	{
+		&g_modVals.renderTargetPool,
+		"RenderTargetPool",
+		TrKey("Reuse battle render targets"),
+		TrKey("Removes the ~130 ms freeze when entering a match or Training."),
+		TrKey("Keeps battle render targets and depth surfaces in a pool between matches instead of destroying "
+		"and recreating them every time a fight starts. Cleared automatically on device reset. Default: on."),
+	},
+	{
+		&g_modVals.menu120Fps,
+		"Menu120Fps",
+		TrKey("Run offline menus at 120 fps (experimental)"),
+		TrKey("Interpolates menu UI at 120 fps without 2x speed-up; matches and online stay at 60 fps."),
+		TrKey("Halves the menu frame period while scaling Pani (.pat) animation steps by 0.5x and keeping "
+		"directional auto-repeat at 60 Hz. Automatically locks back to 60 fps as soon as a match, replay, "
+		"or online mode begins. Keep the game's VSync off if your screen is 60 Hz. Default: off."),
 	},
 	{
 		&g_modVals.restoreFullscreenOptimizations,
@@ -676,6 +737,13 @@ bool PerformanceWindow::DrawOptions()
 		ImGui::Unindent();
 	}
 
+	if (g_modVals.menu120Fps)
+	{
+		ImGui::Indent();
+		Muted("Menu 120 fps: %s", MenuFrameRate::StatusText());
+		ImGui::Unindent();
+	}
+
 	return changed;
 }
 
@@ -893,6 +961,8 @@ void PerformanceWindow::DrawPerformanceTab()
 
 	ProcessTuning::Apply();
 	PumpWait::Apply();
+	if (!g_modVals.renderTargetPool)
+		RenderTargetPool::Flush();
 	Profiler::Reset();
 }
 
@@ -1246,6 +1316,14 @@ void PerformanceWindow::DrawScaledTargetsState()
 void PerformanceWindow::DrawDiagnostics()
 {
 	ImGui::SeparatorText(Tr("Diagnostics"));
+
+	Muted("MMCSS Games: %s", ProcessTuning::IsGameThreadBoosted() ? "active" : "off");
+	Muted("Sound status cache: %s", SoundStatusCache::StatusText());
+	Muted("Async sprite free: %s", AsyncCgFree::StatusText());
+	Muted("Render target pool: %s", RenderTargetPool::StatusText());
+	Muted("Menu frame rate: %s", MenuFrameRate::StatusText());
+
+	ImGui::Spacing();
 
 	if (ImGui::Button(TrLabel("Log camera diagnostic now")))
 		Camera::LogDiagnostic();

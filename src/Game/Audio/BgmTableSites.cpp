@@ -81,17 +81,23 @@ bool IsClear(const uint8_t* code, size_t field, const BgmTableSites::Table& stoc
 
 }
 
-BgmTableSites::Plan BgmTableSites::Find(const uint8_t* code, size_t size, const Table& stock)
+BgmTableSites::Plan BgmTableSites::Find(const uint8_t* code, size_t size, const std::vector<size_t>& relocations,
+	const Table& stock)
 {
 	Plan plan;
 
-	if (code == nullptr || size < sizeof(uint32_t))
+	if (code == nullptr || size < sizeof(uint32_t) || relocations.empty())
 		return plan;
 
 	const uint32_t end = stock.base + Bytes(stock);
 
-	for (size_t at = 0; at + sizeof(uint32_t) <= size; ++at)
+	// Restrict to PE base relocations: raw .text scans collide with instruction bytes under ASLR
+	// (base 0x00e60000 turns stock+0x20 into 70 52 6a 01 inside zlib inflate at +0x29de).
+	for (size_t at : relocations)
 	{
+		if (at + sizeof(uint32_t) > size)
+			continue;
+
 		const uint32_t value = Dword(code, at);
 
 		if (value >= stock.base && value < stock.base + stock.stride)

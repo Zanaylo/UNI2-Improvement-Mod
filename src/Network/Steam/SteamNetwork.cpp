@@ -89,6 +89,11 @@ bool SteamNetwork::IsReady()
 
 bool SteamNetwork::SendTo(uint64_t steamId, const void* data, int size)
 {
+	return SendReliableOnChannel(steamId, data, size, kChannel);
+}
+
+bool SteamNetwork::SendReliableOnChannel(uint64_t steamId, const void* data, int size, int channel)
+{
 	if (g_ready == 0 || steamId == 0 || data == nullptr || size <= 0)
 		return false;
 
@@ -101,7 +106,7 @@ bool SteamNetwork::SendTo(uint64_t steamId, const void* data, int size)
 
 	__try
 	{
-		sent = g_send(networking, steamId, data, static_cast<uint32_t>(size), kSendReliable, kChannel);
+		sent = g_send(networking, steamId, data, static_cast<uint32_t>(size), kSendReliable, channel);
 	}
 	__except (EXCEPTION_EXECUTE_HANDLER)
 	{

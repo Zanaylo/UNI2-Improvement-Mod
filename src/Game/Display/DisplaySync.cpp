@@ -8,6 +8,7 @@
 #include "Core/logger.h"
 #include "Core/utils.h"
 #include "Game/Display/DelayBias.h"
+#include "Game/Display/MenuFrameRate.h"
 #include "Game/Display/PhaseStats.h"
 #include "Game/Display/PresentPlanner.h"
 #include "Game/Display/ScanlineClock.h"
@@ -26,8 +27,15 @@ constexpr double kSlowestScanlineReadMs = 0.05;
 constexpr double kAnchorRetryEveryMs = 0.25;
 constexpr double kAnchorRetryStopsBeforeTargetMs = 2.0;
 constexpr double kBiasSafetyMs = 1.0;
+constexpr double kHybridSpinMarginMs = 1.5;
+constexpr double kMaxHybridWaitMs = 20.0;
 constexpr double kMillisecondsPerSecond = 1000.0;
+constexpr int64_t kHundredNsPerSecond = 10000000;
 constexpr int kWorkFramesPerBucket = 60;
+
+#ifndef CREATE_WAITABLE_TIMER_HIGH_RESOLUTION
+#define CREATE_WAITABLE_TIMER_HIGH_RESOLUTION 0x00000002
+#endif
 constexpr int kMonitorCheckFrames = 60;
 constexpr int kReopenAfterFailureFrames = 600;
 constexpr int kReportFrames = 600;
@@ -82,9 +90,12 @@ Readiness g_readiness = Readiness::Unchecked;
 State g_state = State::Off;
 GameLimiter g_game = {};
 bool g_armed = false;
+volatile LONG g_hybridWait = 0;
+volatile LONG g_halfPeriod = 0;
 bool g_needsAnchor = false;
 bool g_clockFailed = false;
 int64_t g_nextAnchorTry = 0;
+int64_t g_gamePeriodTicks = 0;
 int64_t g_framePeriodTicks = 0;
 int64_t g_plannedWindowStart = 0;
 FramePlan g_framePlan = {};
@@ -129,6 +140,60 @@ int64_t MsToTicks(double milliseconds)
 double TicksToMs(int64_t ticks)
 {
 	return static_cast<double>(ticks) * kMillisecondsPerSecond / Frequency();
+}
+
+HANDLE HybridTimer()
+{
+	static thread_local HANDLE timer = nullptr;
+
+	if (timer == nullptr)
+	{
+		timer = CreateWaitableTimerExW(nullptr, nullptr,
+			CREATE_WAITABLE_TIMER_MANUAL_RESET | CREATE_WAITABLE_TIMER_HIGH_RESOLUTION,
+			TIMER_ALL_ACCESS);
+	}
+
+	return timer;
+}
+
+void WaitTicksPrecisely(int64_t ticks)
+{
+	if (ticks <= 0)
+		return;
+
+	HANDLE const timer = HybridTimer();
+	if (timer == nullptr)
+	{
+		YieldProcessor();
+		return;
+	}
+
+	const int64_t freq = Frequency();
+	if (freq <= 0)
+		return;
+
+	LARGE_INTEGER due = {};
+	due.QuadPart = -(ticks * kHundredNsPerSecond / freq);
+	if (due.QuadPart >= 0)
+		return;
+
+	if (SetWaitableTimer(timer, &due, 0, nullptr, nullptr, FALSE))
+		WaitForSingleObject(timer, 25);
+}
+
+void HybridWaitUntil(int64_t deadline)
+{
+	const int64_t remaining = deadline - Now();
+	const int64_t spinMargin = MsToTicks(kHybridSpinMarginMs);
+	const int64_t maxWait = MsToTicks(kMaxHybridWaitMs);
+
+	if (remaining > spinMargin && remaining <= maxWait)
+	{
+		WaitTicksPrecisely(remaining - spinMargin);
+		return;
+	}
+
+	YieldProcessor();
 }
 
 ScanlineClock& Clock()
@@ -191,25 +256,61 @@ void PlanThisFrame()
 	const PresentPlanner::Plan plan = Planner().Next(now, deadline, g_framePeriodTicks, Clock().Grid());
 
 	if (plan.verdict == PresentPlanner::Verdict::OnSlot || plan.verdict == PresentPlanner::Verdict::Late)
-		*g_game.windowStart = plan.targetTicks - g_framePeriodTicks;
+	{
+		*g_game.windowStart = plan.targetTicks - g_gamePeriodTicks;
+	}
+	else if (g_framePeriodTicks < g_gamePeriodTicks)
+	{
+		const int64_t target = deadline > now ? deadline : now;
+		*g_game.windowStart = target - g_gamePeriodTicks;
+	}
 
 	g_plannedWindowStart = *g_game.windowStart;
 	g_framePlan = { true, plan, now };
 }
 
-void __cdecl OnWaitPass()
+void PaceHalfPeriodOnly()
 {
-	if (!g_armed)
+	if (!IsNewWait())
 		return;
 
-	if (IsNewWait())
+	const int64_t now = Now();
+	const int64_t deadline = *g_game.windowStart + g_framePeriodTicks;
+	const int64_t target = deadline > now ? deadline : now;
+	*g_game.windowStart = target - g_gamePeriodTicks;
+	g_plannedWindowStart = *g_game.windowStart;
+}
+
+void __cdecl OnWaitPass()
+{
+	if (g_armed)
 	{
-		PlanThisFrame();
+		if (IsNewWait())
+			PlanThisFrame();
+		else if (g_needsAnchor)
+			TakeAnchorWhenDue(Now());
+	}
+	else if (InterlockedCompareExchange(&g_halfPeriod, 0, 0) != 0 && g_gamePeriodTicks > 0)
+	{
+		PaceHalfPeriodOnly();
+	}
+
+	if (InterlockedCompareExchange(&g_hybridWait, 0, 0) == 0)
+		return;
+
+	if (g_armed && g_needsAnchor)
+	{
+		YieldProcessor();
 		return;
 	}
 
-	if (g_needsAnchor)
-		TakeAnchorWhenDue(Now());
+	if (g_gamePeriodTicks <= 0 || *g_game.frozenNow != 0 || *g_game.hasQpc == 0)
+	{
+		YieldProcessor();
+		return;
+	}
+
+	HybridWaitUntil(*g_game.windowStart + g_gamePeriodTicks);
 }
 
 bool LimiterIsMeasured()
@@ -249,13 +350,14 @@ bool LimiterIsMeasured()
 	return true;
 }
 
-bool ReadFramePeriod()
+bool ReadFramePeriod(bool halfPeriod)
 {
 	if (*g_game.hasQpc == 0 || *g_game.frozenNow != 0 || *g_game.periodSeconds <= 0.0f)
 		return false;
 
-	g_framePeriodTicks = static_cast<int64_t>(std::llround(*g_game.periodSeconds * Frequency()));
-	return true;
+	g_gamePeriodTicks = static_cast<int64_t>(std::llround(*g_game.periodSeconds * Frequency()));
+	g_framePeriodTicks = halfPeriod ? (g_gamePeriodTicks / 2) : g_gamePeriodTicks;
+	return g_framePeriodTicks > 0;
 }
 
 HWND GameWindow()
@@ -307,7 +409,16 @@ void Describe(State state)
 		sprintf_s(g_status, "Windows did not report where the screen is in its refresh.");
 		break;
 	case State::RateMismatch:
-		sprintf_s(g_status, "Your screen runs at %.2f Hz, which cannot show 60 frames evenly.", Clock().RefreshHz());
+		if (InterlockedCompareExchange(&g_halfPeriod, 0, 0) != 0)
+		{
+			sprintf_s(g_status, "Running 120 fps in menus on a %.2f Hz screen (locks to %.2f Hz in matches).",
+				Clock().RefreshHz(), Clock().RefreshHz());
+		}
+		else
+		{
+			sprintf_s(g_status, "Your screen runs at %.2f Hz, which cannot show 60 frames evenly.",
+				Clock().RefreshHz());
+		}
 		break;
 	case State::Locking:
 		if (!g_hasReport)
@@ -366,13 +477,13 @@ void InstallCallback()
 	LOG("DisplaySync: the frame wait now calls the mod on every pass");
 }
 
-void Stop(State state)
+void Stop(State state, bool keepCallback)
 {
 	g_armed = false;
 	g_releasedAt = 0;
 	Enter(state);
 
-	if (state == State::Off)
+	if (state == State::Off && !keepCallback)
 		RemoveCallback();
 }
 
@@ -482,6 +593,18 @@ int64_t SpinUntil(int64_t deadline)
 {
 	int64_t now = Now();
 
+	if (InterlockedCompareExchange(&g_hybridWait, 0, 0) != 0)
+	{
+		const int64_t spinMargin = MsToTicks(kHybridSpinMarginMs);
+		const int64_t remaining = deadline - now;
+
+		if (remaining > spinMargin && remaining <= MsToTicks(kMaxHybridWaitMs))
+		{
+			WaitTicksPrecisely(remaining - spinMargin);
+			now = Now();
+		}
+	}
+
 	while (now < deadline)
 	{
 		YieldProcessor();
@@ -495,32 +618,53 @@ int64_t SpinUntil(int64_t deadline)
 
 void DisplaySync::OnFrame()
 {
-	if (!g_modVals.displaySync || Compat::SafeMode())
+	const bool safe = !Compat::SafeMode();
+	const bool wantSync = g_modVals.displaySync && safe;
+	const bool wantHybrid = g_modVals.hybridFrameWait && safe;
+	const bool wantMenu120 = MenuFrameRate::IsActive120() && safe;
+	const bool needCallback = wantSync || wantHybrid || wantMenu120;
+
+	if (!needCallback)
 	{
-		Stop(State::Off);
+		InterlockedExchange(&g_hybridWait, 0);
+		InterlockedExchange(&g_halfPeriod, 0);
+		Stop(State::Off, false);
 		return;
 	}
 
 	if (!LimiterIsMeasured())
 	{
-		Stop(State::UnknownGameCode);
+		InterlockedExchange(&g_hybridWait, 0);
+		InterlockedExchange(&g_halfPeriod, 0);
+		Stop(wantSync ? State::UnknownGameCode : State::Off, false);
 		return;
 	}
 
-	if (!ReadFramePeriod())
+	if (!ReadFramePeriod(wantMenu120))
 	{
-		Stop(State::GameClockPaused);
+		InterlockedExchange(&g_hybridWait, 0);
+		InterlockedExchange(&g_halfPeriod, 0);
+		Stop(wantSync ? State::GameClockPaused : State::Off, false);
+		return;
+	}
+
+	InterlockedExchange(&g_hybridWait, wantHybrid ? 1 : 0);
+	InterlockedExchange(&g_halfPeriod, wantMenu120 ? 1 : 0);
+	InstallCallback();
+
+	if (!wantSync)
+	{
+		Stop(State::Off, true);
 		return;
 	}
 
 	if (!ClockIsOpen())
 	{
-		Stop(State::NoDisplayClock);
+		Stop(State::NoDisplayClock, wantHybrid || wantMenu120);
 		return;
 	}
 
 	Planner().SetLeadTicks(MsToTicks(g_modVals.displaySyncLeadMs));
-	InstallCallback();
 	CountFrame();
 	g_armed = true;
 }

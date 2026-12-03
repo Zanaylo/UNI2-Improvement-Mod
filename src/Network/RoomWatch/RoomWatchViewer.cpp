@@ -39,6 +39,7 @@ constexpr DWORD kReadyEveryMs = 500;
 constexpr DWORD kAckEveryMs = 500;
 constexpr DWORD kBarrierGraceMs = 2000;
 constexpr DWORD kEnterTimeoutMs = 45000;
+constexpr DWORD kAutoRejoinWindowMs = 12000;
 constexpr DWORD kMessageTtlMs = 5000;
 constexpr DWORD kAckTtlMs = 1000;
 
@@ -54,7 +55,10 @@ DWORD g_barrierSeenAt = 0;
 bool g_sessionSeen = false;
 bool g_endpointAdded = false;
 bool g_setupFinished = false;
+bool g_playerNamesApplied = false;
 int g_savedRemoteSide = 0;
+uint64_t g_playerSteamIds[2] = {};
+DWORD g_autoRejoinUntil = 0;
 RoomWatchWire::Accepted g_accepted = {};
 WatchOffers g_offers;
 char g_status[192] = "not watching";
@@ -98,9 +102,77 @@ void Stop(const char* status)
 
 	g_host = 0;
 	g_candidates.clear();
+	g_playerSteamIds[0] = 0;
+	g_playerSteamIds[1] = 0;
+	g_playerNamesApplied = false;
+	SpectatorStore::SetFeedOnly(false);
 	SpectatorStore::Hold(false);
 	SpectatorStore::SetActive(false);
 	Become(State::Idle, status);
+}
+
+bool IsIndividualSteamId(uint64_t id)
+{
+	return ((id >> 56) & 0xff) == 1 && ((id >> 52) & 0x0f) == 1;
+}
+
+uint64_t ReadRoomMemberSteamId(uint16_t member)
+{
+	if (member >= GameOffsets::kRoomMembers)
+		return 0;
+
+	uint64_t id = 0;
+	const uintptr_t rva = GameOffsets::kRoomMemberSteamIds +
+		static_cast<uintptr_t>(member) * GameOffsets::kRoomMemberNetStride;
+
+	if (!TryReadMemory(&id, reinterpret_cast<const void*>(RvaToAddress(rva)), sizeof(id)) || !IsIndividualSteamId(id))
+		return 0;
+
+	return id;
+}
+
+void CaptureSeatedPlayers()
+{
+	uint16_t order[2] = {};
+	TryReadMemory(order, reinterpret_cast<const void*>(RvaToAddress(GameOffsets::kRoomOrder)), sizeof(order));
+
+	g_playerSteamIds[0] = ReadRoomMemberSteamId(order[0]);
+	g_playerSteamIds[1] = ReadRoomMemberSteamId(order[1]);
+
+	NetLog::Write("room watch viewer: seated players order %u/%u -> %llu vs %llu",
+		static_cast<unsigned>(order[0]), static_cast<unsigned>(order[1]),
+		static_cast<unsigned long long>(g_playerSteamIds[0]),
+		static_cast<unsigned long long>(g_playerSteamIds[1]));
+}
+
+bool NeedsPlayerNames()
+{
+	if (!IsIndividualSteamId(g_playerSteamIds[0]))
+		return false;
+
+	uint64_t current = 0;
+	const uintptr_t addr = RvaToAddress(GameOffsets::kPlayerInfoObjects) + GameOffsets::kPlayerInfoSteamId;
+	return !TryReadMemory(&current, reinterpret_cast<const void*>(addr), sizeof(current)) ||
+		current != g_playerSteamIds[0];
+}
+
+void ApplyPlayerNames()
+{
+	for (int side = 0; side < 2; ++side)
+	{
+		if (!IsIndividualSteamId(g_playerSteamIds[side]))
+			continue;
+
+		const uintptr_t base = RvaToAddress(GameOffsets::kPlayerInfoObjects) +
+			static_cast<uintptr_t>(side) * GameOffsets::kPlayerInfoStride;
+		const int32_t present = 0;
+		const uint8_t hasId = 1;
+		const uint64_t steamId = g_playerSteamIds[side];
+
+		TryWriteMemory(reinterpret_cast<void*>(base + GameOffsets::kPlayerInfoAbsent), &present, sizeof(present));
+		TryWriteMemory(reinterpret_cast<void*>(base + GameOffsets::kPlayerInfoHasId), &hasId, sizeof(hasId));
+		TryWriteMemory(reinterpret_cast<void*>(base + GameOffsets::kPlayerInfoSteamId), &steamId, sizeof(steamId));
+	}
 }
 
 bool IsCandidate(uint64_t id)
@@ -249,6 +321,8 @@ void Enter(const RoomWatchWire::Accepted& accepted)
 	WriteGameInt(GameOffsets::kMatchSeedCounter, accepted.seed);
 	g_accepted = accepted;
 	g_setupFinished = false;
+	g_playerNamesApplied = false;
+	CaptureSeatedPlayers();
 
 	if (!TakeHostSides(accepted) || !JoinAsRoomSpectator() || !LeaveRoomScreenForBattle())
 	{
@@ -307,8 +381,14 @@ void OnAdded(uint64_t from, const uint8_t* data, int size)
 	memcpy(&added, data, sizeof(added));
 
 	g_endpointAdded = added.result == 0;
-	NetLog::Write("room watch viewer: the host %s this machine as a GGPO spectator (result %d, cursor %d)",
-		g_endpointAdded ? "added" : "could NOT add", added.result, added.cursor);
+
+	if (g_endpointAdded && added.cursor == -2)
+		SpectatorStore::SetFeedOnly(true);
+
+	NetLog::Write("room watch viewer: the host %s this machine as a %s spectator (result %d, cursor %d)",
+		g_endpointAdded ? "added" : "could NOT add",
+		(g_endpointAdded && added.cursor == -2) ? "confirmed-input" : "GGPO",
+		added.result, added.cursor);
 }
 
 void OnHistory(uint64_t from, const uint8_t* data, int size)
@@ -422,6 +502,7 @@ void FinishSetup()
 
 	const bool sides = ReturnToSpectatorSides();
 	const bool block = ApplyHostBlock(g_accepted);
+	ApplyPlayerNames();
 
 	LogRoomState(sides && block ? "back to spectator sides, the host's match block applied" :
 		"the spectator sides or the host's match block could not be written");
@@ -438,6 +519,8 @@ void Arrive(DWORD now)
 
 	if (link.backend == NetLink::Backend_Spectator && !link.synchronizing && g_endpointAdded)
 	{
+		ApplyPlayerNames();
+		g_playerNamesApplied = true;
 		Become(State::Watching, "watching the match in progress");
 		return;
 	}
@@ -457,6 +540,11 @@ void Follow(DWORD now)
 
 	if (link.backend == NetLink::Backend_Spectator)
 	{
+		if (!g_playerNamesApplied || NeedsPlayerNames())
+		{
+			ApplyPlayerNames();
+			g_playerNamesApplied = true;
+		}
 		g_sessionSeen = true;
 		return;
 	}
@@ -465,7 +553,28 @@ void Follow(DWORD now)
 		return;
 
 	LogRoomState("the spectator session ended");
+	g_autoRejoinUntil = now + kAutoRejoinWindowMs;
 	Stop("the match ended");
+}
+
+void MaybeAutoRejoin(DWORD now)
+{
+	if (g_autoRejoinUntil == 0)
+		return;
+
+	if (static_cast<int>(now - g_autoRejoinUntil) >= 0 || NetLink::Lobby() == 0 || !ModPresence::InRoom() ||
+		NetLink::Current().backend != NetLink::Backend_None || IsSeated())
+	{
+		g_autoRejoinUntil = 0;
+		return;
+	}
+
+	if (EntryBlocker() != nullptr || !RoomWatchViewer::MatchOnOffer())
+		return;
+
+	g_autoRejoinUntil = 0;
+	NetLog::Write("room watch viewer: another match is already running in this room, joining it");
+	RoomWatchViewer::WatchInProgress();
 }
 
 }
@@ -476,6 +585,9 @@ void RoomWatchViewer::Update()
 
 	switch (g_state)
 	{
+	case State::Idle:
+		MaybeAutoRejoin(now);
+		return;
 	case State::Asking:
 		Ask(now);
 		return;
@@ -566,6 +678,8 @@ bool RoomWatchViewer::WatchInProgress()
 
 void RoomWatchViewer::Leave()
 {
+	g_autoRejoinUntil = 0;
+
 	if (g_state == State::Idle)
 		return;
 

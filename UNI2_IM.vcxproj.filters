@@ -1107,6 +1107,12 @@
     <ClCompile Include="src\Network\TimeSyncTuning.cpp">
       <Filter>Network</Filter>
     </ClCompile>
+    <ClCompile Include="src\Network\BulkRle.cpp">
+      <Filter>Network</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Network\MatchConnectSpeed.cpp">
+      <Filter>Network</Filter>
+    </ClCompile>
     <ClCompile Include="src\Network\NetcodeChoice.cpp">
       <Filter>Network</Filter>
     </ClCompile>
@@ -1434,11 +1440,20 @@
     <ClCompile Include="src\Hooks\CompareTrampoline.cpp">
       <Filter>Hooks</Filter>
     </ClCompile>
+    <ClCompile Include="src\Hooks\BaseRelocations.cpp">
+      <Filter>Hooks</Filter>
+    </ClCompile>
     <ClCompile Include="src\Network\OnlineContext.cpp">
       <Filter>Network</Filter>
     </ClCompile>
+    <ClCompile Include="src\Game\Audio\SoundStatusCache.cpp">
+      <Filter>Game\Audio</Filter>
+    </ClCompile>
     <ClCompile Include="src\Game\Audio\SoundVolumeBackground.cpp">
       <Filter>Game\Audio</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Game\Engine\AsyncCgFree.cpp">
+      <Filter>Game\Engine</Filter>
     </ClCompile>
     <ClCompile Include="src\Game\Audio\SoundHolderGuard.cpp">
       <Filter>Game\Audio</Filter>
@@ -2106,6 +2121,9 @@
     <ClCompile Include="src\D3D9\Device\SceneScale.cpp">
       <Filter>D3D9\Device</Filter>
     </ClCompile>
+    <ClCompile Include="src\D3D9\Device\RenderTargetPool.cpp">
+      <Filter>D3D9\Device</Filter>
+    </ClCompile>
     <ClCompile Include="src\D3D9\Device\ScaledTargets.cpp">
       <Filter>D3D9\Device</Filter>
     </ClCompile>
@@ -2272,6 +2290,9 @@
       <Filter>Game\Display</Filter>
     </ClCompile>
     <ClCompile Include="src\Game\Display\DisplaySync.cpp">
+      <Filter>Game\Display</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Game\Display\MenuFrameRate.cpp">
       <Filter>Game\Display</Filter>
     </ClCompile>
     <ClCompile Include="src\Game\Display\DelayBias.cpp">
@@ -3446,6 +3467,12 @@
     <ClInclude Include="src\Network\TimeSyncTuning.h">
       <Filter>Network</Filter>
     </ClInclude>
+    <ClInclude Include="src\Network\BulkRle.h">
+      <Filter>Network</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Network\MatchConnectSpeed.h">
+      <Filter>Network</Filter>
+    </ClInclude>
     <ClInclude Include="src\Network\NetcodeChoice.h">
       <Filter>Network</Filter>
     </ClInclude>
@@ -3689,11 +3716,20 @@
     <ClInclude Include="src\Hooks\CompareTrampoline.h">
       <Filter>Hooks</Filter>
     </ClInclude>
+    <ClInclude Include="src\Hooks\BaseRelocations.h">
+      <Filter>Hooks</Filter>
+    </ClInclude>
     <ClInclude Include="src\Network\OnlineContext.h">
       <Filter>Network</Filter>
     </ClInclude>
+    <ClInclude Include="src\Game\Audio\SoundStatusCache.h">
+      <Filter>Game\Audio</Filter>
+    </ClInclude>
     <ClInclude Include="src\Game\Audio\SoundVolumeBackground.h">
       <Filter>Game\Audio</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Game\Engine\AsyncCgFree.h">
+      <Filter>Game\Engine</Filter>
     </ClInclude>
     <ClInclude Include="src\Game\Audio\SoundHolderGuard.h">
       <Filter>Game\Audio</Filter>
@@ -4364,6 +4400,9 @@
     <ClInclude Include="src\D3D9\Device\SceneScale.h">
       <Filter>D3D9\Device</Filter>
     </ClInclude>
+    <ClInclude Include="src\D3D9\Device\RenderTargetPool.h">
+      <Filter>D3D9\Device</Filter>
+    </ClInclude>
     <ClInclude Include="src\D3D9\Device\ScaledTargets.h">
       <Filter>D3D9\Device</Filter>
     </ClInclude>
@@ -4587,6 +4626,9 @@
       <Filter>Game\Display</Filter>
     </ClInclude>
     <ClInclude Include="src\Game\Display\DisplaySync.h">
+      <Filter>Game\Display</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Game\Display\MenuFrameRate.h">
       <Filter>Game\Display</Filter>
     </ClInclude>
     <ClInclude Include="src\Game\Display\DelayBias.h">

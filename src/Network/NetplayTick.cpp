@@ -8,6 +8,7 @@
 #include "Game/Engine/OnlineState.h"
 #include "Game/Lobby/OpponentLog.h"
 #include "Network/GgpoLogCapture.h"
+#include "Network/MatchConnectSpeed.h"
 #include "Network/ModHandshake.h"
 #include "Network/ModPresence.h"
 #include "Network/NetGate.h"
@@ -108,6 +109,7 @@ void NetplayTick::Update()
 
 	PublishPick();
 	ModHandshake::Update();
+	MatchConnectSpeed::OnFrame();
 	Spectate::Update();
 	RoomWatch::Update();
 	SpectatorCatchUp::Update();

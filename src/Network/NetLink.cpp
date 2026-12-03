@@ -43,6 +43,11 @@ Window g_window = {};
 
 DWORD g_syncStart = 0;
 bool g_blindLogged = false;
+NetLink::CustomSessionFn g_customProvider = nullptr;
+void* g_customProviderUser = nullptr;
+NetLink::ConfirmedFrameFn g_confirmedFrameFn = nullptr;
+NetLink::ReadConfirmedInputFn g_readConfirmedInputFn = nullptr;
+void* g_confirmedInputUser = nullptr;
 
 uint32_t ReadDword(uintptr_t address)
 {
@@ -189,6 +194,33 @@ NetLink::Snapshot Read(const NetLink::Snapshot& previous)
 
 	if (out.backend == NetLink::Backend_Spectator)
 		ReadSpectator(out.session, out);
+
+	if (out.backend == NetLink::Backend_Unknown && g_customProvider != nullptr)
+	{
+		NetLink::CustomSessionInfo info = {};
+
+		if (g_customProvider(out.session, info, g_customProviderUser))
+		{
+			out.backend = NetLink::Backend_Custom;
+			out.customSpectator = info.isSpectator;
+			out.layoutValid = true;
+			out.synchronizing = info.synchronizing;
+			out.players = info.players;
+			out.spectators = info.spectators;
+
+			if (info.peerId != 0)
+			{
+				out.hasPeer = true;
+				out.peer.id = info.peerId;
+				out.peer.state = info.peerState;
+				out.peer.ping = info.ping;
+				out.peer.kbps = info.kbps;
+				out.peer.pending = info.pending;
+				out.peer.localBehind = info.localBehind;
+				out.peer.remoteBehind = info.remoteBehind;
+			}
+		}
+	}
 
 	if (out.hasPeer)
 	{
@@ -360,6 +392,35 @@ void Summarise(const NetLink::Snapshot& snapshot)
 
 }
 
+void NetLink::SetCustomProvider(CustomSessionFn fn, void* user)
+{
+	g_customProvider = fn;
+	g_customProviderUser = user;
+}
+
+void NetLink::SetConfirmedInputProvider(ConfirmedFrameFn getConfirmed, ReadConfirmedInputFn readInput, void* user)
+{
+	g_confirmedFrameFn = getConfirmed;
+	g_readConfirmedInputFn = readInput;
+	g_confirmedInputUser = user;
+}
+
+int NetLink::CustomConfirmedFrame(uintptr_t session)
+{
+	if (g_confirmedFrameFn == nullptr || session == 0)
+		return -1;
+
+	return g_confirmedFrameFn(session, g_confirmedInputUser);
+}
+
+bool NetLink::ReadCustomConfirmedInput(uintptr_t session, int frame, uint8_t* out32)
+{
+	if (g_readConfirmedInputFn == nullptr || session == 0 || out32 == nullptr)
+		return false;
+
+	return g_readConfirmedInputFn(session, frame, out32, g_confirmedInputUser);
+}
+
 void NetLink::OnPresent(int64_t modMicros)
 {
 	LARGE_INTEGER now = {};
@@ -443,6 +504,9 @@ bool NetLink::InSession(const Snapshot& snapshot)
 	if (snapshot.backend == Backend_Players && (snapshot.hasPeer || !snapshot.layoutValid))
 		return true;
 
+	if (snapshot.backend == Backend_Custom && snapshot.hasPeer)
+		return true;
+
 	return snapshot.lastPeer != 0 && GetTickCount() - snapshot.peerSeenAt < kSessionHoldMs;
 }
 
@@ -484,6 +548,8 @@ const char* NetLink::BackendName(Backend backend)
 		return "players";
 	case Backend_Spectator:
 		return "spectator";
+	case Backend_Custom:
+		return "custom";
 	case Backend_Unknown:
 		return "unknown backend";
 	default:

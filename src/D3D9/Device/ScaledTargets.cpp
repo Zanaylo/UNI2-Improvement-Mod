@@ -2,6 +2,7 @@
 
 #include "Core/Config/interfaces.h"
 #include "Core/logger.h"
+#include "D3D9/Device/RenderTargetPool.h"
 #include "D3D9/Device/ScaledDeviceState.h"
 #include "D3D9/Device/TargetSizeMask.h"
 #include "Game/Display/InternalResolution.h"
@@ -221,9 +222,9 @@ void RememberTexture(IDirect3DTexture9* texture)
 
 	TargetSizeMask::Watch(texture);
 	TargetSizeMask::Watch(level);
+	ForgetOnRelease(texture);
 	Remember(level, texture);
 	level->Release();
-	ForgetOnRelease(texture);
 }
 
 void ReportRefusal(const char* what, HRESULT result)
@@ -241,7 +242,8 @@ HRESULT STDMETHODCALLTYPE HookedCreateTexture(IDirect3DDevice9* device, UINT wid
 
 	if (!renderTarget || !ShouldScale(width, height, format))
 	{
-		const HRESULT result = original(device, width, height, levels, usage, format, pool, texture, shared);
+		const HRESULT result = RenderTargetPool::AcquireTexture(original, device, width, height, levels, usage,
+			format, pool, texture, shared);
 
 		if (renderTarget && SUCCEEDED(result) && texture != nullptr && *texture != nullptr)
 		{
@@ -252,7 +254,8 @@ HRESULT STDMETHODCALLTYPE HookedCreateTexture(IDirect3DDevice9* device, UINT wid
 		return result;
 	}
 
-	const HRESULT scaled = original(device, g_width, g_height, levels, usage, format, pool, texture, shared);
+	const HRESULT scaled = RenderTargetPool::AcquireTexture(original, device, g_width, g_height, levels, usage,
+		format, pool, texture, shared);
 
 	if (SUCCEEDED(scaled) && texture != nullptr && *texture != nullptr)
 	{
@@ -264,16 +267,19 @@ HRESULT STDMETHODCALLTYPE HookedCreateTexture(IDirect3DDevice9* device, UINT wid
 	}
 
 	ReportRefusal("render target texture", scaled);
-	return original(device, width, height, levels, usage, format, pool, texture, shared);
+	return RenderTargetPool::AcquireTexture(original, device, width, height, levels, usage, format, pool,
+		texture, shared);
 }
 
-HRESULT CreateScaledSurface(const CreateSurface_t original, const char* what, IDirect3DDevice9* device,
-	UINT width, UINT height, D3DFORMAT format, D3DMULTISAMPLE_TYPE multisample, DWORD quality, BOOL flag,
-	IDirect3DSurface9** surface, HANDLE* shared)
+HRESULT CreateScaledSurface(const CreateSurface_t original, bool depthStencil, const char* what,
+	IDirect3DDevice9* device, UINT width, UINT height, D3DFORMAT format, D3DMULTISAMPLE_TYPE multisample,
+	DWORD quality, BOOL flag, IDirect3DSurface9** surface, HANDLE* shared)
 {
+	const auto acquire = depthStencil ? &RenderTargetPool::AcquireDepthStencil : &RenderTargetPool::AcquireRenderTarget;
+
 	if (!ShouldScale(width, height, format))
 	{
-		const HRESULT result = original(device, width, height, format, multisample, quality, flag, surface,
+		const HRESULT result = acquire(original, device, width, height, format, multisample, quality, flag, surface,
 			shared);
 
 		if (SUCCEEDED(result) && surface != nullptr)
@@ -290,14 +296,14 @@ HRESULT CreateScaledSurface(const CreateSurface_t original, const char* what, ID
 		actualQuality = 0;
 	}
 
-	const HRESULT scaled = original(device, g_width, g_height, format, actualMultisample, actualQuality,
+	const HRESULT scaled = acquire(original, device, g_width, g_height, format, actualMultisample, actualQuality,
 		flag, surface, shared);
 
 	if (SUCCEEDED(scaled) && surface != nullptr && *surface != nullptr)
 	{
 		TargetSizeMask::Watch(*surface);
-		Remember(*surface, nullptr);
 		ForgetOnRelease(*surface);
+		Remember(*surface, nullptr);
 		LOG("[InternalResolution] %s format %d multisample %d created at %ux%u (0x%p)", what,
 			static_cast<int>(format), static_cast<int>(actualMultisample), g_width, g_height,
 			static_cast<void*>(*surface));
@@ -305,14 +311,14 @@ HRESULT CreateScaledSurface(const CreateSurface_t original, const char* what, ID
 	}
 
 	ReportRefusal(what, scaled);
-	return original(device, width, height, format, multisample, quality, flag, surface, shared);
+	return acquire(original, device, width, height, format, multisample, quality, flag, surface, shared);
 }
 
 HRESULT STDMETHODCALLTYPE HookedCreateRenderTarget(IDirect3DDevice9* device, UINT width, UINT height,
 	D3DFORMAT format, D3DMULTISAMPLE_TYPE multisample, DWORD quality, BOOL lockable,
 	IDirect3DSurface9** surface, HANDLE* shared)
 {
-	return CreateScaledSurface(g_createRenderTargetHook.Original(), "render target", device, width, height,
+	return CreateScaledSurface(g_createRenderTargetHook.Original(), false, "render target", device, width, height,
 		format, multisample, quality, lockable, surface, shared);
 }
 
@@ -320,7 +326,7 @@ HRESULT STDMETHODCALLTYPE HookedCreateDepthStencilSurface(IDirect3DDevice9* devi
 	UINT height, D3DFORMAT format, D3DMULTISAMPLE_TYPE multisample, DWORD quality, BOOL discard,
 	IDirect3DSurface9** surface, HANDLE* shared)
 {
-	return CreateScaledSurface(g_createDepthStencilHook.Original(), "depth stencil", device, width, height,
+	return CreateScaledSurface(g_createDepthStencilHook.Original(), true, "depth stencil", device, width, height,
 		format, multisample, quality, discard, surface, shared);
 }
 
@@ -376,19 +382,19 @@ void ScaledTargets::Attach(IDirect3DDevice9* device)
 	g_attached = true;
 	ChooseSize();
 
+	void** const vtable = *reinterpret_cast<void***>(device);
+
+	Hook(vtable, kCreateTextureIndex, g_createTextureHook, &HookedCreateTexture);
+	Hook(vtable, kCreateRenderTargetIndex, g_createRenderTargetHook, &HookedCreateRenderTarget);
+	Hook(vtable, kCreateDepthStencilSurfaceIndex, g_createDepthStencilHook, &HookedCreateDepthStencilSurface);
+
 	if (!g_active)
 	{
 		snprintf(g_status, sizeof(g_status), "off, the scene is drawn at 1280x720");
 		return;
 	}
 
-	void** const vtable = *reinterpret_cast<void***>(device);
-
-	Hook(vtable, kCreateTextureIndex, g_createTextureHook, &HookedCreateTexture);
-	Hook(vtable, kCreateRenderTargetIndex, g_createRenderTargetHook, &HookedCreateRenderTarget);
-	Hook(vtable, kCreateDepthStencilSurfaceIndex, g_createDepthStencilHook, &HookedCreateDepthStencilSurface);
 	Hook(vtable, kSetRenderTargetIndex, g_setRenderTargetHook, &HookedSetRenderTarget);
-
 	ScaledDeviceState::Attach(device);
 
 	LOG("[InternalResolution] the scene targets will be created at %ux%u", g_width, g_height);

@@ -3,7 +3,7 @@
 #include <cstddef>
 #include <cstdint>
 
-#define UNI2_ADDON_API_VERSION 2u
+#define UNI2_ADDON_API_VERSION 4u
 #define UNI2_ADDON_INIT_EXPORT "UNI2_AddonInit"
 #define UNI2_ADDON_SHUTDOWN_EXPORT "UNI2_AddonShutdown"
 
@@ -42,6 +42,25 @@ struct Uni2GameResult
 	const uint8_t* record;
 	size_t recordSize;
 };
+
+struct Uni2NetSessionStatus
+{
+	uint64_t peerSteamId;
+	uint32_t peerState;
+	int32_t players;
+	int32_t spectators;
+	int32_t pingMs;
+	int32_t kbpsSent;
+	int32_t pendingOutput;
+	int32_t localFramesBehind;
+	int32_t remoteFramesBehind;
+	bool synchronizing;
+	bool isSpectator;
+};
+
+typedef bool (__stdcall* Uni2QueryNetSessionFn)(uintptr_t sessionPtr, Uni2NetSessionStatus* outStatus, void* user);
+typedef int (__stdcall* Uni2GetConfirmedFrameFn)(uintptr_t sessionPtr, void* user);
+typedef bool (__stdcall* Uni2ReadConfirmedInputFn)(uintptr_t sessionPtr, int frame, uint8_t* out32, void* user);
 
 struct Uni2AddonHost
 {
@@ -122,6 +141,23 @@ struct Uni2AddonHost
 	int (__stdcall* configGetInt)(const char* section, const char* key, int fallback);
 	void (__stdcall* configSetString)(const char* section, const char* key, const char* value);
 	void (__stdcall* configSetInt)(const char* section, const char* key, int value);
+
+	void (__stdcall* registerNetSessionProvider)(Uni2QueryNetSessionFn cb, void* user);
+	bool (__stdcall* isSpectatorStoreHeld)();
+	void (__stdcall* registerConfirmedInputProvider)(
+		Uni2GetConfirmedFrameFn getConfirmed,
+		Uni2ReadConfirmedInputFn readInput,
+		void* user);
+
+	int (__stdcall* getRawScene)();
+	bool (__stdcall* getLobbyMemberData)(uint64_t steamId, const char* key, char* outBuf, size_t outSize);
+	void (__stdcall* getNetplaySummary)(
+		int* outBackend,
+		bool* outSynchronizing,
+		int* outPeerState,
+		int* outSpectators,
+		bool* outInRoom,
+		int* outRoomSize);
 };
 
 typedef bool (__stdcall* Uni2AddonInitFn)(const Uni2AddonHost* host, const char* addonDir);

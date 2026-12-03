@@ -5,10 +5,12 @@
 #include "Core/logger.h"
 #include "Core/utils.h"
 #include "Game/Engine/GameOffsets.h"
+#include "Hooks/BaseRelocations.h"
 #include "Hooks/CompareTrampoline.h"
 
 #include <Windows.h>
 
+#include <algorithm>
 #include <cstdio>
 #include <cstring>
 #include <vector>
@@ -105,16 +107,25 @@ bool Poke(void* at, const void* bytes, size_t size)
 	return WriteCodeBytes(at, bytes, size);
 }
 
-void Sites(uint32_t wanted, std::vector<uint8_t*>& out)
+void Sites(uint32_t wanted, const std::vector<size_t>& relocations, std::vector<uint8_t*>& out)
 {
-	for (size_t at = 0; at + sizeof(wanted) <= g_textBytes; ++at)
+	// Restrict to PE base relocations so ASLR bases cannot collide with unrelated instruction bytes.
+	for (size_t at : relocations)
 	{
-		if (memcmp(g_text + at, &wanted, sizeof(wanted)) == 0)
+		if (at + sizeof(wanted) <= g_textBytes && memcmp(g_text + at, &wanted, sizeof(wanted)) == 0)
 			out.push_back(g_text + at);
 	}
 }
 
-bool Holds(const uint8_t* at, const uint32_t* wanted, int count)
+bool ContainsSite(const std::vector<uint8_t*>& sites, const uint8_t* low, const uint8_t* high)
+{
+	const auto it = std::lower_bound(sites.begin(), sites.end(), low);
+
+	return it != sites.end() && *it + sizeof(uint32_t) <= high;
+}
+
+bool Holds(const uint8_t* at, const std::vector<uint8_t*>& tableSites,
+	const std::vector<uint8_t*>& listSites)
 {
 	const uint8_t* const floor = at - g_text > static_cast<ptrdiff_t>(kFunctionWindow)
 		? at - kFunctionWindow : g_text;
@@ -133,16 +144,7 @@ bool Holds(const uint8_t* at, const uint32_t* wanted, int count)
 	while (high < roof && !(high[0] == kInt3 && high[1] == kInt3 && high[2] == kInt3))
 		++high;
 
-	for (const uint8_t* scan = low; scan + sizeof(uint32_t) <= high; ++scan)
-	{
-		for (int i = 0; i < count; ++i)
-		{
-			if (memcmp(scan, &wanted[i], sizeof(uint32_t)) == 0)
-				return true;
-		}
-	}
-
-	return false;
+	return ContainsSite(tableSites, low, high) || ContainsSite(listSites, low, high);
 }
 
 bool Decoded(uint8_t* at, Bound& out)
@@ -153,13 +155,14 @@ bool Decoded(uint8_t* at, Bound& out)
 	return out.counted == kBelowCount || out.counted == kAtCount;
 }
 
-void Bounds(const uint32_t* arrays, int count, std::vector<Bound>& out)
+void Bounds(const std::vector<uint8_t*>& tableSites, const std::vector<uint8_t*>& listSites,
+	std::vector<Bound>& out)
 {
 	for (size_t at = 0; at + CompareTrampoline::kLongestSite <= g_textBytes; ++at)
 	{
 		Bound bound = {};
 
-		if (!Decoded(g_text + at, bound) || !Holds(g_text + at, arrays, count))
+		if (!Decoded(g_text + at, bound) || !Holds(g_text + at, tableSites, listSites))
 			continue;
 
 		out.push_back(bound);
@@ -489,15 +492,23 @@ bool BgCeiling::Initialize()
 		return false;
 	}
 
-	const uint32_t arrays[2] = { static_cast<uint32_t>(table), static_cast<uint32_t>(list) };
+	std::vector<size_t> relocations;
+
+	if (!BaseRelocations::InRange(GetGameBaseAddress(), GetGameModuleSize(),
+		reinterpret_cast<uintptr_t>(g_text), g_textBytes, relocations))
+	{
+		strncpy_s(g_status, "the game's relocation table could not be read", _TRUNCATE);
+		LOG("BgCeiling: %s", g_status);
+		return false;
+	}
 
 	std::vector<uint8_t*> tableSites;
 	std::vector<uint8_t*> listSites;
-	Sites(arrays[0], tableSites);
-	Sites(arrays[1], listSites);
+	Sites(static_cast<uint32_t>(table), relocations, tableSites);
+	Sites(static_cast<uint32_t>(list), relocations, listSites);
 
 	std::vector<Bound> bounds;
-	Bounds(arrays, 2, bounds);
+	Bounds(tableSites, listSites, bounds);
 
 	std::vector<std::vector<Cell> > cells;
 	Cells(listSites, cells);

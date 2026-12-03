@@ -694,3 +694,19 @@ const char* SpectateHost::StatusText()
 {
 	return g_status;
 }
+
+int SpectateHost::WatchingCount()
+{
+	int count = 0;
+
+	AcquireSRWLockShared(&g_lock);
+
+	for (const Viewer& viewer : g_viewers)
+	{
+		if (viewer.state == Viewer_Accepted && viewer.watching)
+			++count;
+	}
+
+	ReleaseSRWLockShared(&g_lock);
+	return count;
+}

@@ -15,9 +15,17 @@ namespace {
 
 typedef int(__fastcall* PollFn)(void*, void*, int, int);
 typedef int(__fastcall* SyncInputFn)(void*, void*, void*, int, int*);
+typedef void(__cdecl* OnEventFn)(void*);
 
 constexpr int kDepth = 65536;
 constexpr int kRingSlots = GameOffsets::kSpectatorInputSlots;
+constexpr int kFeedStartFrames = 8;
+
+struct SpectatorEvent
+{
+	int32_t code;
+	int32_t values[7];
+};
 
 static_assert(sizeof(InputStore::Slot) == GameOffsets::kSpectatorInputBytes, "a store slot is one GGPO input");
 
@@ -28,6 +36,7 @@ InputStore g_store(kDepth);
 int g_firstLive = HistoryPlan::kUnknownFrame;
 bool g_active = false;
 bool g_held = false;
+bool g_feedOnly = false;
 
 int ReadInt(uintptr_t address)
 {
@@ -78,17 +87,59 @@ void CopyRing(uintptr_t backend)
 	}
 }
 
-int __fastcall HookedPoll(void* backend, void* edx, int first, int second)
+bool FireSpectatorEvent(uintptr_t backend, int code)
 {
-	const int result = g_pollHook.Original()(backend, edx, first, second);
-	CopyRing(reinterpret_cast<uintptr_t>(backend));
+	const OnEventFn onEvent = reinterpret_cast<OnEventFn>(static_cast<uintptr_t>(
+		static_cast<uint32_t>(ReadInt(backend + GameOffsets::kSpectatorOnEvent))));
 
-	return result;
+	if (!IsAddressInGameModule(reinterpret_cast<uintptr_t>(onEvent)))
+		return false;
+
+	SpectatorEvent event = {};
+	event.code = code;
+
+	__try
+	{
+		onEvent(&event);
+	}
+	__except (EXCEPTION_EXECUTE_HANDLER)
+	{
+		return false;
+	}
+
+	return true;
 }
 
 bool IsSynchronizing(uintptr_t backend)
 {
 	return *reinterpret_cast<const uint8_t*>(backend + GameOffsets::kSpectatorSynchronizing) != 0;
+}
+
+int __fastcall HookedPoll(void* backend, void* edx, int first, int second)
+{
+	const uintptr_t addr = reinterpret_cast<uintptr_t>(backend);
+
+	if (g_feedOnly)
+	{
+		if (IsSynchronizing(addr) && g_store.ReadyFrom(0) >= kFeedStartFrames)
+		{
+			FireSpectatorEvent(addr, GameOffsets::kGgpoEventSynchronized);
+			FireSpectatorEvent(addr, GameOffsets::kGgpoEventRunning);
+			const uint8_t cleared = 0;
+			TryWriteMemory(reinterpret_cast<void*>(addr + GameOffsets::kSpectatorSynchronizing), &cleared, sizeof(cleared));
+			const uint32_t running = GameOffsets::kGgpoStateRunning;
+			TryWriteMemory(reinterpret_cast<void*>(addr + GameOffsets::kGgpoSpectatorHostEndpoint +
+				GameOffsets::kGgpoEndpointState), &running, sizeof(running));
+			NetLog::Write("spectator store: feed-only mode running with %d buffered frame(s)", g_store.ReadyFrom(0));
+		}
+
+		return 0;
+	}
+
+	const int result = g_pollHook.Original()(backend, edx, first, second);
+	CopyRing(addr);
+
+	return result;
 }
 
 int __fastcall HookedSyncInput(void* self, void* edx, void* values, int size, int* flags)
@@ -103,6 +154,8 @@ int __fastcall HookedSyncInput(void* self, void* edx, void* values, int size, in
 
 	if (g_store.Read(next, slot))
 		*RingSlot(backend, next) = slot;
+	else if (g_feedOnly)
+		return GameOffsets::kGgpoNotReady;
 
 	return g_syncInputHook.Original()(self, edx, values, size, flags);
 }
@@ -132,6 +185,7 @@ bool SpectatorStore::SetActive(bool active)
 		g_pollHook.SetEnabled(false);
 		g_syncInputHook.SetEnabled(false);
 		g_active = false;
+		g_feedOnly = false;
 		NetLog::Write("spectator store parked");
 		return true;
 	}
@@ -159,6 +213,7 @@ void SpectatorStore::Reset()
 {
 	g_store.Reset();
 	g_firstLive = HistoryPlan::kUnknownFrame;
+	g_feedOnly = false;
 }
 
 void SpectatorStore::StartAt(int frame)
@@ -175,6 +230,16 @@ void SpectatorStore::Hold(bool held)
 bool SpectatorStore::IsHeld()
 {
 	return g_held;
+}
+
+void SpectatorStore::SetFeedOnly(bool feedOnly)
+{
+	g_feedOnly = feedOnly;
+}
+
+bool SpectatorStore::IsFeedOnly()
+{
+	return g_feedOnly;
 }
 
 void SpectatorStore::StoreHistory(int first, int count, int bytes, const uint8_t* data)
