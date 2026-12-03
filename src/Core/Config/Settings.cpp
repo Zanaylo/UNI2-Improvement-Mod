@@ -390,6 +390,10 @@ void Settings::ApplySettings()
 	g_modVals.hideHudKey = GetVirtualKeyFromName(g_settings.hideHudKey);
 	g_modVals.hideFightersKey = GetVirtualKeyFromName(g_settings.hideFightersKey);
 	g_modVals.restartGameKey = GetVirtualKeyFromName(g_settings.restartGameKey);
+	g_modVals.saveStateKey = GetVirtualKeyFromName(g_settings.saveStateKey);
+	g_modVals.loadStateKey = GetVirtualKeyFromName(g_settings.loadStateKey);
+	g_modVals.nextSaveSlotKey = GetVirtualKeyFromName(g_settings.nextSaveSlotKey);
+	g_modVals.prevSaveSlotKey = GetVirtualKeyFromName(g_settings.prevSaveSlotKey);
 	g_modVals.freezeFrameKey = GetVirtualKeyFromName(g_settings.freezeFrameKey);
 	g_modVals.stepForwardKey = GetVirtualKeyFromName(g_settings.stepForwardKey);
 	g_modVals.nextPaletteKey = GetVirtualKeyFromName(g_settings.nextPaletteKey);

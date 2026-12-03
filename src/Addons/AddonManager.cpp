@@ -918,12 +918,10 @@ void AddonManager::ReloadLua()
 		return;
 
 	LuaHost::UnloadAll();
+	Discover(Root());
 
 	for (Record& record : g_records)
 	{
-		if (!record.manifest.IsLua())
-			continue;
-
 		record.error.clear();
 
 		if (!record.enabled)
@@ -932,13 +930,28 @@ void AddonManager::ReloadLua()
 			continue;
 		}
 
-		record.loaded = LuaHost::LoadAddon(record.manifest.id, record.manifest.name, record.folder,
-			record.manifest.entry, record.error);
+		const bool nativeLoaded = std::any_of(g_nativePlugins.begin(), g_nativePlugins.end(),
+			[&record](const NativePlugin& plugin)
+			{
+				return TextList::SameNoCase(plugin.id, record.manifest.id);
+			});
 
-		if (record.loaded)
-			LOG("Addons: reloaded %s", record.manifest.name.c_str());
-		else
-			LOG_ERROR("Addons: failed to reload %s: %s", record.manifest.name.c_str(), record.error.c_str());
+		if ((record.manifest.IsNative() && !nativeLoaded) || !record.manifest.modules.empty())
+			g_needsRestart = true;
+
+		if (record.manifest.IsLua())
+		{
+			record.loaded = LuaHost::LoadAddon(record.manifest.id, record.manifest.name, record.folder,
+				record.manifest.entry, record.error);
+
+			if (record.loaded)
+				LOG("Addons: reloaded %s", record.manifest.name.c_str());
+			else
+				LOG_ERROR("Addons: failed to reload %s: %s", record.manifest.name.c_str(), record.error.c_str());
+			continue;
+		}
+
+		record.loaded = nativeLoaded;
 	}
 }
 

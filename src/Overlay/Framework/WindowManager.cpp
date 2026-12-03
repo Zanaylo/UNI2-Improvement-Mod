@@ -45,6 +45,7 @@
 #include "Training/Meter/FrameMeter.h"
 #include "Training/FrameStepper.h"
 #include "Training/Meter/InputLagMeter.h"
+#include "Training/SaveStates/TrainingSaveStates.h"
 #include "Web/UpdateCheck.h"
 
 #include <backends/imgui_impl_dx9.h>
@@ -548,6 +549,70 @@ void WindowManager::AnnouncePatch()
 		NotificationBar::Add("%s", patch.c_str());
 }
 
+static void HandleSaveStateHotkeys()
+{
+	static_assert(Hotkeys::kSaveSlotCount == TrainingSaveStates::kSlotCount,
+		"Hotkeys::kSaveSlotCount must match TrainingSaveStates::kSlotCount");
+
+	if (Standby::IsOn() || !TrainingSaveStates::IsAvailable())
+		return;
+
+	if (Hotkeys::Pressed(Hotkeys::Action_SaveState))
+	{
+		const int slot = TrainingSaveStates::SelectedSlot();
+		if (TrainingSaveStates::SaveSlotDirect(slot))
+			NotificationBar::Add("Save state: saved to Slot %d", slot + 1);
+	}
+
+	if (Hotkeys::Pressed(Hotkeys::Action_LoadState))
+	{
+		const int slot = TrainingSaveStates::SelectedSlot();
+		if (TrainingSaveStates::LoadSlotDirect(slot))
+			NotificationBar::Add("Save state: loaded Slot %d", slot + 1);
+		else
+			NotificationBar::Add("Save state: Slot %d is empty", slot + 1);
+	}
+
+	if (Hotkeys::Pressed(Hotkeys::Action_NextSaveSlot))
+	{
+		const int next = (TrainingSaveStates::SelectedSlot() + 1) % TrainingSaveStates::kSlotCount;
+		TrainingSaveStates::SelectSlot(next);
+		NotificationBar::Add("Save state: Slot %d selected (%s)", next + 1,
+			TrainingSaveStates::HasSlot(next) ? "Saved" : "Empty");
+	}
+
+	if (Hotkeys::Pressed(Hotkeys::Action_PrevSaveSlot))
+	{
+		const int prev = (TrainingSaveStates::SelectedSlot() + TrainingSaveStates::kSlotCount - 1)
+			% TrainingSaveStates::kSlotCount;
+		TrainingSaveStates::SelectSlot(prev);
+		NotificationBar::Add("Save state: Slot %d selected (%s)", prev + 1,
+			TrainingSaveStates::HasSlot(prev) ? "Saved" : "Empty");
+	}
+
+	for (int slot = 0; slot < TrainingSaveStates::kSlotCount; ++slot)
+	{
+		if (Hotkeys::SaveSlotActionPressed(Hotkeys::SaveSlotAction_Save, slot))
+		{
+			if (TrainingSaveStates::SaveSlotDirect(slot))
+				NotificationBar::Add("Save state: saved to Slot %d", slot + 1);
+		}
+		else if (Hotkeys::SaveSlotActionPressed(Hotkeys::SaveSlotAction_Load, slot))
+		{
+			if (TrainingSaveStates::LoadSlotDirect(slot))
+				NotificationBar::Add("Save state: loaded Slot %d", slot + 1);
+			else
+				NotificationBar::Add("Save state: Slot %d is empty", slot + 1);
+		}
+		else if (Hotkeys::SaveSlotActionPressed(Hotkeys::SaveSlotAction_Select, slot))
+		{
+			TrainingSaveStates::SelectSlot(slot);
+			NotificationBar::Add("Save state: Slot %d selected (%s)", slot + 1,
+				TrainingSaveStates::HasSlot(slot) ? "Saved" : "Empty");
+		}
+	}
+}
+
 void WindowManager::HandleHotkeys()
 {
 	if (m_container == nullptr)
@@ -557,13 +622,6 @@ void WindowManager::HandleHotkeys()
 
 	if (IsLoggerOpen() && ButtonIsDown(g_modVals.toggleOverlayKey))
 		m_togglePolled = true;
-
-	if (IsHotkeyHeld(VK_CONTROL) && IsHotkeyPressed(VK_F1))
-	{
-		IWindow* debug = m_container->GetWindow(WindowType_Debug);
-		if (debug != nullptr)
-			debug->Toggle();
-	}
 
 	Hotkeys::Poll();
 
@@ -581,6 +639,8 @@ void WindowManager::HandleHotkeys()
 
 	if (Standby::IsOn())
 		return;
+
+	HandleSaveStateHotkeys();
 
 	if (Hotkeys::Pressed(Hotkeys::Action_FreezeFrame))
 		FrameStepper::TogglePaused();

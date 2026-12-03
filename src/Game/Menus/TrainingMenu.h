@@ -2,6 +2,8 @@
 
 #include "Game/Menus/MenuInput.h"
 
+#include <cstdint>
+
 namespace TrainingMenu
 {
 	constexpr int kNoValue = -1;
@@ -52,12 +54,16 @@ namespace TrainingMenu
 	};
 
 	bool Install(IClient* client);
+	bool RegisterPage(IClient* client);
 
 	void OpenModal(IModal* modal);
+	bool CloseWithAction(int actionId);
 	void RequestReloadFromGlobals();
 
 	int GetValue(int id);
 	bool SetValue(int id, int value);
+	bool SetItemColour(int id, uint32_t colour);
+	bool SetItemWord(int id, const char* word);
 
 	bool IsActive();
 	bool IsHeld();

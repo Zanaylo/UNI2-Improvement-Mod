@@ -133,6 +133,7 @@
     <ClCompile Include="src\Addons\AddonUpdateCheck.cpp" />
     <ClCompile Include="src\ModLoader\AddonCatalog.cpp" />
     <ClCompile Include="src\ModLoader\AddonReleaseFetch.cpp" />
+    <ClCompile Include="src\ModLoader\RepoList.cpp" />
     <ClCompile Include="src\Addons\LuaHost.cpp" />
     <ClCompile Include="src\Addons\LuaBindingsCore.cpp" />
     <ClCompile Include="src\Addons\LuaBindingsUi.cpp" />
@@ -449,6 +450,7 @@
     <ClCompile Include="src\Network\GameWinner.cpp" />
     <ClCompile Include="src\Network\GameResults.cpp" />
     <ClCompile Include="src\Game\Replays\ReplayRescue.cpp" />
+    <ClCompile Include="src\Game\Replays\CompactReplay.cpp" />
     <ClCompile Include="src\Game\Replays\ReplayRecord.cpp" />
     <ClCompile Include="src\Game\Replays\ReplayPatchPlan.cpp" />
     <ClCompile Include="src\Game\Replays\ReplayNames.cpp" />
@@ -733,6 +735,7 @@
     <ClCompile Include="src\Overlay\Windows\FrameMeterLegendWindow.cpp" />
     <ClCompile Include="src\Overlay\Guides\FrameMeterLegend.cpp" />
     <ClCompile Include="src\Overlay\Native\GuideScreen.cpp" />
+    <ClCompile Include="src\Overlay\Native\SaveStateMenuItems.cpp" />
     <ClCompile Include="src\Overlay\Native\TrainingMenuItems.cpp" />
     <ClCompile Include="src\Overlay\Native\DisplaySettingsItems.cpp" />
     <ClCompile Include="src\Overlay\Native\HudOpacityItems.cpp" />
@@ -885,6 +888,8 @@
     <ClCompile Include="src\Training\Setups\SetupCodec.cpp" />
     <ClCompile Include="src\Training\Setups\SetupList.cpp" />
     <ClCompile Include="src\Training\Setups\SetupStore.cpp" />
+    <ClCompile Include="src\Training\SaveStates\SaveStateBlob.cpp" />
+    <ClCompile Include="src\Training\SaveStates\TrainingSaveStates.cpp" />
     <ClCompile Include="src\Training\Setups\TrainingSetups.cpp" />
     <ClCompile Include="src\Overlay\Panels\TrainingSetupsPanel.cpp" />
     <ClCompile Include="src\Overlay\Windows\NativePaletteWindow.cpp" />
@@ -1208,6 +1213,7 @@
     <ClInclude Include="src\Network\GameWinner.h" />
     <ClInclude Include="src\Network\GameResults.h" />
     <ClInclude Include="src\Game\Replays\ReplayRescue.h" />
+    <ClInclude Include="src\Game\Replays\CompactReplay.h" />
     <ClInclude Include="src\Game\Replays\ReplayRecord.h" />
     <ClInclude Include="src\Game\Replays\ReplayPatchPlan.h" />
     <ClInclude Include="src\Game\Replays\ReplayNames.h" />
@@ -1460,6 +1466,7 @@
     <ClInclude Include="src\Overlay\Guides\FrameMeterLegend.h" />
     <ClInclude Include="src\Overlay\Guides\GuideContent.h" />
     <ClInclude Include="src\Overlay\Native\GuideScreen.h" />
+    <ClInclude Include="src\Overlay\Native\SaveStateMenuItems.h" />
     <ClInclude Include="src\Overlay\Native\TrainingMenuItems.h" />
     <ClInclude Include="src\Overlay\Native\DisplaySettingsItems.h" />
     <ClInclude Include="src\Overlay\Native\HudOpacityItems.h" />
@@ -1643,6 +1650,8 @@
     <ClInclude Include="src\Training\Setups\SetupCodec.h" />
     <ClInclude Include="src\Training\Setups\SetupList.h" />
     <ClInclude Include="src\Training\Setups\SetupStore.h" />
+    <ClInclude Include="src\Training\SaveStates\SaveStateBlob.h" />
+    <ClInclude Include="src\Training\SaveStates\TrainingSaveStates.h" />
     <ClInclude Include="src\Training\Setups\TrainingSetups.h" />
     <ClInclude Include="src\Overlay\Panels\TrainingSetupsPanel.h" />
     <ClInclude Include="src\Overlay\Framework\DropRouting.h" />

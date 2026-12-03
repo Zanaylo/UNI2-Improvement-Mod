@@ -1,7 +1,10 @@
 #include "Addons/LuaHost.h"
 
+#include "Addons/AddonSettings.h"
 #include "Addons/LuaRml.h"
 #include "Addons/LuaSockets.h"
+#include "Core/Config/IniStore.h"
+#include "Core/Config/Settings.h"
 #include "Core/logger.h"
 #include "Game/Engine/SceneWatch.h"
 #include "Overlay/Framework/DropRouter.h"
@@ -12,7 +15,10 @@
 #include <imgui.h>
 
 #include <cfloat>
+#include <cmath>
 #include <condition_variable>
+#include <cstdlib>
+#include <cstring>
 #include <deque>
 #include <memory>
 #include <mutex>
@@ -21,6 +27,91 @@
 namespace {
 
 constexpr char kInstanceKey[] = "uni2_addon_instance";
+constexpr char kMissingPosSentinel[] = "\x01__UNI2_UNSET__\x01";
+
+bool ReadSavedInt(const char* section, const char* key, const std::string& iniPath, int& outValue)
+{
+	char buffer[64] = {};
+	Ini::GetString(section, key, kMissingPosSentinel, buffer, sizeof(buffer), iniPath.c_str());
+
+	if (strcmp(buffer, kMissingPosSentinel) == 0 || buffer[0] == '\0')
+		return false;
+
+	char* end = nullptr;
+	const long parsed = strtol(buffer, &end, 10);
+
+	if (end == buffer || *end != '\0')
+		return false;
+
+	outValue = static_cast<int>(parsed);
+	return true;
+}
+
+void LoadWindowPosition(const std::string& addonId, LuaHost::AddonWindow& window)
+{
+	if (window.posLoaded)
+		return;
+
+	window.posLoaded = true;
+	const std::string section = AddonSettings::SectionName(addonId);
+	const std::string keyX = "Window." + window.id + ".X";
+	const std::string keyY = "Window." + window.id + ".Y";
+	const std::string iniPath = Settings::GetIniPath();
+
+	int x = 0;
+	int y = 0;
+
+	if (!ReadSavedInt(section.c_str(), keyX.c_str(), iniPath, x) ||
+		!ReadSavedInt(section.c_str(), keyY.c_str(), iniPath, y))
+	{
+		return;
+	}
+
+	window.posX = static_cast<float>(x);
+	window.posY = static_cast<float>(y);
+	window.persistedPosX = x;
+	window.persistedPosY = y;
+	window.hasSavedPos = true;
+	window.hasPersistedPos = true;
+}
+
+void SaveWindowPosition(const std::string& addonId, LuaHost::AddonWindow& window)
+{
+	if (!window.hasSavedPos)
+		return;
+
+	const int x = static_cast<int>(std::lround(window.posX));
+	const int y = static_cast<int>(std::lround(window.posY));
+
+	if (window.hasPersistedPos && window.persistedPosX == x && window.persistedPosY == y)
+		return;
+
+	const std::string section = AddonSettings::SectionName(addonId);
+	const std::string keyX = "Window." + window.id + ".X";
+	const std::string keyY = "Window." + window.id + ".Y";
+
+	Settings::SaveInt(section.c_str(), keyX.c_str(), x);
+	Settings::SaveInt(section.c_str(), keyY.c_str(), y);
+	window.persistedPosX = x;
+	window.persistedPosY = y;
+	window.hasPersistedPos = true;
+}
+
+float ClampWindowCoord(float value, float displayExtent, float windowExtent)
+{
+	if (displayExtent <= 64.0f)
+		return value;
+
+	const float maxCoord = displayExtent > windowExtent ? (displayExtent - windowExtent) : 0.0f;
+
+	if (value < 0.0f)
+		return 0.0f;
+
+	if (value > maxCoord)
+		return maxCoord;
+
+	return value;
+}
 
 struct HttpJob
 {
@@ -377,7 +468,16 @@ void LuaHost::OnOverlay()
 		for (AddonWindow& window : instance->windows)
 		{
 			if (!window.open)
+			{
+				if (window.wasOpen)
+				{
+					SaveWindowPosition(instance->id, window);
+					window.wasOpen = false;
+				}
 				continue;
+			}
+
+			LoadWindowPosition(instance->id, window);
 
 			const float rawMaxW = window.maxWidth > 0.0f ? Ui::Scaled(window.maxWidth) : capW;
 			const float rawMaxH = window.maxHeight > 0.0f ? Ui::Scaled(window.maxHeight) : capH;
@@ -399,18 +499,39 @@ void LuaHost::OnOverlay()
 			ImGui::SetNextWindowSize(ImVec2(initW, initH), ImGuiCond_FirstUseEver);
 			ImGui::SetNextWindowSizeConstraints(ImVec2(minW, minH), ImVec2(maxW, maxH));
 
-			if (display.x > initW && display.y > initH)
+			if (window.hasSavedPos)
+			{
+				const float x = ClampWindowCoord(window.posX, display.x, minW);
+				const float y = ClampWindowCoord(window.posY, display.y, minH);
+				ImGui::SetNextWindowPos(ImVec2(x, y), ImGuiCond_Appearing);
+			}
+			else if (display.x > initW && display.y > initH)
 			{
 				ImGui::SetNextWindowPos(ImVec2((display.x - initW) * 0.5f, (display.y - initH) * 0.5f),
 					ImGuiCond_FirstUseEver);
 			}
 
 			const std::string label = window.title + "##addon_" + instance->id + "_" + window.id;
+			const bool visible = ImGui::Begin(label.c_str(), &window.open);
+			const ImVec2 pos = ImGui::GetWindowPos();
+			window.posX = pos.x;
+			window.posY = pos.y;
+			window.hasSavedPos = true;
 
-			if (ImGui::Begin(label.c_str(), &window.open))
+			if (visible)
 				CallNoArgs(*instance, window.drawRef, "ui");
 
 			ImGui::End();
+
+			if (!window.open)
+			{
+				SaveWindowPosition(instance->id, window);
+				window.wasOpen = false;
+			}
+			else
+			{
+				window.wasOpen = true;
+			}
 		}
 	}
 }
@@ -510,6 +631,12 @@ void LuaHost::UnloadAll()
 
 	for (std::unique_ptr<Instance>& instance : g_instances)
 	{
+		for (AddonWindow& window : instance->windows)
+		{
+			if (window.hasSavedPos)
+				SaveWindowPosition(instance->id, window);
+		}
+
 		for (int ref : instance->shutdownCallbacks)
 			CallNoArgs(*instance, ref, "shutdown");
 

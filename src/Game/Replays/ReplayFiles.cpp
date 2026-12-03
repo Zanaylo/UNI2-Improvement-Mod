@@ -8,6 +8,7 @@
 #include "Game/Battle/GameRestart.h"
 #include "Game/Engine/SceneWatch.h"
 #include "Game/Engine/GameState.h"
+#include "Game/Replays/CompactReplay.h"
 #include "Game/Replays/ReplayArchive.h"
 #include "Game/Replays/ReplayNames.h"
 #include "Game/Replays/ReplayPatchPlan.h"
@@ -978,6 +979,12 @@ bool ReplayFiles::ReadRecordFile(const std::string& path, std::vector<uint8_t>& 
 	{
 		outError = "that file could not be read";
 		return false;
+	}
+
+	if (CompactReplay::IsCompact(blob.data(), blob.size()))
+	{
+		const CompactReplay::UnpackOptions defaults = {};
+		return CompactReplay::UnpackToRecord(blob.data(), blob.size(), defaults, out, &outError);
 	}
 
 	FileHeader header = {};

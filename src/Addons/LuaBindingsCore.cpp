@@ -17,6 +17,7 @@
 #include "Game/Engine/OnlineState.h"
 #include "Game/Engine/SceneWatch.h"
 #include "Game/Lobby/RoomAutomation.h"
+#include "Game/Replays/CompactReplay.h"
 #include "Game/Replays/ReplayFiles.h"
 #include "Game/Tables/CharaTables.h"
 #include "Network/NetLink.h"
@@ -773,6 +774,118 @@ int LuaReplayRequestPlayback(lua_State* L)
 	return 2;
 }
 
+int LuaReplayIsCompact(lua_State* L)
+{
+	size_t length = 0;
+	const char* const data = luaL_checklstring(L, 1, &length);
+	const bool compact = CompactReplay::IsCompact(reinterpret_cast<const uint8_t*>(data), length);
+	lua_pushboolean(L, compact ? 1 : 0);
+	return 1;
+}
+
+int LuaReplayPackCompact(lua_State* L)
+{
+	size_t length = 0;
+	const char* const data = luaL_checklstring(L, 1, &length);
+
+	std::vector<uint8_t> compact;
+	std::string error;
+
+	if (!CompactReplay::PackFromRecord(reinterpret_cast<const uint8_t*>(data), length, compact, &error))
+	{
+		lua_pushnil(L);
+		lua_pushstring(L, error.c_str());
+		return 2;
+	}
+
+	lua_pushlstring(L, reinterpret_cast<const char*>(compact.data()), compact.size());
+	return 1;
+}
+
+int LuaReplayUnpackCompact(lua_State* L)
+{
+	size_t length = 0;
+	const char* const data = luaL_checklstring(L, 1, &length);
+
+	CompactReplay::UnpackOptions options = {};
+
+	if (lua_istable(L, 2))
+	{
+		lua_getfield(L, 2, "stage");
+		if (lua_isinteger(L, -1))
+			options.stage = static_cast<uint32_t>(lua_tointeger(L, -1));
+		lua_pop(L, 1);
+
+		lua_getfield(L, 2, "bgm");
+		if (lua_isinteger(L, -1))
+			options.bgm = static_cast<uint32_t>(lua_tointeger(L, -1));
+		lua_pop(L, 1);
+
+		lua_getfield(L, 2, "color_0");
+		if (lua_isinteger(L, -1))
+			options.color[0] = static_cast<uint32_t>(lua_tointeger(L, -1));
+		lua_pop(L, 1);
+
+		lua_getfield(L, 2, "color_1");
+		if (lua_isinteger(L, -1))
+			options.color[1] = static_cast<uint32_t>(lua_tointeger(L, -1));
+		lua_pop(L, 1);
+
+		lua_getfield(L, 2, "winner");
+		if (lua_isinteger(L, -1))
+			options.winner = static_cast<int32_t>(lua_tointeger(L, -1));
+		lua_pop(L, 1);
+	}
+
+	std::vector<uint8_t> record;
+	std::string error;
+
+	if (!CompactReplay::UnpackToRecord(reinterpret_cast<const uint8_t*>(data), length, options, record, &error))
+	{
+		lua_pushnil(L);
+		lua_pushstring(L, error.c_str());
+		return 2;
+	}
+
+	lua_pushlstring(L, reinterpret_cast<const char*>(record.data()), record.size());
+	return 1;
+}
+
+int LuaReplayInspectCompact(lua_State* L)
+{
+	size_t length = 0;
+	const char* const data = luaL_checklstring(L, 1, &length);
+
+	CompactReplay::Info info = {};
+	std::string error;
+
+	if (!CompactReplay::Inspect(reinterpret_cast<const uint8_t*>(data), length, info, &error))
+	{
+		lua_pushnil(L);
+		lua_pushstring(L, error.c_str());
+		return 2;
+	}
+
+	lua_newtable(L);
+	lua_pushinteger(L, info.formatVersion);
+	lua_setfield(L, -2, "format_version");
+	lua_pushinteger(L, info.recordVersion);
+	lua_setfield(L, -2, "record_version");
+	lua_pushinteger(L, info.chara[0]);
+	lua_setfield(L, -2, "chara_0");
+	lua_pushinteger(L, info.chara[1]);
+	lua_setfield(L, -2, "chara_1");
+	lua_pushinteger(L, info.roundCount);
+	lua_setfield(L, -2, "rounds");
+	lua_pushinteger(L, static_cast<lua_Integer>(info.totalFrames));
+	lua_setfield(L, -2, "total_frames");
+	lua_pushinteger(L, static_cast<lua_Integer>(info.inputEvents[0]));
+	lua_setfield(L, -2, "input_events_0");
+	lua_pushinteger(L, static_cast<lua_Integer>(info.inputEvents[1]));
+	lua_setfield(L, -2, "input_events_1");
+	return 1;
+}
+
 int LuaHttpRequest(lua_State* L)
 {
 	LuaHost::Instance* const owner = LuaHost::InstanceOf(L);
@@ -1250,6 +1363,10 @@ void LuaHost::RegisterCoreBindings(lua_State* L)
 		{ "describe_header", LuaReplayDescribeHeader },
 		{ "matchup_of", LuaReplayMatchupOf },
 		{ "request_playback", LuaReplayRequestPlayback },
+		{ "is_compact", LuaReplayIsCompact },
+		{ "pack_compact", LuaReplayPackCompact },
+		{ "unpack_compact", LuaReplayUnpackCompact },
+		{ "inspect_compact", LuaReplayInspectCompact },
 		{ nullptr, nullptr }
 	};
 

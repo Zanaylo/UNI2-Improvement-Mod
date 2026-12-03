@@ -37,6 +37,7 @@
 namespace {
 
 constexpr int kFunctionRow = Hotkeys::Action_Count;
+constexpr int kSaveSlotRowBase = kFunctionRow + 1;
 
 int g_bindCapture = -1;
 bool g_bindPad = false;
@@ -56,6 +57,7 @@ void DrawKeybindsTab();
 void CaptureBind();
 void DrawFunctionBinds();
 void DrawBindRow(Hotkeys::Action action);
+void DrawSaveSlotBinds();
 void DrawBindConflicts();
 
 void DrawBackgroundKeyboard()
@@ -405,26 +407,27 @@ void DrawKeybindsTab()
 
 	DrawFunctionBinds();
 
-	if (!ImGui::BeginTable("##keybinds", 4,
+	if (ImGui::BeginTable("##keybinds", 4,
 		ImGuiTableFlags_Borders | ImGuiTableFlags_RowBg | ImGuiTableFlags_SizingStretchProp))
 	{
-		return;
+		ImGui::TableSetupColumn(Tr("What"));
+		ImGui::TableSetupColumn(Tr("Key"));
+		ImGui::TableSetupColumn(Tr("Pad"));
+		ImGui::TableSetupColumn("");
+		ImGui::TableHeadersRow();
+
+		for (int i = 0; i < Hotkeys::Action_Count; ++i)
+			DrawBindRow(static_cast<Hotkeys::Action>(i));
+
+		ImGui::EndTable();
 	}
 
-	ImGui::TableSetupColumn(Tr("What"));
-	ImGui::TableSetupColumn(Tr("Key"));
-	ImGui::TableSetupColumn(Tr("Pad"));
-	ImGui::TableSetupColumn("");
-	ImGui::TableHeadersRow();
+	DrawSaveSlotBinds();
 
-	for (int i = 0; i < Hotkeys::Action_Count; ++i)
-		DrawBindRow(static_cast<Hotkeys::Action>(i));
-
-	ImGui::EndTable();
-
+	ImGui::Spacing();
 	if (g_bindCapture >= 0)
-		ImGui::TextDisabled("%s", g_bindPad ? "Press a pad button, or Escape to cancel."
-			: "Press the key you want, or Escape to cancel.");
+		ImGui::TextDisabled("%s", g_bindPad ? Tr("Press a pad button, or Escape to cancel.")
+			: Tr("Press the key you want, or Escape to cancel."));
 	else
 		ImGui::TextDisabled(Tr("Saved to UNI2_IM.ini as soon as something is bound."));
 
@@ -433,8 +436,6 @@ void DrawKeybindsTab()
 
 void CaptureBind()
 {
-	const Hotkeys::Action action = static_cast<Hotkeys::Action>(g_bindCapture);
-
 	if (!g_bindPad)
 		KeyboardCapture::SetKeyCaptureActive(true);
 
@@ -455,8 +456,8 @@ void CaptureBind()
 
 		if (g_bindCapture == kFunctionRow)
 			Hotkeys::SetFunctionButton(button);
-		else
-			Hotkeys::SetPadButton(action, button);
+		else if (g_bindCapture >= 0 && g_bindCapture < Hotkeys::Action_Count)
+			Hotkeys::SetPadButton(static_cast<Hotkeys::Action>(g_bindCapture), button);
 
 		SetBindCapture(-1, false);
 		return;
@@ -475,9 +476,22 @@ void CaptureBind()
 	if (IsModifierKey(pressed))
 		return;
 
-	const bool ctrlHeld = (GetAsyncKeyState(VK_CONTROL) & 0x8000) != 0;
+	if (g_bindCapture >= kSaveSlotRowBase && g_bindCapture < kSaveSlotRowBase + Hotkeys::kSaveSlotCount)
+	{
+		Hotkeys::SetSaveSlotKey(g_bindCapture - kSaveSlotRowBase, pressed);
+		SetBindCapture(-1, false);
+		return;
+	}
 
-	Hotkeys::SetKey(action, pressed, Hotkeys::GetKeyNeedsFunction(action), ctrlHeld);
+	if (g_bindCapture >= 0 && g_bindCapture < Hotkeys::Action_Count)
+	{
+		const Hotkeys::Action action = static_cast<Hotkeys::Action>(g_bindCapture);
+		const bool ctrlHeld = (GetAsyncKeyState(VK_CONTROL) & 0x8000) != 0;
+		const bool shiftHeld = (GetAsyncKeyState(VK_SHIFT) & 0x8000) != 0;
+
+		Hotkeys::SetKey(action, pressed, Hotkeys::GetKeyNeedsFunction(action), ctrlHeld, shiftHeld);
+	}
+
 	SetBindCapture(-1, false);
 }
 
@@ -494,20 +508,20 @@ void DrawFunctionBinds()
 
 	ImGui::PushID("function");
 
-	if (ImGui::SmallButton(keyCapturing ? "Cancel" : "Change key"))
+	if (ImGui::SmallButton(keyCapturing ? TrLabel("Cancel") : TrLabel("Change key")))
 		SetBindCapture(keyCapturing ? -1 : kFunctionRow, false);
 
 	ImGui::SameLine();
-	ImGui::TextUnformatted(keyCapturing ? "press a key"
-		: (key != 0 ? GetNameFromVirtualKey(key) : "none"));
+	ImGui::TextUnformatted(keyCapturing ? Tr("press a key")
+		: (key != 0 ? GetNameFromVirtualKey(key) : Tr("none")));
 
 	ImGui::SameLine();
 
-	if (ImGui::SmallButton(padCapturing ? "Cancel##pad" : "Change button"))
+	if (ImGui::SmallButton(padCapturing ? TrLabel("Cancel##pad") : TrLabel("Change button")))
 		SetBindCapture(padCapturing ? -1 : kFunctionRow, true);
 
 	ImGui::SameLine();
-	ImGui::TextUnformatted(padCapturing ? "press a button"
+	ImGui::TextUnformatted(padCapturing ? Tr("press a button")
 		: PadInput::GetButtonName(Hotkeys::GetFunctionButton()));
 
 	ImGui::SameLine();
@@ -528,74 +542,288 @@ void DrawBindRow(Hotkeys::Action action)
 
 	ImGui::TableNextRow();
 	ImGui::TableNextColumn();
-	ImGui::TextUnformatted(Hotkeys::GetLabel(action));
+	ImGui::TextUnformatted(Tr(Hotkeys::GetLabel(action)));
 
 	ImGui::TableNextColumn();
 	ImGui::PushID(Hotkeys::GetSettingKey(action));
 
-	ImGui::TextUnformatted(keyCapturing ? "press a key"
-		: (key != 0 ? GetNameFromVirtualKey(key) : "none"));
+	ImGui::TextUnformatted(keyCapturing ? Tr("press a key")
+		: (key != 0 ? GetNameFromVirtualKey(key) : Tr("none")));
 
 	ImGui::SameLine();
 
 	bool needsFunction = Hotkeys::GetKeyNeedsFunction(action);
 	bool needsCtrl = Hotkeys::GetKeyNeedsCtrl(action);
+	bool needsShift = Hotkeys::GetKeyNeedsShift(action);
 
 	if (ImGui::Checkbox(TrLabel("Fn"), &needsFunction))
-		Hotkeys::SetKey(action, key, needsFunction, needsCtrl);
+		Hotkeys::SetKey(action, key, needsFunction, needsCtrl, needsShift);
 
 	ImGui::SameLine();
 
 	if (ImGui::Checkbox(TrLabel("Ctrl"), &needsCtrl))
-		Hotkeys::SetKey(action, key, needsFunction, needsCtrl);
+		Hotkeys::SetKey(action, key, needsFunction, needsCtrl, needsShift);
+
+	ImGui::SameLine();
+
+	if (ImGui::Checkbox(TrLabel("Shift"), &needsShift))
+		Hotkeys::SetKey(action, key, needsFunction, needsCtrl, needsShift);
 
 	ImGui::TableNextColumn();
-	ImGui::TextUnformatted(padCapturing ? "press a button"
+	ImGui::TextUnformatted(padCapturing ? Tr("press a button")
 		: PadInput::GetButtonName(Hotkeys::GetPadButton(action)));
 
 	ImGui::TableNextColumn();
 
-	if (ImGui::SmallButton(keyCapturing ? "Cancel" : "Key"))
+	if (ImGui::SmallButton(keyCapturing ? TrLabel("Cancel") : TrLabel("Key")))
 		SetBindCapture(keyCapturing ? -1 : action, false);
 
 	ImGui::SameLine();
 
-	if (ImGui::SmallButton(padCapturing ? "Cancel##pad" : "Pad"))
+	if (ImGui::SmallButton(padCapturing ? TrLabel("Cancel##pad") : TrLabel("Pad")))
 		SetBindCapture(padCapturing ? -1 : action, true);
 
 	ImGui::SameLine();
 
 	if (ImGui::SmallButton(TrLabel("Clear")))
 	{
-		Hotkeys::SetKey(action, 0, false, false);
+		Hotkeys::SetKey(action, 0, false, false, false);
 		Hotkeys::SetPadButton(action, PadInput::kNone);
 	}
 
 	ImGui::PopID();
 }
 
+void DrawSaveSlotCell(int slot)
+{
+	const int captureId = kSaveSlotRowBase + slot;
+	const bool capturing = g_bindCapture == captureId && !g_bindPad;
+	const int key = Hotkeys::GetSaveSlotKey(slot);
+
+	ImGui::PushID(captureId);
+
+	ImGui::TableNextColumn();
+	ImGui::Text(Tr("Slot %d"), slot + 1);
+
+	ImGui::TableNextColumn();
+	ImGui::TextUnformatted(capturing ? Tr("press a key")
+		: (key != 0 ? GetNameFromVirtualKey(key) : Tr("none")));
+
+	ImGui::TableNextColumn();
+	if (ImGui::SmallButton(capturing ? TrLabel("Cancel") : TrLabel("Key")))
+		SetBindCapture(capturing ? -1 : captureId, false);
+
+	ImGui::SameLine();
+	if (ImGui::SmallButton(TrLabel("Clear")))
+		Hotkeys::SetSaveSlotKey(slot, 0);
+
+	ImGui::PopID();
+}
+
+void DrawSaveSlotBinds()
+{
+	ImGui::Spacing();
+	ImGui::Separator();
+	ImGui::Spacing();
+
+	ImGui::TextUnformatted(Tr("Save state slots (Training)"));
+	ImGui::TextDisabled(Tr("Combine modifiers with a slot key to select, save or load directly."));
+
+	if (ImGui::BeginTable("##saveslot_mods", 3,
+		ImGuiTableFlags_Borders | ImGuiTableFlags_RowBg | ImGuiTableFlags_SizingStretchProp))
+	{
+		ImGui::TableSetupColumn(Tr("Action"));
+		ImGui::TableSetupColumn(Tr("Modifiers"));
+		ImGui::TableSetupColumn(Tr("Example"));
+		ImGui::TableHeadersRow();
+
+		const int exampleKey = Hotkeys::GetSaveSlotKey(0);
+
+		for (int i = 0; i < Hotkeys::SaveSlotAction_Count; ++i)
+		{
+			const Hotkeys::SaveSlotAction action = static_cast<Hotkeys::SaveSlotAction>(i);
+			bool enabled = Hotkeys::GetSaveSlotActionEnabled(action);
+			unsigned mods = Hotkeys::GetSaveSlotActionMods(action);
+
+			bool useFn = (mods & Hotkeys::Mod_Fn) != 0;
+			bool useCtrl = (mods & Hotkeys::Mod_Ctrl) != 0;
+			bool useShift = (mods & Hotkeys::Mod_Shift) != 0;
+			bool useAlt = (mods & Hotkeys::Mod_Alt) != 0;
+
+			ImGui::TableNextRow();
+			ImGui::PushID(Hotkeys::GetSaveSlotActionSettingKey(action));
+
+			ImGui::TableNextColumn();
+			ImGui::TextUnformatted(Tr(Hotkeys::GetSaveSlotActionLabel(action)));
+
+			ImGui::TableNextColumn();
+			bool changed = ImGui::Checkbox(TrLabel("On"), &enabled);
+
+			ImGui::SameLine();
+			ImGui::BeginDisabled(!enabled);
+			changed |= ImGui::Checkbox(TrLabel("Fn"), &useFn);
+			ImGui::SameLine();
+			changed |= ImGui::Checkbox(TrLabel("Ctrl"), &useCtrl);
+			ImGui::SameLine();
+			changed |= ImGui::Checkbox(TrLabel("Shift"), &useShift);
+			ImGui::SameLine();
+			changed |= ImGui::Checkbox(TrLabel("Alt"), &useAlt);
+			ImGui::EndDisabled();
+
+			if (changed)
+			{
+				unsigned nextMods = Hotkeys::Mod_None;
+				if (useFn) nextMods |= Hotkeys::Mod_Fn;
+				if (useCtrl) nextMods |= Hotkeys::Mod_Ctrl;
+				if (useShift) nextMods |= Hotkeys::Mod_Shift;
+				if (useAlt) nextMods |= Hotkeys::Mod_Alt;
+				Hotkeys::SetSaveSlotAction(action, enabled, nextMods);
+				mods = Hotkeys::GetSaveSlotActionMods(action);
+			}
+
+			ImGui::TableNextColumn();
+			if (!enabled)
+			{
+				ImGui::TextDisabled("%s", Tr("Off"));
+			}
+			else
+			{
+				char example[48] = {};
+				Hotkeys::FormatShortcut(exampleKey, mods, example, sizeof(example));
+				ImGui::TextUnformatted(example);
+			}
+
+			ImGui::PopID();
+		}
+
+		ImGui::EndTable();
+	}
+
+	ImGui::Spacing();
+	ImGui::TextUnformatted(Tr("Slot keys"));
+	ImGui::SameLine();
+	if (ImGui::SmallButton("F1-F10"))
+		Hotkeys::ApplySaveSlotPreset(Hotkeys::SaveSlotPreset_FKeys);
+	ImGui::SameLine();
+	if (ImGui::SmallButton("1-0"))
+		Hotkeys::ApplySaveSlotPreset(Hotkeys::SaveSlotPreset_Digits);
+	ImGui::SameLine();
+	if (ImGui::SmallButton("Num1-Num0"))
+		Hotkeys::ApplySaveSlotPreset(Hotkeys::SaveSlotPreset_Numpad);
+	ImGui::SameLine();
+	if (ImGui::SmallButton(TrLabel("Clear all")))
+		Hotkeys::ApplySaveSlotPreset(Hotkeys::SaveSlotPreset_Clear);
+
+	if (ImGui::BeginTable("##saveslot_keys", 6,
+		ImGuiTableFlags_Borders | ImGuiTableFlags_RowBg | ImGuiTableFlags_SizingStretchProp))
+	{
+		const int half = Hotkeys::kSaveSlotCount / 2;
+		for (int row = 0; row < half; ++row)
+		{
+			ImGui::TableNextRow();
+			DrawSaveSlotCell(row);
+			DrawSaveSlotCell(row + half);
+		}
+		ImGui::EndTable();
+	}
+}
+
 void DrawBindConflicts()
 {
+	const ImVec4 warnColour(0.95f, 0.55f, 0.45f, 1.0f);
+
+	auto actionMods = [](Hotkeys::Action action) -> unsigned
+	{
+		unsigned mods = Hotkeys::Mod_None;
+		if (Hotkeys::GetKeyNeedsFunction(action)) mods |= Hotkeys::Mod_Fn;
+		if (Hotkeys::GetKeyNeedsCtrl(action)) mods |= Hotkeys::Mod_Ctrl;
+		if (Hotkeys::GetKeyNeedsShift(action)) mods |= Hotkeys::Mod_Shift;
+		return mods;
+	};
+
 	for (int i = 0; i < Hotkeys::Action_Count; ++i)
 	{
 		const Hotkeys::Action mine = static_cast<Hotkeys::Action>(i);
+		const int myKey = Hotkeys::GetKey(mine);
+		if (myKey == 0)
+			continue;
+
+		const unsigned myMods = actionMods(mine);
 
 		for (int k = i + 1; k < Hotkeys::Action_Count; ++k)
 		{
 			const Hotkeys::Action theirs = static_cast<Hotkeys::Action>(k);
-
-			if (Hotkeys::GetKey(mine) == 0 || Hotkeys::GetKey(mine) != Hotkeys::GetKey(theirs))
+			if (Hotkeys::GetKey(theirs) != myKey || actionMods(theirs) != myMods)
 				continue;
 
-			if (Hotkeys::GetKeyNeedsFunction(mine) != Hotkeys::GetKeyNeedsFunction(theirs) ||
-				Hotkeys::GetKeyNeedsCtrl(mine) != Hotkeys::GetKeyNeedsCtrl(theirs))
+			char shortcut[48] = {};
+			Hotkeys::FormatShortcut(myKey, myMods, shortcut, sizeof(shortcut));
+			ImGui::TextColored(warnColour, Tr("%s and %s are both %s."),
+				Tr(Hotkeys::GetLabel(mine)), Tr(Hotkeys::GetLabel(theirs)), shortcut);
+		}
+
+		for (int sa = 0; sa < Hotkeys::SaveSlotAction_Count; ++sa)
+		{
+			const Hotkeys::SaveSlotAction slotAction = static_cast<Hotkeys::SaveSlotAction>(sa);
+			if (!Hotkeys::GetSaveSlotActionEnabled(slotAction))
+				continue;
+
+			const unsigned slotMods = Hotkeys::GetSaveSlotActionMods(slotAction);
+			if (slotMods != myMods)
+				continue;
+
+			for (int slot = 0; slot < Hotkeys::kSaveSlotCount; ++slot)
 			{
-				continue;
-			}
+				if (Hotkeys::GetSaveSlotKey(slot) != myKey)
+					continue;
 
-			ImGui::TextColored(ImVec4(0.95f, 0.55f, 0.45f, 1.0f), Tr("%s and %s are both %s."),
-				Hotkeys::GetLabel(mine), Hotkeys::GetLabel(theirs),
-				GetNameFromVirtualKey(Hotkeys::GetKey(mine)));
+				char shortcut[48] = {};
+				Hotkeys::FormatShortcut(myKey, myMods, shortcut, sizeof(shortcut));
+				ImGui::TextColored(warnColour, Tr("%s and %s (Slot %d) are both %s."),
+					Tr(Hotkeys::GetLabel(mine)), Tr(Hotkeys::GetSaveSlotActionLabel(slotAction)),
+					slot + 1, shortcut);
+			}
+		}
+	}
+
+	bool anySlotKey = false;
+	for (int s = 0; s < Hotkeys::kSaveSlotCount; ++s)
+	{
+		const int keyA = Hotkeys::GetSaveSlotKey(s);
+		if (keyA == 0)
+			continue;
+		anySlotKey = true;
+
+		for (int t = s + 1; t < Hotkeys::kSaveSlotCount; ++t)
+		{
+			if (Hotkeys::GetSaveSlotKey(t) == keyA)
+			{
+				ImGui::TextColored(warnColour, Tr("Slot %d and Slot %d use the same key (%s)."),
+					s + 1, t + 1, GetNameFromVirtualKey(keyA));
+			}
+		}
+	}
+
+	if (anySlotKey)
+	{
+		for (int i = 0; i < Hotkeys::SaveSlotAction_Count; ++i)
+		{
+			const Hotkeys::SaveSlotAction a = static_cast<Hotkeys::SaveSlotAction>(i);
+			if (!Hotkeys::GetSaveSlotActionEnabled(a))
+				continue;
+
+			for (int k = i + 1; k < Hotkeys::SaveSlotAction_Count; ++k)
+			{
+				const Hotkeys::SaveSlotAction b = static_cast<Hotkeys::SaveSlotAction>(k);
+				if (!Hotkeys::GetSaveSlotActionEnabled(b))
+					continue;
+
+				if (Hotkeys::GetSaveSlotActionMods(a) == Hotkeys::GetSaveSlotActionMods(b))
+				{
+					ImGui::TextColored(warnColour, Tr("%s and %s use the same modifiers."),
+						Tr(Hotkeys::GetSaveSlotActionLabel(a)), Tr(Hotkeys::GetSaveSlotActionLabel(b)));
+				}
+			}
 		}
 	}
 }

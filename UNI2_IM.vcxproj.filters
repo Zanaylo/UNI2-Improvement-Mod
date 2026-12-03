@@ -199,6 +199,9 @@
     <Filter Include="Training\Meter">
       <UniqueIdentifier>{98227d89-ea2a-0dc6-b044-7346356a9fa4}</UniqueIdentifier>
     </Filter>
+    <Filter Include="Training\SaveStates">
+      <UniqueIdentifier>{d5f77888-8a96-b1de-0eac-ab07ae09b7cc}</UniqueIdentifier>
+    </Filter>
     <Filter Include="Training\Setups">
       <UniqueIdentifier>{e947e6c0-fb53-5183-2411-93144bd09533}</UniqueIdentifier>
     </Filter>
@@ -220,6 +223,9 @@
       <Filter>ModLoader</Filter>
     </ClCompile>
     <ClCompile Include="src\ModLoader\AddonReleaseFetch.cpp">
+      <Filter>ModLoader</Filter>
+    </ClCompile>
+    <ClCompile Include="src\ModLoader\RepoList.cpp">
       <Filter>ModLoader</Filter>
     </ClCompile>
     <ClCompile Include="src\Addons\LuaHost.cpp">
@@ -1170,6 +1176,9 @@
     <ClCompile Include="src\Game\Replays\ReplayRescue.cpp">
       <Filter>Game\Replays</Filter>
     </ClCompile>
+    <ClCompile Include="src\Game\Replays\CompactReplay.cpp">
+      <Filter>Game\Replays</Filter>
+    </ClCompile>
     <ClCompile Include="src\Game\Replays\ReplayRecord.cpp">
       <Filter>Game\Replays</Filter>
     </ClCompile>
@@ -2010,6 +2019,9 @@
     <ClCompile Include="src\Overlay\Native\GuideScreen.cpp">
       <Filter>Overlay\Native</Filter>
     </ClCompile>
+    <ClCompile Include="src\Overlay\Native\SaveStateMenuItems.cpp">
+      <Filter>Overlay\Native</Filter>
+    </ClCompile>
     <ClCompile Include="src\Overlay\Native\TrainingMenuItems.cpp">
       <Filter>Overlay\Native</Filter>
     </ClCompile>
@@ -2465,6 +2477,12 @@
     </ClCompile>
     <ClCompile Include="src\Training\Setups\SetupStore.cpp">
       <Filter>Training\Setups</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Training\SaveStates\SaveStateBlob.cpp">
+      <Filter>Training\SaveStates</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Training\SaveStates\TrainingSaveStates.cpp">
+      <Filter>Training\SaveStates</Filter>
     </ClCompile>
     <ClCompile Include="src\Training\Setups\TrainingSetups.cpp">
       <Filter>Training\Setups</Filter>
@@ -3530,6 +3548,9 @@
     <ClInclude Include="src\Game\Replays\ReplayRescue.h">
       <Filter>Game\Replays</Filter>
     </ClInclude>
+    <ClInclude Include="src\Game\Replays\CompactReplay.h">
+      <Filter>Game\Replays</Filter>
+    </ClInclude>
     <ClInclude Include="src\Game\Replays\ReplayRecord.h">
       <Filter>Game\Replays</Filter>
     </ClInclude>
@@ -4286,6 +4307,9 @@
     <ClInclude Include="src\Overlay\Native\GuideScreen.h">
       <Filter>Overlay\Native</Filter>
     </ClInclude>
+    <ClInclude Include="src\Overlay\Native\SaveStateMenuItems.h">
+      <Filter>Overlay\Native</Filter>
+    </ClInclude>
     <ClInclude Include="src\Overlay\Native\TrainingMenuItems.h">
       <Filter>Overlay\Native</Filter>
     </ClInclude>
@@ -4834,6 +4858,12 @@
     </ClInclude>
     <ClInclude Include="src\Training\Setups\SetupStore.h">
       <Filter>Training\Setups</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Training\SaveStates\SaveStateBlob.h">
+      <Filter>Training\SaveStates</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Training\SaveStates\TrainingSaveStates.h">
+      <Filter>Training\SaveStates</Filter>
     </ClInclude>
     <ClInclude Include="src\Training\Setups\TrainingSetups.h">
       <Filter>Training\Setups</Filter>

@@ -106,6 +106,7 @@
 #include "Overlay/Native/DisplaySettingsItems.h"
 #include "Overlay/Native/HudOpacityItems.h"
 #include "Overlay/Native/OptionTitle.h"
+#include "Overlay/Native/SaveStateMenuItems.h"
 #include "Overlay/Native/TrainingMenuItems.h"
 #include "Palette/EffectBuffer.h"
 #include "Palette/EffectOwner.h"
@@ -125,6 +126,7 @@
 #include "Training/Dummy/PlayerControl.h"
 #include "Training/FrameStepper.h"
 #include "Training/QuickTraining.h"
+#include "Training/SaveStates/TrainingSaveStates.h"
 #include "Training/Setups/TrainingSetups.h"
 #include "Training/StageColor.h"
 #include "Training/TrainingSave.h"
@@ -216,6 +218,7 @@ const NamedStep kGameHooks[] = {
 	{ "game hooks: balance rules", [] { BalanceRules::Install(); } },
 	{ "game hooks: screen shake", [] { ScreenShake::Install(); } },
 	{ "game hooks: training menu", [] { TrainingMenuItems::Install(); } },
+	{ "game hooks: training save states", [] { if (TrainingSaveStates::Install()) SaveStateMenuItems::Install(); }, FeatureCatalog::Id_Training },
 	{ "game hooks: option menu", [] { DisplaySettingsItems::Install(); }, FeatureCatalog::Id_Graphics },
 	{ "game hooks: hud opacity", [] { if (HudOpacity::Install()) HudOpacityItems::Install(); } },
 	{ "game hooks: input history", [] { InputHistoryView::Install(); } },
@@ -298,6 +301,7 @@ const Task kFrame[] = {
 	[] { if (Loaded(FeatureCatalog::Id_Subtitles)) SubtitleWatch::Update(); },
 	[] { if (Loaded(FeatureCatalog::Id_Music)) BgmControl::OnFrame(); },
 	[] { TrainingSave::OnFrame(); },
+	[] { if (Loaded(FeatureCatalog::Id_Training)) TrainingSaveStates::OnFrame(); },
 	[] { TrainingMenuItems::OnFrame(); },
 	[] { if (Loaded(FeatureCatalog::Id_Graphics)) { DisplaySettingsItems::OnFrame(); } },
 	[] { HudOpacity::OnFrame(); },

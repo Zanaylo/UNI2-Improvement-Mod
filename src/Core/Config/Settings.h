@@ -43,6 +43,10 @@ struct ModValues
 	int hideHudKey;
 	int hideFightersKey;
 	int restartGameKey;
+	int saveStateKey;
+	int loadStateKey;
+	int nextSaveSlotKey;
+	int prevSaveSlotKey;
 	int functionKey;
 
 	int freezeMode;

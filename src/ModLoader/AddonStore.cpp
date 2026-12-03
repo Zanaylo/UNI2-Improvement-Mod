@@ -8,6 +8,8 @@
 #include "ModLoader/AddonReleaseFetch.h"
 #include "ModLoader/LoaderConfig.h"
 #include "ModLoader/LoaderLog.h"
+#include "ModLoader/PackStore.h"
+#include "ModLoader/RepoList.h"
 #include "Web/GitHubRelease.h"
 #include "Web/Http.h"
 
@@ -53,6 +55,9 @@ struct PendingInstall
 	std::string existingFolder;
 	SourceMeta metaToSave;
 	bool saveMeta = false;
+	bool installAsPack = false;
+	std::string packFileName;
+	std::string packSourceUrl;
 	std::string actualSha;
 	std::vector<std::string> warnings;
 };
@@ -65,6 +70,8 @@ std::string g_catalogStatus;
 
 std::deque<PendingInstall> g_pendingQueue;
 std::mutex g_pendingLock;
+std::vector<std::string> g_repoAttempted;
+std::mutex g_repoAttemptLock;
 
 std::atomic<bool> g_busy{ false };
 std::atomic<bool> g_installing{ false };
@@ -895,8 +902,46 @@ std::string FormatInstalledSummary(const std::string& label, const std::vector<s
 	return "Installed " + label + ".";
 }
 
+bool ZipHasAddonManifest(const std::vector<std::string>& names)
+{
+	for (const std::string& name : names)
+	{
+		if (TextList::SameNoCase(LeafOf(name), kManifestName))
+			return true;
+	}
+
+	return false;
+}
+
 bool ExecuteInstallJob(const PendingInstall& job, std::string& outSummary)
 {
+	if (job.installAsPack)
+	{
+		const std::string modsDir = PackStore::GameModsRoot(job.gameDir);
+		CreateDirectoryA(modsDir.c_str(), nullptr);
+
+		std::string fileName = SanitizeFolderName(job.packFileName, job.fallbackFolder);
+		if (fileName.size() < 4 || _stricmp(fileName.c_str() + fileName.size() - 4, ".zip") != 0)
+			fileName += ".zip";
+
+		const std::string destZip = modsDir + "\\" + fileName;
+		SetStatus("Installing mod " + job.label + "...");
+		const bool copied = CopyFileA(job.localPath.c_str(), destZip.c_str(), FALSE) != FALSE;
+
+		if (job.deleteTempAfter && !job.isDirectory)
+			DeleteFileA(job.localPath.c_str());
+
+		if (!copied)
+		{
+			outSummary = "Install failed for " + job.label + ": could not copy archive into mods\\.";
+			return false;
+		}
+
+		RepoList::RecordInstalledPack(LoaderConfig::ModRoot(job.gameDir), job.packSourceUrl, fileName);
+		outSummary = "Installed mod " + fileName + " into mods\\.";
+		return true;
+	}
+
 	const std::string root = AddonStore::Root(job.gameDir);
 	CreateDirectoryA(LoaderConfig::ModRoot(job.gameDir).c_str(), nullptr);
 	CreateDirectoryA(root.c_str(), nullptr);
@@ -966,7 +1011,8 @@ bool VerifySha256IfPresent(const std::string& path, const std::string& expectedH
 
 bool DownloadAndInstallReleaseAsset(const std::string& gameDir, const std::string& label,
 	const std::string& downloadUrl, const std::string& expectedSha256, const std::string& fallbackFolder,
-	const std::string& existingFolder, const SourceMeta& metaToSave, std::string& outSummary)
+	const std::string& existingFolder, const SourceMeta& metaToSave, std::string& outSummary,
+	bool allowPackFallback = false)
 {
 	if (!AddonCatalog::IsTrustedGitHubUrl(downloadUrl))
 	{
@@ -999,12 +1045,14 @@ bool DownloadAndInstallReleaseAsset(const std::string& gameDir, const std::strin
 	}
 
 	std::vector<std::string> names;
-	if (!InspectZipSecurity(tempZip, true, names, warnings, error))
+	if (!InspectZipSecurity(tempZip, !allowPackFallback, names, warnings, error))
 	{
 		DeleteFileA(tempZip.c_str());
 		outSummary = "Package check failed for " + label + ": " + error;
 		return false;
 	}
+
+	const bool asPack = allowPackFallback && existingFolder.empty() && !ZipHasAddonManifest(names);
 
 	PendingInstall job;
 	job.gameDir = gameDir;
@@ -1016,7 +1064,13 @@ bool DownloadAndInstallReleaseAsset(const std::string& gameDir, const std::strin
 	job.fallbackFolder = fallbackFolder;
 	job.existingFolder = existingFolder;
 	job.metaToSave = metaToSave;
-	job.saveMeta = true;
+	job.saveMeta = !asPack;
+	job.installAsPack = asPack;
+	if (asPack)
+	{
+		job.packFileName = LeafOf(downloadUrl);
+		job.packSourceUrl = metaToSave.url;
+	}
 	job.actualSha = actualSha;
 	job.warnings = warnings;
 
@@ -1128,13 +1182,14 @@ bool FetchAndInstallDirectOrDriveUrl(const std::string& gameDir, const std::stri
 	warnings.push_back("Direct archive download without a signed release manifest or SHA-256 checksum.");
 
 	std::vector<std::string> names;
-	if (!InspectZipSecurity(tempZip, true, names, warnings, error))
+	if (!InspectZipSecurity(tempZip, false, names, warnings, error))
 	{
 		DeleteFileA(tempZip.c_str());
 		outSummary = "Package check failed: " + error;
 		return false;
 	}
 
+	const bool asPack = !ZipHasAddonManifest(names);
 	const std::string fallback = isDrive ? "AddonPack" : SanitizeFolderName(StemOf(url), "AddonPack");
 	PendingInstall job;
 	job.gameDir = gameDir;
@@ -1144,13 +1199,71 @@ bool FetchAndInstallDirectOrDriveUrl(const std::string& gameDir, const std::stri
 	job.isDirectory = false;
 	job.deleteTempAfter = true;
 	job.fallbackFolder = fallback;
-	job.saveMeta = false;
+	job.saveMeta = !asPack;
+	if (!asPack)
+	{
+		job.metaToSave.url = url;
+		job.metaToSave.source = "url";
+	}
+	else
+	{
+		job.installAsPack = true;
+		job.packFileName = fallback + ".zip";
+		job.packSourceUrl = url;
+	}
 	job.warnings = warnings;
 
 	outSummary = "Validation warnings for " + job.label + " (" + std::to_string(warnings.size()) +
 		" alert(s)) - awaiting your confirmation.";
 	QueuePendingInstall(std::move(job));
 	return true;
+}
+
+std::vector<RepoList::Entry> LoadRepoFileEntries(const std::string& gameDir)
+{
+	std::vector<std::string> dirs;
+	if (!gameDir.empty())
+		dirs.push_back(gameDir);
+
+	const std::string exeDir = ExeDir();
+	if (!exeDir.empty())
+		dirs.push_back(exeDir);
+
+	return RepoList::LoadFromDirectories(dirs);
+}
+
+void AppendRepoFileCatalogItems(const std::string& gameDir, std::vector<AddonCatalog::CatalogItem>& items,
+	std::string& outSourceNote)
+{
+	const std::vector<RepoList::Entry> entries = LoadRepoFileEntries(gameDir);
+	int added = 0;
+
+	for (const RepoList::Entry& entry : entries)
+	{
+		if (entry.kind != RepoList::Kind::GitHubRepo)
+			continue;
+
+		const bool exists = std::any_of(items.begin(), items.end(),
+			[&entry](const AddonCatalog::CatalogItem& item)
+			{
+				return !item.repo.empty() && AddonCatalog::IsSameGitHubRepo(item.repo, entry.url);
+			});
+
+		if (exists)
+			continue;
+
+		AddonCatalog::CatalogItem item;
+		item.id = entry.repo;
+		item.folder = entry.repo;
+		item.name = entry.repo;
+		item.source = "github";
+		item.repo = entry.url;
+		items.push_back(std::move(item));
+		++added;
+	}
+
+	if (added > 0)
+		outSourceNote = outSourceNote.empty() ? "repo.txt" : (outSourceNote + " + repo.txt");
 }
 
 bool LoadCatalogBase(const std::string& gameDir, std::vector<AddonCatalog::CatalogItem>& outItems,
@@ -1161,6 +1274,7 @@ bool LoadCatalogBase(const std::string& gameDir, std::vector<AddonCatalog::Catal
 
 	GitHubRelease::Release hostRelease;
 	std::string error;
+	bool loadedBase = false;
 
 	if (GitHubRelease::FetchLatest(hostRelease, error))
 	{
@@ -1171,33 +1285,41 @@ bool LoadCatalogBase(const std::string& gameDir, std::vector<AddonCatalog::Catal
 				AddonCatalog::ParseCatalogManifestJson(manifestJson, &hostRelease, outItems))
 			{
 				outSourceNote = "Release " + hostRelease.tag + " manifest";
-				return true;
+				loadedBase = true;
 			}
 		}
 	}
 
-	const std::string localCandidates[] = {
-		ExeDir() + kCatalogAssetName,
-		ExeDir() + "..\\..\\export\\" + kCatalogAssetName
-	};
-
-	for (const std::string& path : localCandidates)
+	if (!loadedBase)
 	{
-		std::vector<uint8_t> bytes;
-		if (ReadWholeFile(path, bytes) && !bytes.empty())
-		{
-			const std::string text(bytes.begin(), bytes.end());
-			const GitHubRelease::Release* const relPtr = hostRelease.tag.empty() ? nullptr : &hostRelease;
+		const std::string localCandidates[] = {
+			ExeDir() + kCatalogAssetName,
+			ExeDir() + "..\\..\\export\\" + kCatalogAssetName
+		};
 
-			if (AddonCatalog::ParseCatalogManifestJson(text, relPtr, outItems))
+		for (const std::string& path : localCandidates)
+		{
+			std::vector<uint8_t> bytes;
+			if (ReadWholeFile(path, bytes) && !bytes.empty())
 			{
-				outSourceNote = "Local " + std::string(kCatalogAssetName);
-				return true;
+				const std::string text(bytes.begin(), bytes.end());
+				const GitHubRelease::Release* const relPtr = hostRelease.tag.empty() ? nullptr : &hostRelease;
+
+				if (AddonCatalog::ParseCatalogManifestJson(text, relPtr, outItems))
+				{
+					outSourceNote = "Local " + std::string(kCatalogAssetName);
+					loadedBase = true;
+					break;
+				}
 			}
 		}
 	}
 
-	outSourceNote = "GitHub releases";
+	AppendRepoFileCatalogItems(gameDir, outItems, outSourceNote);
+
+	if (outSourceNote.empty())
+		outSourceNote = "GitHub releases";
+
 	return !outItems.empty();
 }
 
@@ -1245,6 +1367,8 @@ void ResolveExternalCatalogItems(const std::string& gameDir, std::vector<AddonCa
 
 		if (AddonReleaseFetch::Manifest(AddonCacheFolder(gameDir), item.repo, manifest, error))
 		{
+			if (!manifest.id.empty())
+				item.id = manifest.id;
 			if (!manifest.name.empty())
 				item.name = manifest.name;
 			if (!manifest.version.empty())
@@ -1285,6 +1409,163 @@ const AddonStore::Entry* FindInstalledByIdLocked(const std::vector<AddonStore::E
 	}
 
 	return nullptr;
+}
+
+struct InstalledAddonRef
+{
+	std::string id;
+	std::string url;
+};
+
+std::vector<InstalledAddonRef> ScanInstalledAddonRefs(const std::string& gameDir)
+{
+	std::vector<InstalledAddonRef> out;
+	const std::string root = AddonStore::Root(gameDir);
+
+	WIN32_FIND_DATAA found = {};
+	const HANDLE search = FindFirstFileA((root + "\\*").c_str(), &found);
+
+	if (search == INVALID_HANDLE_VALUE)
+		return out;
+
+	do
+	{
+		if (found.cFileName[0] == '.' || (found.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) == 0)
+			continue;
+
+		const std::string folder = root + "\\" + found.cFileName;
+		std::vector<uint8_t> bytes;
+
+		if (!ReadWholeFile(folder + "\\" + kManifestName, bytes))
+			continue;
+
+		const AddonManifest manifest = AddonManifest::Parse(std::string(bytes.begin(), bytes.end()), found.cFileName);
+		SourceMeta meta;
+		ReadSourceMeta(folder, meta);
+
+		InstalledAddonRef ref;
+		ref.id = manifest.id;
+		ref.url = !meta.url.empty() ? meta.url : manifest.url;
+		out.push_back(std::move(ref));
+	}
+	while (FindNextFileA(search, &found) != 0);
+
+	FindClose(search);
+	return out;
+}
+
+bool MarkRepoAttempted(const std::string& url)
+{
+	std::lock_guard<std::mutex> lock(g_repoAttemptLock);
+
+	for (const std::string& seen : g_repoAttempted)
+	{
+		if (TextList::SameNoCase(seen, url))
+			return false;
+	}
+
+	g_repoAttempted.push_back(url);
+	return true;
+}
+
+bool IsRepoInstalled(const std::vector<InstalledAddonRef>& installed, const std::string& modRoot,
+	const std::string& modsDir, const RepoList::Entry& entry, const AddonCatalog::CatalogItem* catalogItem)
+{
+	if (RepoList::IsRecordedPackInstalled(modRoot, modsDir, entry.url))
+		return true;
+
+	for (const InstalledAddonRef& ref : installed)
+	{
+		if (entry.kind == RepoList::Kind::GitHubRepo)
+		{
+			if (!ref.url.empty() && AddonCatalog::IsSameGitHubRepo(ref.url, entry.url))
+				return true;
+
+			if (catalogItem != nullptr && !catalogItem->id.empty() && TextList::SameNoCase(ref.id, catalogItem->id))
+				return true;
+		}
+		else if (!ref.url.empty() && TextList::SameNoCase(ref.url, entry.url))
+		{
+			return true;
+		}
+	}
+
+	return false;
+}
+
+void SyncMissingFromRepoFile(const std::string& gameDir, const std::vector<AddonCatalog::CatalogItem>& catalog)
+{
+	if (!LoaderConfig::IsValidGameDir(gameDir))
+		return;
+
+	const std::vector<RepoList::Entry> entries = LoadRepoFileEntries(gameDir);
+
+	if (entries.empty())
+		return;
+
+	const std::vector<InstalledAddonRef> installed = ScanInstalledAddonRefs(gameDir);
+	const std::string modRoot = LoaderConfig::ModRoot(gameDir);
+	const std::string modsDir = PackStore::GameModsRoot(gameDir);
+
+	for (const RepoList::Entry& entry : entries)
+	{
+		const AddonCatalog::CatalogItem* catItem = nullptr;
+
+		if (entry.kind == RepoList::Kind::GitHubRepo)
+		{
+			for (const AddonCatalog::CatalogItem& candidate : catalog)
+			{
+				if (!candidate.repo.empty() && AddonCatalog::IsSameGitHubRepo(candidate.repo, entry.url))
+				{
+					catItem = &candidate;
+					break;
+				}
+			}
+		}
+
+		if (IsRepoInstalled(installed, modRoot, modsDir, entry, catItem))
+			continue;
+
+		if (!MarkRepoAttempted(entry.url))
+			continue;
+
+		g_installing.store(true);
+		std::string summary;
+
+		if (entry.kind == RepoList::Kind::GitHubRepo)
+		{
+			if (catItem != nullptr && catItem->resolved && !catItem->downloadUrl.empty())
+			{
+				SourceMeta meta;
+				meta.url = catItem->repo;
+				meta.tag = catItem->tag;
+				meta.version = catItem->version;
+				meta.sha256 = catItem->sha256;
+				meta.source = "github";
+				meta.id = catItem->id;
+				DownloadAndInstallReleaseAsset(gameDir, catItem->name, catItem->downloadUrl, catItem->sha256,
+					catItem->folder, std::string(), meta, summary, true);
+			}
+			else if (catItem != nullptr && !catItem->error.empty())
+			{
+				summary = "repo.txt: failed to resolve " + entry.repo + ": " + catItem->error;
+			}
+			else
+			{
+				FetchAndInstallGitHubRepo(gameDir, entry.url, std::string(), std::string(),
+					std::string(), std::string(), false, summary);
+			}
+		}
+		else
+		{
+			FetchAndInstallDirectOrDriveUrl(gameDir, entry.url, summary);
+		}
+
+		if (!summary.empty())
+			LoaderLog::Add("[repo.txt] " + summary);
+	}
+
+	g_installing.store(false);
 }
 
 }
@@ -1688,12 +1969,15 @@ void AddonStore::BeginRefreshCatalog(const std::string& gameDir)
 
 		{
 			std::lock_guard<std::mutex> lock(g_catalogLock);
-			g_catalog = std::move(fresh);
+			g_catalog = fresh;
 			g_catalogStatus = sourceNote + " (" + std::to_string(g_catalog.size()) + " add-ons)";
 		}
 
 		g_catalogLoaded.store(true);
 		LoaderLog::Add("Catalog loaded: " + CatalogStatus() + ".");
+
+		SyncMissingFromRepoFile(gameDir, fresh);
+
 		SetStatus(std::string());
 		g_refreshNeeded.store(true);
 		g_busy.store(false);

@@ -23,6 +23,14 @@ namespace LuaHost
 		float maxWidth = 0.0f;
 		float maxHeight = 0.0f;
 		bool open = false;
+		bool wasOpen = false;
+		bool posLoaded = false;
+		bool hasSavedPos = false;
+		bool hasPersistedPos = false;
+		float posX = 0.0f;
+		float posY = 0.0f;
+		int persistedPosX = 0;
+		int persistedPosY = 0;
 		int drawRef = LUA_NOREF;
 	};
 

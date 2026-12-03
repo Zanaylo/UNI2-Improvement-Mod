@@ -12,9 +12,11 @@
 #include "Core/Text/TextList.h"
 #include "Core/logger.h"
 #include "Game/Engine/GameState.h"
+#include "Game/Files/ModPacks.h"
 #include "Core/utils.h"
 #include "ModLoader/AddonCatalog.h"
 #include "ModLoader/AddonReleaseFetch.h"
+#include "ModLoader/RepoList.h"
 #include "Overlay/Hud/NotificationBar.h"
 #include "Overlay/Hud/Toast.h"
 #include "Overlay/Widgets/UiScale.h"
@@ -91,10 +93,15 @@ struct AvailableUpdate
 
 struct PendingConfirm
 {
+	bool isRepoInstall = false;
+	bool isFileMod = false;
 	int updateIndex = -1;
 	std::string label;
 	std::string tempZip;
 	std::string actualSha;
+	std::string targetFolder;
+	std::string packFileName;
+	SourceMeta meta;
 	std::vector<std::string> warnings;
 };
 
@@ -110,6 +117,7 @@ std::mutex g_lock;
 std::vector<AvailableUpdate> g_updates;
 std::deque<PendingConfirm> g_confirmQueue;
 std::deque<QueuedToast> g_toastQueue;
+std::vector<std::string> g_repoAttempted;
 std::string g_statusText = "Not checked yet.";
 
 std::atomic<bool> g_checking{ false };
@@ -117,6 +125,7 @@ std::atomic<bool> g_updating{ false };
 std::atomic<bool> g_popupOpen{ false };
 std::atomic<bool> g_pendingAnnounce{ false };
 std::atomic<bool> g_pendingLuaReload{ false };
+std::atomic<bool> g_pendingModsRescan{ false };
 
 std::string LeafOf(const std::string& path)
 {
@@ -131,6 +140,98 @@ std::string LeafOf(const std::string& path)
 std::string AddonCacheFolder()
 {
 	return GetModRootPath(AddonReleaseFetch::kCacheFolder);
+}
+
+std::string GameModsRoot()
+{
+	std::string dir = GetModDirectory();
+	while (!dir.empty() && (dir.back() == '\\' || dir.back() == '/'))
+		dir.pop_back();
+	return dir + "\\mods";
+}
+
+std::string StemOf(const std::string& path)
+{
+	const std::string leaf = LeafOf(path);
+	const size_t dot = leaf.rfind('.');
+	return dot == std::string::npos ? leaf : leaf.substr(0, dot);
+}
+
+std::string SanitizeFileName(const std::string& raw, const std::string& fallback)
+{
+	std::string out;
+
+	for (char c : raw)
+	{
+		const unsigned char uc = static_cast<unsigned char>(c);
+		if (isalnum(uc) || c == '-' || c == '_' || c == '.' || c == ' ')
+			out.push_back(c);
+	}
+
+	while (!out.empty() && (out.front() == ' ' || out.front() == '.'))
+		out.erase(out.begin());
+	while (!out.empty() && (out.back() == ' ' || out.back() == '.'))
+		out.pop_back();
+
+	return out.empty() ? fallback : out;
+}
+
+bool ZipHasAddonManifest(const std::vector<std::string>& names)
+{
+	for (const std::string& name : names)
+	{
+		if (TextList::SameNoCase(LeafOf(name), kManifestName))
+			return true;
+	}
+
+	return false;
+}
+
+bool ParseGoogleDriveId(const std::string& url, std::string& outId)
+{
+	outId.clear();
+
+	if (url.find("drive.google.com") == std::string::npos &&
+		url.find("drive.usercontent.google.com") == std::string::npos)
+	{
+		return false;
+	}
+
+	const size_t fileD = url.find("/file/d/");
+	if (fileD != std::string::npos)
+	{
+		const size_t start = fileD + 8;
+		const size_t end = url.find_first_of("/?#&", start);
+		outId = end == std::string::npos ? url.substr(start) : url.substr(start, end - start);
+		return !outId.empty();
+	}
+
+	const size_t idParam = url.find("id=");
+	if (idParam != std::string::npos)
+	{
+		const size_t start = idParam + 3;
+		const size_t end = url.find_first_of("&#/?", start);
+		outId = end == std::string::npos ? url.substr(start) : url.substr(start, end - start);
+		return !outId.empty();
+	}
+
+	return false;
+}
+
+std::string ExtractHtmlInputValue(const std::string& html, const char* name)
+{
+	const std::string needle = std::string("name=\"") + name + "\"";
+	const size_t at = html.find(needle);
+	if (at == std::string::npos)
+		return std::string();
+
+	const size_t val = html.find("value=\"", at);
+	if (val == std::string::npos || val - at > 160)
+		return std::string();
+
+	const size_t start = val + 7;
+	const size_t end = html.find('"', start);
+	return end == std::string::npos ? std::string() : html.substr(start, end - start);
 }
 
 bool FileExists(const std::string& path)
@@ -378,7 +479,7 @@ void FindAddonDirs(const std::string& dir, int depth, std::vector<std::string>& 
 }
 
 bool InspectZipForUpdate(const std::string& zipPath, std::vector<std::string>& outNames,
-	std::vector<std::string>& outWarnings, std::string& outError)
+	std::vector<std::string>& outWarnings, std::string& outError, bool expectManifest = true)
 {
 	outNames.clear();
 
@@ -428,12 +529,339 @@ bool InspectZipForUpdate(const std::string& zipPath, std::vector<std::string>& o
 			nativeFiles.push_back(name);
 	}
 
-	if (!hasManifest)
+	if (expectManifest && !hasManifest)
 		outWarnings.push_back("Archive does not contain an addon.ini manifest.");
 
 	AppendFileListWarning("Contains executable/script file(s): ", execFiles, outWarnings);
 	AppendFileListWarning("Contains native binary file(s): ", nativeFiles, outWarnings);
 	return true;
+}
+
+bool DownloadGoogleDriveFile(const std::string& fileId, const std::string& destPath, std::string& outError)
+{
+	const std::string firstUrl = "https://drive.usercontent.google.com/download?id=" + fileId +
+		"&export=download&confirm=t";
+
+	if (!Http::Download(firstUrl, destPath, nullptr, outError))
+		return false;
+
+	if (IsZipFile(destPath))
+		return true;
+
+	std::vector<uint8_t> htmlBytes;
+	if (!ReadWholeFile(destPath, htmlBytes) || htmlBytes.empty())
+	{
+		outError = "Google Drive returned an empty or non-zip response.";
+		return false;
+	}
+
+	const std::string html(htmlBytes.begin(), htmlBytes.end());
+	const std::string confirm = ExtractHtmlInputValue(html, "confirm");
+	const std::string uuid = ExtractHtmlInputValue(html, "uuid");
+
+	if (confirm.empty() && uuid.empty())
+	{
+		outError = "Google Drive did not return a zip archive.";
+		return false;
+	}
+
+	std::string retryUrl = "https://drive.usercontent.google.com/download?id=" + fileId + "&export=download";
+	if (!confirm.empty())
+		retryUrl += "&confirm=" + confirm;
+	if (!uuid.empty())
+		retryUrl += "&uuid=" + uuid;
+
+	DeleteFileA(destPath.c_str());
+
+	if (!Http::Download(retryUrl, destPath, nullptr, outError))
+		return false;
+
+	if (!IsZipFile(destPath))
+	{
+		outError = "Downloaded Google Drive file is not a valid zip archive.";
+		return false;
+	}
+
+	return true;
+}
+
+bool MarkRepoAttempted(const std::string& url)
+{
+	std::lock_guard<std::mutex> lock(g_lock);
+	for (const std::string& seen : g_repoAttempted)
+	{
+		if (TextList::SameNoCase(seen, url))
+			return false;
+	}
+	g_repoAttempted.push_back(url);
+	return true;
+}
+
+bool ExtractZipIntoAddonFolder(const std::string& zipPath, const std::string& targetFolder, std::string& outError);
+
+void FinalizeRepoInstall(const PendingConfirm& item)
+{
+	if (item.isFileMod)
+	{
+		const std::string modsDir = GameModsRoot();
+		CreateDirectoryTree(modsDir);
+
+		std::string fileName = SanitizeFileName(item.packFileName, "mod");
+		if (fileName.size() < 4 || _stricmp(fileName.c_str() + fileName.size() - 4, ".zip") != 0)
+			fileName += ".zip";
+
+		const std::string destZip = modsDir + "\\" + fileName;
+		const bool copied = CopyFileA(item.tempZip.c_str(), destZip.c_str(), FALSE) != FALSE;
+		DeleteFileA(item.tempZip.c_str());
+
+		if (!copied)
+		{
+			LOG_ERROR("RepoList: failed copying %s into %s", item.label.c_str(), destZip.c_str());
+			PushToast(ToastKind::Error, item.label, "Could not install mod into mods\\.");
+			return;
+		}
+
+		RepoList::RecordInstalledPack(GetModRootPath(), item.meta.url, fileName);
+		g_pendingModsRescan.store(true);
+		LOG("RepoList: installed mod %s from repo.txt into %s", item.label.c_str(), destZip.c_str());
+		PushToast(ToastKind::Success, item.label, "Installed mod from repo.txt.",
+			"Installed mod " + item.label + " from repo.txt.");
+		return;
+	}
+
+	CreateDirectoryTree(AddonManager::Root());
+
+	std::string error;
+	const bool ok = ExtractZipIntoAddonFolder(item.tempZip, item.targetFolder, error);
+	DeleteFileA(item.tempZip.c_str());
+
+	if (!ok)
+	{
+		LOG_ERROR("RepoList: failed installing %s: %s", item.label.c_str(), error.c_str());
+		PushToast(ToastKind::Error, item.label, error);
+		return;
+	}
+
+	SourceMeta saved = item.meta;
+	if (saved.sha256.empty())
+		saved.sha256 = item.actualSha;
+	WriteSourceMeta(item.targetFolder, saved);
+
+	bool isLuaOnly = false;
+	std::vector<uint8_t> iniBytes;
+	if (ReadWholeFile(item.targetFolder + "\\" + kManifestName, iniBytes))
+	{
+		const AddonManifest manifest = AddonManifest::Parse(
+			std::string(iniBytes.begin(), iniBytes.end()), LeafOf(item.targetFolder));
+		isLuaOnly = manifest.IsLua() && !manifest.IsNative() && manifest.modules.empty();
+	}
+
+	g_pendingLuaReload.store(true);
+	LOG("RepoList: installed add-on %s from repo.txt into %s", item.label.c_str(), item.targetFolder.c_str());
+	PushToast(ToastKind::Success, item.label,
+		isLuaOnly
+			? "Installed add-on from repo.txt."
+			: "Installed add-on from repo.txt. Restart UNI2 to apply.",
+		"Installed add-on " + item.label + " from repo.txt.");
+}
+
+bool IsRepoEntryInstalled(const std::vector<InstalledSnapshot>& installed, const RepoList::Entry& entry,
+	const std::string& resolvedId)
+{
+	if (RepoList::IsRecordedPackInstalled(GetModRootPath(), GameModsRoot(), entry.url))
+		return true;
+
+	for (const InstalledSnapshot& snap : installed)
+	{
+		if (entry.kind == RepoList::Kind::GitHubRepo)
+		{
+			if (!snap.githubUrl.empty() && AddonCatalog::IsSameGitHubRepo(snap.githubUrl, entry.url))
+				return true;
+
+			if (!resolvedId.empty() && TextList::SameNoCase(snap.id, resolvedId))
+				return true;
+		}
+		else if (!snap.githubUrl.empty() && TextList::SameNoCase(snap.githubUrl, entry.url))
+		{
+			return true;
+		}
+	}
+
+	return false;
+}
+
+bool SyncRepoFileInGame(const std::vector<InstalledSnapshot>& installed)
+{
+	const std::vector<RepoList::Entry> entries = RepoList::LoadFromDirectories({ GetModDirectory() });
+	if (entries.empty())
+		return false;
+
+	bool queuedConfirm = false;
+
+	for (const RepoList::Entry& entry : entries)
+	{
+		if (IsRepoEntryInstalled(installed, entry, std::string()))
+			continue;
+
+		if (!MarkRepoAttempted(entry.url))
+			continue;
+
+		char tempDir[MAX_PATH] = {};
+		GetTempPathA(MAX_PATH, tempDir);
+
+		if (entry.kind == RepoList::Kind::GitHubRepo)
+		{
+			AddonCatalog::ReleaseManifest manifest;
+			std::string err;
+			if (!AddonReleaseFetch::Manifest(AddonCacheFolder(), entry.url, manifest, err))
+			{
+				LOG_WARN("RepoList: failed checking %s: %s", entry.url.c_str(), err.c_str());
+				continue;
+			}
+
+			if (IsRepoEntryInstalled(installed, entry, manifest.id))
+				continue;
+
+			if (!AddonCatalog::IsTrustedGitHubUrl(manifest.downloadUrl))
+				continue;
+
+			const std::string label = manifest.name.empty() ? entry.repo : manifest.name;
+			const std::string tempZip = std::string(tempDir) + "uni2_repo_" +
+				SanitizeFileName(entry.repo, "addon") + "_" + std::to_string(GetTickCount()) + ".zip";
+
+			if (!Http::Download(manifest.downloadUrl, tempZip, nullptr, err))
+			{
+				DeleteFileA(tempZip.c_str());
+				LOG_WARN("RepoList: download failed for %s: %s", label.c_str(), err.c_str());
+				continue;
+			}
+
+			std::vector<std::string> warnings;
+			std::string actualSha;
+			if (!Http::Sha256OfFile(tempZip, actualSha, err))
+			{
+				DeleteFileA(tempZip.c_str());
+				continue;
+			}
+
+			if (manifest.sha256.empty())
+			{
+				warnings.push_back("Release manifest has no SHA-256 checksum (integrity not verified).");
+			}
+			else if (!AddonCatalog::IsValidSha256Hex(manifest.sha256))
+			{
+				warnings.push_back("Release manifest has a malformed SHA-256 checksum.");
+			}
+			else if (!TextList::SameNoCase(actualSha, manifest.sha256))
+			{
+				DeleteFileA(tempZip.c_str());
+				LOG_WARN("RepoList: SHA-256 mismatch for %s", label.c_str());
+				continue;
+			}
+
+			std::vector<std::string> names;
+			if (!InspectZipForUpdate(tempZip, names, warnings, err, false))
+			{
+				DeleteFileA(tempZip.c_str());
+				LOG_WARN("RepoList: package check failed for %s: %s", label.c_str(), err.c_str());
+				continue;
+			}
+
+			const bool hasAddon = ZipHasAddonManifest(names);
+			const std::string folderName = SanitizeFileName(manifest.folder, entry.repo);
+			const std::string packName = manifest.assetName.empty() ? LeafOf(manifest.downloadUrl) : manifest.assetName;
+
+			PendingConfirm item;
+			item.isRepoInstall = true;
+			item.isFileMod = !hasAddon;
+			item.label = label;
+			item.tempZip = tempZip;
+			item.actualSha = actualSha;
+			item.targetFolder = AddonManager::Root() + "\\" + folderName;
+			item.packFileName = packName.empty() ? (folderName + ".zip") : packName;
+			item.meta.url = entry.url;
+			item.meta.tag = manifest.tag;
+			item.meta.version = manifest.version;
+			item.meta.sha256 = manifest.sha256;
+			item.meta.source = "github";
+			item.meta.id = manifest.id;
+			item.warnings = std::move(warnings);
+
+			if (item.warnings.empty())
+			{
+				FinalizeRepoInstall(item);
+				continue;
+			}
+
+			{
+				std::lock_guard<std::mutex> lock(g_lock);
+				g_confirmQueue.push_back(std::move(item));
+			}
+			queuedConfirm = true;
+			continue;
+		}
+
+		const bool isHttps = AddonCatalog::IsHttpsUrl(entry.url);
+		const bool isHttp = entry.url.size() >= 10 && _strnicmp(entry.url.c_str(), "http://", 7) == 0;
+		if (!isHttps && !isHttp)
+			continue;
+
+		std::string driveId;
+		const bool isDrive = ParseGoogleDriveId(entry.url, driveId);
+		const std::string tempZip = std::string(tempDir) + "uni2_repo_url_" +
+			std::to_string(GetTickCount()) + ".zip";
+		std::string err;
+
+		const bool downloaded = isDrive
+			? DownloadGoogleDriveFile(driveId, tempZip, err)
+			: Http::Download(entry.url, tempZip, nullptr, err);
+
+		if (!downloaded)
+		{
+			DeleteFileA(tempZip.c_str());
+			LOG_WARN("RepoList: download failed for %s: %s", entry.url.c_str(), err.c_str());
+			continue;
+		}
+
+		std::vector<std::string> warnings;
+		if (!isHttps)
+			warnings.push_back("Downloaded over unencrypted HTTP instead of HTTPS.");
+		warnings.push_back("Direct archive download without a signed release manifest or SHA-256 checksum.");
+
+		std::vector<std::string> names;
+		if (!InspectZipForUpdate(tempZip, names, warnings, err, false))
+		{
+			DeleteFileA(tempZip.c_str());
+			LOG_WARN("RepoList: package check failed for %s: %s", entry.url.c_str(), err.c_str());
+			continue;
+		}
+
+		std::string actualSha;
+		Http::Sha256OfFile(tempZip, actualSha, err);
+
+		const bool hasAddon = ZipHasAddonManifest(names);
+		const std::string fallback = isDrive ? "RepoMod" : SanitizeFileName(StemOf(entry.url), "RepoMod");
+
+		PendingConfirm item;
+		item.isRepoInstall = true;
+		item.isFileMod = !hasAddon;
+		item.label = isDrive ? "Google Drive (repo.txt)" : (fallback + " (repo.txt)");
+		item.tempZip = tempZip;
+		item.actualSha = actualSha;
+		item.targetFolder = AddonManager::Root() + "\\" + fallback;
+		item.packFileName = fallback + ".zip";
+		item.meta.url = entry.url;
+		item.meta.source = "url";
+		item.warnings = std::move(warnings);
+
+		{
+			std::lock_guard<std::mutex> lock(g_lock);
+			g_confirmQueue.push_back(std::move(item));
+		}
+		queuedConfirm = true;
+	}
+
+	return queuedConfirm;
 }
 
 bool ExtractZipIntoAddonFolder(const std::string& zipPath, const std::string& targetFolder, std::string& outError)
@@ -512,14 +940,27 @@ std::vector<InstalledSnapshot> TakeInstalledSnapshots()
 
 DWORD WINAPI RunCheckThread(LPVOID param)
 {
-	const bool openOnFound = param != nullptr;
+	const uintptr_t flags = reinterpret_cast<uintptr_t>(param);
+	const bool openOnFound = (flags & 1u) != 0;
+	const bool manualCheck = (flags & 2u) != 0;
 	const std::vector<InstalledSnapshot> installed = TakeInstalledSnapshots();
+	const bool queuedRepoConfirm = SyncRepoFileInGame(installed);
+
+	if (!manualCheck && !g_modVals.checkAddonUpdates)
+	{
+		if (queuedRepoConfirm && openOnFound)
+			g_pendingAnnounce.store(true);
+		g_checking.store(false);
+		return 0;
+	}
 
 	if (installed.empty())
 	{
 		std::lock_guard<std::mutex> lock(g_lock);
 		g_updates.clear();
-		g_statusText = "No add-ons installed.";
+		g_statusText = queuedRepoConfirm ? "Add-ons from repo.txt awaiting confirmation." : "No add-ons installed.";
+		if (queuedRepoConfirm && openOnFound)
+			g_pendingAnnounce.store(true);
 		g_checking.store(false);
 		return 0;
 	}
@@ -633,7 +1074,7 @@ DWORD WINAPI RunCheckThread(LPVOID param)
 	LOG("AddonUpdateCheck: checked %d installed add-on(s), %d update(s) available",
 		static_cast<int>(installed.size()), count);
 
-	if (count > 0 && openOnFound)
+	if ((count > 0 || queuedRepoConfirm) && openOnFound)
 		g_pendingAnnounce.store(true);
 
 	g_checking.store(false);
@@ -801,7 +1242,13 @@ void DownloadAndApplySingle(int index)
 			g_updates[index].updating = false;
 			g_updates[index].status = "Validation warning - review below to continue.";
 		}
-		g_confirmQueue.push_back({ index, snap.name, tempZip, actualSha, std::move(warnings) });
+		PendingConfirm confirm;
+		confirm.updateIndex = index;
+		confirm.label = snap.name;
+		confirm.tempZip = tempZip;
+		confirm.actualSha = actualSha;
+		confirm.warnings = std::move(warnings);
+		g_confirmQueue.push_back(std::move(confirm));
 		return;
 	}
 
@@ -853,9 +1300,12 @@ void ResolveTopConfirm(bool allow)
 	if (!allow)
 	{
 		DeleteFileA(item.tempZip.c_str());
-		std::lock_guard<std::mutex> lock(g_lock);
-		if (item.updateIndex >= 0 && item.updateIndex < static_cast<int>(g_updates.size()))
-			g_updates[item.updateIndex].status = "Update cancelled.";
+		if (!item.isRepoInstall)
+		{
+			std::lock_guard<std::mutex> lock(g_lock);
+			if (item.updateIndex >= 0 && item.updateIndex < static_cast<int>(g_updates.size()))
+				g_updates[item.updateIndex].status = "Update cancelled.";
+		}
 		return;
 	}
 
@@ -868,23 +1318,29 @@ void ResolveTopConfirm(bool allow)
 
 	std::thread([item]()
 	{
-		FinalizeConfirmedInstall(item.updateIndex, item.tempZip, item.actualSha);
+		if (item.isRepoInstall)
+			FinalizeRepoInstall(item);
+		else
+			FinalizeConfirmedInstall(item.updateIndex, item.tempZip, item.actualSha);
 		g_updating.store(false);
 	}).detach();
 }
 
-void LaunchCheck(bool openOnFound)
+void LaunchCheck(bool openOnFound, bool manualCheck)
 {
 	if (g_checking.exchange(true))
 		return;
 
 	{
 		std::lock_guard<std::mutex> lock(g_lock);
+		if (manualCheck)
+			g_repoAttempted.clear();
 		g_statusText = "Checking add-on releases...";
 	}
 
+	const uintptr_t flags = (openOnFound ? 1u : 0u) | (manualCheck ? 2u : 0u);
 	const HANDLE thread = CreateThread(nullptr, 0, &RunCheckThread,
-		openOnFound ? reinterpret_cast<LPVOID>(1) : nullptr, 0, nullptr);
+		reinterpret_cast<LPVOID>(flags), 0, nullptr);
 
 	if (thread != nullptr)
 	{
@@ -900,15 +1356,16 @@ void LaunchCheck(bool openOnFound)
 
 void AddonUpdateCheck::Start()
 {
-	if (!g_modVals.checkAddonUpdates || AddonManager::Count() == 0)
+	const bool hasRepo = RepoList::HasEntriesIn(GetModDirectory());
+	if (!hasRepo && (!g_modVals.checkAddonUpdates || AddonManager::Count() == 0))
 		return;
 
-	LaunchCheck(true);
+	LaunchCheck(true, false);
 }
 
 void AddonUpdateCheck::CheckNow()
 {
-	LaunchCheck(true);
+	LaunchCheck(true, true);
 }
 
 void AddonUpdateCheck::Shutdown()
@@ -924,6 +1381,9 @@ void AddonUpdateCheck::OnFrame()
 {
 	if (g_pendingLuaReload.exchange(false))
 		AddonManager::ReloadLua();
+
+	if (g_pendingModsRescan.exchange(false))
+		ModPacks::RequestScan();
 
 	std::deque<QueuedToast> toasts;
 	{
@@ -943,11 +1403,13 @@ void AddonUpdateCheck::OnFrame()
 		if (g_pendingAnnounce.exchange(false))
 		{
 			int count = 0;
+			int confirmCount = 0;
 			std::string firstName;
 			std::string firstVer;
 			{
 				std::lock_guard<std::mutex> lock(g_lock);
 				count = static_cast<int>(g_updates.size());
+				confirmCount = static_cast<int>(g_confirmQueue.size());
 				if (count > 0)
 				{
 					firstName = g_updates[0].name;
@@ -955,7 +1417,7 @@ void AddonUpdateCheck::OnFrame()
 				}
 			}
 
-			if (count > 0)
+			if (count > 0 || confirmCount > 0)
 			{
 				g_popupOpen.store(true);
 				if (count == 1)
@@ -964,10 +1426,16 @@ void AddonUpdateCheck::OnFrame()
 					Toast::Show(ToastKind::Info, Tr("Add-on update available"), "%s", msg.c_str());
 					NotificationBar::Add("Add-on update available: %s", msg.c_str());
 				}
-				else
+				else if (count > 1)
 				{
 					const std::string msg = std::to_string(count) + " add-on updates are available.";
 					Toast::Show(ToastKind::Info, Tr("Add-on updates available"), "%s", msg.c_str());
+					NotificationBar::Add("%s", msg.c_str());
+				}
+				else if (confirmCount > 0)
+				{
+					const std::string msg = std::to_string(confirmCount) + " package(s) from repo.txt need confirmation.";
+					Toast::Show(ToastKind::Warning, Tr("Add-on Updates"), "%s", msg.c_str());
 					NotificationBar::Add("%s", msg.c_str());
 				}
 			}
@@ -1018,7 +1486,10 @@ void AddonUpdateCheck::DrawOverlay()
 
 	if (updates.empty())
 	{
-		UiText::Good("%s", Tr("All add-ons are up to date."));
+		if (hasConfirm)
+			UiText::Muted("%s", Tr("Review the pending repo.txt package below before installing."));
+		else
+			UiText::Good("%s", Tr("All add-ons are up to date."));
 	}
 	else
 	{
@@ -1115,6 +1586,8 @@ bool AddonUpdateCheck::IsUpdating()
 bool AddonUpdateCheck::HasUpdates()
 {
 	std::lock_guard<std::mutex> lock(g_lock);
+	if (!g_confirmQueue.empty())
+		return true;
 	for (const AvailableUpdate& u : g_updates)
 	{
 		if (!u.updated)

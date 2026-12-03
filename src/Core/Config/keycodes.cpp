@@ -37,7 +37,7 @@ constexpr KeyName kKeys[] = {
 	{ "NONE", 0 },
 };
 
-constexpr const char* kPrefixes[] = { "Fn+", "Ctrl+" };
+constexpr const char* kPrefixes[] = { "Fn+", "Ctrl+", "Shift+", "Alt+" };
 
 }
 
