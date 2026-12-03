@@ -75,6 +75,7 @@ void ForgetPause()
 
 uint64_t g_callCount = 0;
 uint64_t g_suppressedFrames = 0;
+FrameStepper::CatchUpFn g_catchUp = nullptr;
 
 void SampleObservers()
 {
@@ -218,10 +219,18 @@ void __fastcall HookedFrameUpdate(void* outputByte, void* unused)
 
 	RunGameUpdate(outputByte, unused);
 
+	for (int extra = 0; extra < FrameStepper::kMostCatchUpUpdates && g_catchUp != nullptr && g_catchUp(); ++extra)
+		RunGameUpdate(outputByte, unused);
+
 	SampleObservers();
 	Profiler::EndTickFrame();
 }
 
+}
+
+void FrameStepper::SetCatchUp(CatchUpFn fn)
+{
+	g_catchUp = fn;
 }
 
 bool FrameStepper::Initialize()

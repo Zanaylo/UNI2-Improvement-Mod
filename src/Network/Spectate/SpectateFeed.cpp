@@ -18,7 +18,7 @@ typedef int(__fastcall* PollFn)(void*, void*, int, int);
 typedef int(__fastcall* SyncInputFn)(void*, void*, void*, int, int*);
 typedef void(__cdecl* OnEventFn)(void*);
 
-constexpr int kDepth = 4096;
+constexpr int kDepth = 32768;
 constexpr int kFirstTarget = 8;
 constexpr int kTargetStep = 4;
 constexpr int kMostTarget = 45;

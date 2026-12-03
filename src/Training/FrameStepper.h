@@ -10,6 +10,10 @@ namespace FrameStepper
 		StopTime
 	};
 
+	typedef bool (*CatchUpFn)();
+
+	constexpr int kMostCatchUpUpdates = 7;
+
 	bool Initialize();
 	bool IsImplemented();
 	bool IsAvailable();
@@ -53,4 +57,6 @@ namespace FrameStepper
 
 	uint64_t GetSuppressedFrames();
 	uint64_t GetCallCount();
+
+	void SetCatchUp(CatchUpFn fn);
 }

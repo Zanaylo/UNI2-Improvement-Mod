@@ -626,6 +626,7 @@
     <ClCompile Include="src\Overlay\Widgets\PalettePicks.cpp" />
     <ClCompile Include="src\Overlay\Windows\OnlinePalettesView.cpp" />
     <ClCompile Include="src\Network\ModChannel.cpp" />
+    <ClCompile Include="src\Network\Steam\SteamCallbackGate.cpp" />
     <ClCompile Include="src\Network\ModHandshake.cpp" />
     <ClCompile Include="src\Network\MatchKind.cpp" />
     <ClCompile Include="src\Network\OnlinePatch.cpp" />
@@ -1389,6 +1390,7 @@
     <ClInclude Include="src\Overlay\Widgets\PalettePicks.h" />
     <ClInclude Include="src\Overlay\Windows\OnlinePalettesView.h" />
     <ClInclude Include="src\Network\ModChannel.h" />
+    <ClInclude Include="src\Network\Steam\SteamCallbackGate.h" />
     <ClInclude Include="src\Network\ModHandshake.h" />
     <ClInclude Include="src\Network\MatchKind.h" />
     <ClInclude Include="src\Network\OnlinePatch.h" />

@@ -1692,6 +1692,9 @@
     <ClCompile Include="src\Network\ModChannel.cpp">
       <Filter>Network</Filter>
     </ClCompile>
+    <ClCompile Include="src\Network\Steam\SteamCallbackGate.cpp">
+      <Filter>Network\Steam</Filter>
+    </ClCompile>
     <ClCompile Include="src\Network\ModHandshake.cpp">
       <Filter>Network</Filter>
     </ClCompile>
@@ -4075,6 +4078,9 @@
     </ClInclude>
     <ClInclude Include="src\Network\ModChannel.h">
       <Filter>Network</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Network\Steam\SteamCallbackGate.h">
+      <Filter>Network\Steam</Filter>
     </ClInclude>
     <ClInclude Include="src\Network\ModHandshake.h">
       <Filter>Network</Filter>

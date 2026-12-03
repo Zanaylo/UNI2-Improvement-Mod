@@ -29,6 +29,7 @@ namespace SpectateViewer
 	bool Watch(uint64_t host);
 	bool WatchCode(const char* code);
 	void Leave();
+	void LeaveToMenu();
 
 	State GetState();
 	bool IsJoining();
@@ -38,4 +39,7 @@ namespace SpectateViewer
 	void Friends(std::vector<SteamFriends::Friend>& out);
 
 	const char* StatusText();
+
+	typedef bool (*SessionOverrideFn)(void* holder);
+	void SetSessionOverride(SessionOverrideFn fn);
 }

@@ -6,7 +6,7 @@
 
 namespace SpectateRelay
 {
-	constexpr int kLogFrames = 16384;
+	constexpr int kLogFrames = 32768;
 
 	void Reset();
 	void Capture(uint32_t session);

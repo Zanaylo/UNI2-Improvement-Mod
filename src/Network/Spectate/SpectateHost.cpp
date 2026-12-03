@@ -8,6 +8,7 @@
 #include "Hooks/GameHook.h"
 #include "Hooks/HookManager.h"
 #include "Network/ModChannel.h"
+#include "Network/NetLink.h"
 #include "Network/NetLog.h"
 #include "Network/Spectate/SpectateCode.h"
 #include "Network/Spectate/SpectateMatch.h"
@@ -20,6 +21,7 @@
 #include <Windows.h>
 
 #include <algorithm>
+#include <atomic>
 #include <cstdio>
 #include <cstring>
 
@@ -41,6 +43,10 @@ constexpr DWORD kRewindEveryMs = 2000;
 constexpr int kResendGapFrames = 240;
 constexpr int kMostBehindFrames = 600;
 constexpr int kMostQueued = 8;
+constexpr DWORD kLiveSettleMs = 1500;
+constexpr int kLateJoinMargin = 1200;
+constexpr int kCatchUpBatches = 2;
+constexpr int kCatchUpResendGap = 2400;
 
 GameHook<DispatchMatchFn> g_dispatchMatchHook("MatchDispatch");
 
@@ -56,12 +62,18 @@ DWORD g_presenceAt = 0;
 int g_slowest = 0;
 bool g_hadSession = false;
 DWORD g_streamedAt = 0;
+std::atomic<uint64_t> g_uploaded{ 0 };
+size_t g_catchUpTurn = 0;
 
 SpectateWire::MatchStart g_start = {};
 std::vector<uint64_t> g_startTargets;
 bool g_startWaiting = false;
 bool g_startLoading = false;
 DWORD g_startAt = 0;
+
+SpectateWire::MatchStart g_live = {};
+bool g_liveValid = false;
+DWORD g_liveSince = 0;
 
 uint8_t g_batch[sizeof(SpectateWire::Inputs) + SpectateWire::kMostFramesPerBatch * SpectateWire::kInputBytes] = {};
 
@@ -298,6 +310,8 @@ void WaitForStage(DWORD now)
 void BeginMatch(DWORD now)
 {
 	SpectateRelay::Reset();
+	g_liveValid = false;
+	g_liveSince = now;
 
 	AcquireSRWLockExclusive(&g_lock);
 
@@ -306,6 +320,7 @@ void BeginMatch(DWORD now)
 		const bool fresh = viewer.armedAt != 0 && now - viewer.armedAt < kArmedFreshMs;
 
 		viewer.watching = g_allowed && viewer.state == SpectateHost::Viewer_Accepted && viewer.prepared && fresh;
+		viewer.catchingUp = false;
 		viewer.prepared = false;
 		viewer.sentThrough = -1;
 		viewer.ackedFrame = -1;
@@ -316,6 +331,62 @@ void BeginMatch(DWORD now)
 	}
 
 	ReleaseSRWLockExclusive(&g_lock);
+}
+
+void CaptureLive(DWORD now)
+{
+	if (g_liveValid || now - g_liveSince < kLiveSettleMs)
+		return;
+
+	g_live = {};
+	g_live.message = SpectateWire::Make(SpectateWire::Type_MatchStart, 0);
+
+	if (!SpectateMatch::Capture(g_live.snapshot))
+		return;
+
+	SpectateMatch::ResolveStage(g_live.snapshot);
+	g_liveValid = true;
+	LOG("SpectateHost: the running match can now be joined mid-way (stage %d)", SpectateMatch::StageOf(g_live.snapshot));
+}
+
+void LateJoin(DWORD now)
+{
+	if (!g_liveValid || SpectateRelay::Confirmed() >= SpectateRelay::kLogFrames - kLateJoinMargin)
+		return;
+
+	std::vector<uint64_t> joining;
+
+	AcquireSRWLockExclusive(&g_lock);
+
+	for (Viewer& viewer : g_viewers)
+	{
+		const bool fresh = viewer.armedAt != 0 && now - viewer.armedAt < kArmedFreshMs;
+
+		if (!g_allowed || viewer.state != SpectateHost::Viewer_Accepted || viewer.watching || !fresh)
+			continue;
+
+		viewer.watching = true;
+		viewer.catchingUp = true;
+		viewer.prepared = false;
+		viewer.sentThrough = -1;
+		viewer.ackedFrame = -1;
+		viewer.rewoundAt = now;
+		joining.push_back(viewer.id);
+	}
+
+	ReleaseSRWLockExclusive(&g_lock);
+
+	for (uint64_t id : joining)
+	{
+		const bool queued = ModChannel::SendTo(id, &g_live, sizeof(g_live), kStartTtlMs, "spectate match (mid-way)");
+		LOG("SpectateHost: %llu joins the running match at frame %d (%s)", static_cast<unsigned long long>(id),
+			SpectateRelay::Confirmed(), queued ? "setup queued" : "setup could not be queued");
+		NetLog::Write("spectate host: %llu joins mid-match and replays %d frame(s)", static_cast<unsigned long long>(id),
+			SpectateRelay::Confirmed());
+
+		if (!queued)
+			WithViewer(id, [](Viewer& viewer) { viewer.watching = false; viewer.catchingUp = false; });
+	}
 }
 
 int PackBatch(int first, int last)
@@ -344,7 +415,9 @@ int PackBatch(int first, int last)
 
 void Rewind(Viewer& viewer, DWORD now)
 {
-	if (viewer.sentThrough - viewer.ackedFrame < kResendGapFrames || now - viewer.rewoundAt < kRewindEveryMs)
+	const int gap = viewer.catchingUp ? kCatchUpResendGap : kResendGapFrames;
+
+	if (viewer.sentThrough - viewer.ackedFrame < gap || now - viewer.rewoundAt < kRewindEveryMs)
 		return;
 
 	viewer.sentThrough = viewer.ackedFrame;
@@ -359,26 +432,52 @@ void Stream(DWORD now)
 	g_streamedAt = now;
 
 	const int confirmed = SpectateRelay::Confirmed();
+	const NetLink::Snapshot& link = NetLink::Current();
+	const bool linkBusy = link.netplayActive && link.hasPeer && link.peer.pending > 0;
+	bool catchUpServed = false;
+	size_t index = 0;
 
 	AcquireSRWLockExclusive(&g_lock);
 
 	for (Viewer& viewer : g_viewers)
 	{
+		const size_t position = index++;
+
 		if (!viewer.watching || ModChannel::Queued() >= kMostQueued)
 			continue;
 
+		if (viewer.catchingUp)
+		{
+			if (linkBusy || catchUpServed || position < g_catchUpTurn % (g_viewers.size() + 1))
+				continue;
+
+			catchUpServed = true;
+			g_catchUpTurn = position + 1;
+		}
+
 		Rewind(viewer, now);
 
-		const int count = PackBatch(viewer.sentThrough + 1, confirmed);
+		const int batches = viewer.catchingUp ? kCatchUpBatches : 1;
 
-		if (count == 0)
-			continue;
+		for (int batch = 0; batch < batches && ModChannel::Queued() < kMostQueued; ++batch)
+		{
+			const int count = PackBatch(viewer.sentThrough + 1, confirmed);
 
-		const int size = static_cast<int>(sizeof(SpectateWire::Inputs)) + count * SpectateRelay::InputBytes();
+			if (count == 0)
+				break;
 
-		if (ModChannel::SendTo(viewer.id, g_batch, size, kInputsTtlMs, "spectate inputs"))
+			const int size = static_cast<int>(sizeof(SpectateWire::Inputs)) + count * SpectateRelay::InputBytes();
+
+			if (!ModChannel::SendTo(viewer.id, g_batch, size, kInputsTtlMs, "spectate inputs"))
+				break;
+
+			g_uploaded.fetch_add(static_cast<uint64_t>(size), std::memory_order_relaxed);
 			viewer.sentThrough += count;
+		}
 	}
+
+	if (!catchUpServed)
+		g_catchUpTurn = 0;
 
 	ReleaseSRWLockExclusive(&g_lock);
 }
@@ -398,6 +497,19 @@ void WatchLag()
 			continue;
 
 		const int lag = confirmed - viewer.ackedFrame;
+
+		if (viewer.catchingUp)
+		{
+			if (lag <= kMostBehindFrames / 2)
+			{
+				viewer.catchingUp = false;
+				NetLog::Write("spectate host: %llu caught up with the live match", static_cast<unsigned long long>(viewer.id));
+			}
+			else if (lag < SpectateRelay::kLogFrames - kLateJoinMargin / 2)
+			{
+				continue;
+			}
+		}
 
 		if (lag > kMostBehindFrames)
 		{
@@ -435,6 +547,7 @@ void EndMatch()
 
 	SpectateRelay::Reset();
 	g_slowest = 0;
+	g_liveValid = false;
 }
 
 void __fastcall HookedDispatchMatch(int* command)
@@ -574,6 +687,8 @@ void SpectateHost::Update()
 	if (session)
 	{
 		SpectateRelay::Capture(link.session);
+		CaptureLive(now);
+		LateJoin(now);
 		Stream(now);
 		WatchLag();
 	}
@@ -615,6 +730,11 @@ void SpectateHost::SetAllowed(bool allowed)
 	g_allowed = Activate(allowed) && allowed;
 	Settings::SaveInt("Spectate", "AllowSpectators", allowed ? 1 : 0);
 	LOG("SpectateHost: spectators are %s", allowed ? "allowed" : "not allowed");
+}
+
+uint64_t SpectateHost::UploadedBytes()
+{
+	return g_uploaded.load(std::memory_order_relaxed);
 }
 
 int SpectateHost::MaxViewers()
