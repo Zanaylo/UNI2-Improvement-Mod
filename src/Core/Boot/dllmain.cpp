@@ -17,6 +17,7 @@
 #include "Core/Config/Settings.h"
 #include "Core/SoundOutput.h"
 #include "Web/UpdateCheck.h"
+#include "Network/Steam/SteamCallbackGate.h"
 #include "Core/Boot/ModuleInventory.h"
 #include "Core/Boot/crashdump.h"
 #include "Core/info.h"
@@ -478,6 +479,7 @@ BOOL APIENTRY DllMain(HMODULE hModule, DWORD reasonForCall, LPVOID reserved)
 		}
 
 		Harness::InstallEarly();
+		SteamCallbackGate::InstallEarly();
 
 		g_shutdownEvent = CreateEventA(nullptr, TRUE, FALSE, nullptr);
 

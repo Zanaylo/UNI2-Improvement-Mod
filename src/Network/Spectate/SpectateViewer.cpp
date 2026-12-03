@@ -2,6 +2,7 @@
 
 #include "Core/logger.h"
 #include "Core/utils.h"
+#include "Game/Display/FrameWaitSkip.h"
 #include "Game/Engine/GameOffsets.h"
 #include "Game/Patches/GamePatches.h"
 #include "Hooks/GameHook.h"
@@ -34,7 +35,7 @@ using State = SpectateViewer::State;
 constexpr DWORD kAskEveryMs = 2000;
 constexpr int kAsks = 5;
 constexpr DWORD kArmedEveryMs = 1000;
-constexpr DWORD kEnterTimeoutMs = 20000;
+constexpr DWORD kEnterTimeoutMs = 45000;
 constexpr DWORD kFriendsEveryMs = 3000;
 constexpr DWORD kFriendsWantedMs = 5000;
 constexpr DWORD kMessageTtlMs = 5000;
@@ -42,6 +43,7 @@ constexpr DWORD kAckEveryMs = 500;
 constexpr DWORD kAckTtlMs = 1000;
 constexpr DWORD kReportEveryMs = 1000;
 constexpr DWORD kEndGraceMs = 30000;
+constexpr int kHurryFromFrames = 90;
 constexpr uint32_t kGgpoPath = 1;
 constexpr uint32_t kByteMask = 0xff;
 constexpr const char* kLoopback = "127.0.0.1";
@@ -70,6 +72,7 @@ std::vector<SteamFriends::Friend> g_friends;
 DWORD g_friendsAt = 0;
 volatile LONG g_friendsWantedAt = 0;
 bool g_hooksActive = false;
+SpectateViewer::SessionOverrideFn g_sessionOverride = nullptr;
 
 char g_status[192] = "not watching anyone";
 
@@ -153,6 +156,9 @@ bool StartSpectating(void* holder)
 
 void __fastcall HookedChooseSession(void* holder, void* edx, int first, int second)
 {
+	if (g_sessionOverride != nullptr && g_sessionOverride(holder))
+		return;
+
 	if (g_state != SpectateViewer::State_Entering || g_host == 0)
 	{
 		g_chooseSessionHook.Original()(holder, edx, first, second);
@@ -160,7 +166,6 @@ void __fastcall HookedChooseSession(void* holder, void* edx, int first, int seco
 	}
 
 	g_sessionSeen = false;
-	SpectateFeed::Reset();
 
 	if (!StartSpectating(holder))
 	{
@@ -179,6 +184,7 @@ void OnMatchStart(const uint8_t* data, int size)
 	SpectateWire::MatchStart start = {};
 	memcpy(&start, data, sizeof(start));
 
+	SpectateFeed::Reset();
 	g_match = start.snapshot;
 	g_match.stageName[SpectateMatch::kStageNameBytes - 1] = 0;
 	g_match.patch[SpectateMatch::kPatchBytes - 1] = 0;
@@ -407,10 +413,17 @@ void Arrive(DWORD now)
 	Finish("the match never started here. You join the host's next one");
 }
 
+void Hurry()
+{
+	if (SpectateFeed::Buffered() >= kHurryFromFrames)
+		FrameWaitSkip::SkipNextWait();
+}
+
 void Follow(DWORD now)
 {
 	ReadyFlags::HoldBattleStart();
 	SpectateFeed::Pump();
+	Hurry();
 	SendAck(now);
 
 	if (g_dropped)
@@ -502,6 +515,16 @@ bool Activate(bool active)
 
 void SpectateViewer::Initialize()
 {
+}
+
+void SpectateViewer::SetSessionOverride(SessionOverrideFn fn)
+{
+	g_sessionOverride = fn;
+
+	if (fn != nullptr)
+		HookSessionBuilder(true);
+	else if (!g_hooksActive)
+		HookSessionBuilder(false);
 }
 
 void SpectateViewer::Tick(const NetLink::Snapshot&)
@@ -627,6 +650,14 @@ void SpectateViewer::Leave()
 	g_matchReady = false;
 
 	Become(State_Idle, "not watching anyone");
+}
+
+void SpectateViewer::LeaveToMenu()
+{
+	if (g_state == State_Entering || g_state == State_Watching)
+		Finish("left the match");
+
+	Leave();
 }
 
 SpectateViewer::State SpectateViewer::GetState()

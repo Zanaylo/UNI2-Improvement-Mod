@@ -26,6 +26,7 @@ namespace SpectateHost
 		int sentThrough;
 		int ackedFrame;
 		uint32_t rewoundAt;
+		bool catchingUp;
 	};
 
 	void Initialize();
@@ -36,6 +37,8 @@ namespace SpectateHost
 
 	bool IsAllowed();
 	void SetAllowed(bool allowed);
+
+	uint64_t UploadedBytes();
 
 	int MaxViewers();
 	void SetMaxViewers(int count);

@@ -94,7 +94,7 @@ int ResolveAt(uintptr_t named, int offset)
 	if (!TryReadMemory(&inner, reinterpret_cast<const void*>(named + offset), sizeof(inner)))
 		return -1;
 
-	return PaletteTexture::Adopt(inner);
+	return PaletteTexture::FindByPointer(inner);
 }
 
 int ResolveNamed(uintptr_t named)
@@ -117,7 +117,7 @@ int ResolveNamed(uintptr_t named)
 		return ResolveAt(named, GameOffsets::kPaletteWrapperTexture);
 	}
 
-	const int direct = PaletteTexture::Adopt(named);
+	const int direct = PaletteTexture::FindByPointer(named);
 
 	if (direct >= 0)
 		return direct;

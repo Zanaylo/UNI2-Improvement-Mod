@@ -3,7 +3,7 @@
 #include <cstddef>
 #include <cstdint>
 
-#define UNI2_ADDON_API_VERSION 4u
+#define UNI2_ADDON_API_VERSION 5u
 #define UNI2_ADDON_INIT_EXPORT "UNI2_AddonInit"
 #define UNI2_ADDON_SHUTDOWN_EXPORT "UNI2_AddonShutdown"
 
@@ -56,6 +56,18 @@ struct Uni2NetSessionStatus
 	int32_t remoteFramesBehind;
 	bool synchronizing;
 	bool isSpectator;
+};
+
+enum Uni2SpectateState
+{
+	UNI2_SPECTATE_IDLE = 0,
+	UNI2_SPECTATE_ASKING = 1,
+	UNI2_SPECTATE_PENDING = 2,
+	UNI2_SPECTATE_WAITING = 3,
+	UNI2_SPECTATE_ENTERING = 4,
+	UNI2_SPECTATE_WATCHING = 5,
+	UNI2_SPECTATE_REFUSED = 6,
+	UNI2_SPECTATE_KICKED = 7
 };
 
 typedef bool (__stdcall* Uni2QueryNetSessionFn)(uintptr_t sessionPtr, Uni2NetSessionStatus* outStatus, void* user);
@@ -158,6 +170,26 @@ struct Uni2AddonHost
 		int* outSpectators,
 		bool* outInRoom,
 		int* outRoomSize);
+
+	void (__stdcall* setSessionBuilder)(bool (__stdcall* cb)(void* holder, void* user), void* user);
+
+	int (__stdcall* getSpectateState)();
+	bool (__stdcall* spectateWatch)(uint64_t host);
+	void (__stdcall* spectateLeave)(bool toMainMenu);
+	bool (__stdcall* getSpectatorsAllowed)();
+	void (__stdcall* setSpectatorsAllowed)(bool allowed);
+	int (__stdcall* getSpectateNewestFrame)();
+	int (__stdcall* getSpectateBufferedFrames)();
+	uint64_t (__stdcall* getSpectateUploadBytes)();
+
+	void (__stdcall* setCatchUp)(bool (__stdcall* cb)(void* user), void* user);
+	void (__stdcall* setPresentSkip)(bool (__stdcall* cb)(void* user), void* user);
+
+	void (__stdcall* setKeyboardModal)(bool modal);
+	bool (__stdcall* isImOverlayOpen)();
+
+	void (__stdcall* registerSteamCallbackFilter)(bool (__stdcall* drop)(int callbackId, const void* data, void* user),
+		void* user);
 };
 
 typedef bool (__stdcall* Uni2AddonInitFn)(const Uni2AddonHost* host, const char* addonDir);

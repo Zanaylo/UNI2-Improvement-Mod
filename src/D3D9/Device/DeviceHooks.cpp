@@ -779,7 +779,7 @@ HRESULT STDMETHODCALLTYPE HookedPresent(IDirect3DDevice9* device, const RECT* so
 	CleanFrame::OnPresent();
 	CharaSmoothing::OnPresent();
 
-	if (device == g_device && IsFastForwardingUnseen())
+	if (device == g_device && (IsFastForwardingUnseen() || AddonManager::SkipPresent()))
 	{
 		Profiler::EndPresentFrame();
 		SpikeWatch::OnPresent();

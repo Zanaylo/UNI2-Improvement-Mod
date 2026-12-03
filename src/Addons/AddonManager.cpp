@@ -8,6 +8,7 @@
 #include "Core/Config/IniStore.h"
 #include "Core/Config/Settings.h"
 #include "Core/FileSystem.h"
+#include "Core/Input/KeyboardCapture.h"
 #include "Core/ShellOpen.h"
 #include "Core/Text/Language.h"
 #include "Core/Text/TextList.h"
@@ -28,15 +29,20 @@
 #include "Network/ModPresence.h"
 #include "Network/NetLink.h"
 #include "Network/RoomWatch/RoomWatchHost.h"
+#include "Network/Spectate/SpectateFeed.h"
 #include "Network/Spectate/SpectateHost.h"
+#include "Network/Spectate/SpectateViewer.h"
 #include "Network/SpectatorStore.h"
 #include "Network/Steam/RichPresence.h"
+#include "Network/Steam/SteamCallbackGate.h"
 #include "Network/Steam/SteamInterfaces.h"
+#include "Overlay/Framework/WindowManager.h"
 #include "Overlay/Hud/NotificationBar.h"
 #include "Overlay/Hud/Toast.h"
 #include "Overlay/Widgets/Cards.h"
 #include "Overlay/Widgets/UiText.h"
 #include "Palette/PaletteControl.h"
+#include "Training/FrameStepper.h"
 
 #include <imgui.h>
 
@@ -619,6 +625,117 @@ void __stdcall HostGetNetplaySummary(
 		*outRoomSize = ModPresence::RoomSize();
 }
 
+using SessionBuilderFn = bool (__stdcall*)(void* holder, void* user);
+using UserPredicateFn = bool (__stdcall*)(void* user);
+
+std::atomic<SessionBuilderFn> g_sessionBuilder{ nullptr };
+void* g_sessionBuilderUser = nullptr;
+std::atomic<UserPredicateFn> g_catchUp{ nullptr };
+void* g_catchUpUser = nullptr;
+std::atomic<UserPredicateFn> g_presentSkip{ nullptr };
+void* g_presentSkipUser = nullptr;
+
+bool SessionBuilderBridge(void* holder)
+{
+	const SessionBuilderFn cb = g_sessionBuilder.load(std::memory_order_acquire);
+	return cb != nullptr && cb(holder, g_sessionBuilderUser);
+}
+
+void __stdcall HostSetSessionBuilder(SessionBuilderFn cb, void* user)
+{
+	g_sessionBuilderUser = user;
+	g_sessionBuilder.store(cb, std::memory_order_release);
+	SpectateViewer::SetSessionOverride(cb != nullptr ? &SessionBuilderBridge : nullptr);
+}
+
+int __stdcall HostGetSpectateState()
+{
+	return static_cast<int>(SpectateViewer::GetState());
+}
+
+bool __stdcall HostSpectateWatch(uint64_t host)
+{
+	return SpectateViewer::Watch(host);
+}
+
+void __stdcall HostSpectateLeave(bool toMainMenu)
+{
+	if (toMainMenu)
+		SpectateViewer::LeaveToMenu();
+	else
+		SpectateViewer::Leave();
+}
+
+bool __stdcall HostGetSpectatorsAllowed()
+{
+	return SpectateHost::IsAllowed();
+}
+
+void __stdcall HostSetSpectatorsAllowed(bool allowed)
+{
+	SpectateHost::SetAllowed(allowed);
+}
+
+int __stdcall HostGetSpectateNewestFrame()
+{
+	return SpectateFeed::Newest();
+}
+
+int __stdcall HostGetSpectateBufferedFrames()
+{
+	return SpectateFeed::Buffered();
+}
+
+uint64_t __stdcall HostGetSpectateUploadBytes()
+{
+	return SpectateHost::UploadedBytes();
+}
+
+bool CatchUpBridge()
+{
+	const UserPredicateFn cb = g_catchUp.load(std::memory_order_acquire);
+	return cb != nullptr && cb(g_catchUpUser);
+}
+
+void __stdcall HostSetCatchUp(UserPredicateFn cb, void* user)
+{
+	g_catchUpUser = user;
+	g_catchUp.store(cb, std::memory_order_release);
+	FrameStepper::SetCatchUp(cb != nullptr ? &CatchUpBridge : nullptr);
+}
+
+void __stdcall HostSetPresentSkip(UserPredicateFn cb, void* user)
+{
+	g_presentSkipUser = user;
+	g_presentSkip.store(cb, std::memory_order_release);
+}
+
+void __stdcall HostSetKeyboardModal(bool modal)
+{
+	KeyboardCapture::SetModalScreen(modal);
+}
+
+bool __stdcall HostIsImOverlayOpen()
+{
+	return WindowManager::GetInstance().IsOverlayActive();
+}
+
+void __stdcall HostRegisterSteamCallbackFilter(bool (__stdcall* drop)(int callbackId, const void* data, void* user),
+	void* user)
+{
+	if (!SteamCallbackGate::AddFilter(drop, user))
+		LOG_ERROR("Addons: no room for another Steam callback filter");
+}
+
+void ClearNetplayTools()
+{
+	HostSetSessionBuilder(nullptr, nullptr);
+	HostSetCatchUp(nullptr, nullptr);
+	HostSetPresentSkip(nullptr, nullptr);
+	KeyboardCapture::SetModalScreen(false);
+	SteamCallbackGate::ClearFilters();
+}
+
 Uni2AddonHost BuildHostTable()
 {
 	g_gameDir = GetModDirectory();
@@ -673,6 +790,20 @@ Uni2AddonHost BuildHostTable()
 	host.getRawScene = &HostGetRawScene;
 	host.getLobbyMemberData = &HostGetLobbyMemberData;
 	host.getNetplaySummary = &HostGetNetplaySummary;
+	host.setSessionBuilder = &HostSetSessionBuilder;
+	host.getSpectateState = &HostGetSpectateState;
+	host.spectateWatch = &HostSpectateWatch;
+	host.spectateLeave = &HostSpectateLeave;
+	host.getSpectatorsAllowed = &HostGetSpectatorsAllowed;
+	host.setSpectatorsAllowed = &HostSetSpectatorsAllowed;
+	host.getSpectateNewestFrame = &HostGetSpectateNewestFrame;
+	host.getSpectateBufferedFrames = &HostGetSpectateBufferedFrames;
+	host.getSpectateUploadBytes = &HostGetSpectateUploadBytes;
+	host.setCatchUp = &HostSetCatchUp;
+	host.setPresentSkip = &HostSetPresentSkip;
+	host.setKeyboardModal = &HostSetKeyboardModal;
+	host.isImOverlayOpen = &HostIsImOverlayOpen;
+	host.registerSteamCallbackFilter = &HostRegisterSteamCallbackFilter;
 	return host;
 }
 
@@ -910,6 +1041,7 @@ void AddonManager::Initialize()
 
 	LOG("Addons: %d of %d addon(s) loaded from %s", LoadedCount(), Count(), root.c_str());
 	AddonUpdateCheck::Start();
+	SteamCallbackGate::Verify();
 }
 
 void AddonManager::ReloadLua()
@@ -962,6 +1094,7 @@ void AddonManager::Shutdown()
 
 	AddonUpdateCheck::Shutdown();
 	LuaHost::Shutdown();
+	ClearNetplayTools();
 
 	for (NativePlugin& plugin : g_nativePlugins)
 	{
@@ -1077,6 +1210,12 @@ void AddonManager::OnDeviceReset()
 		if (pair.onReset != nullptr)
 			pair.onReset(pair.user);
 	}
+}
+
+bool AddonManager::SkipPresent()
+{
+	const UserPredicateFn cb = g_presentSkip.load(std::memory_order_acquire);
+	return cb != nullptr && cb(g_presentSkipUser);
 }
 
 bool AddonManager::AnyOverlayOpen()
