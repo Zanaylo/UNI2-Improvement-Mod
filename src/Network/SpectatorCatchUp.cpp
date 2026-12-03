@@ -7,6 +7,7 @@
 #include "Network/CatchUpRule.h"
 #include "Network/NetLink.h"
 #include "Network/NetLog.h"
+#include "Network/Spectate/SpectateViewer.h"
 #include "Network/SpectatorBacklog.h"
 #include "Network/SpectatorStore.h"
 
@@ -135,6 +136,11 @@ void ReportLapped()
 
 bool IsWatchingARoomMatch(const NetLink::Snapshot& link)
 {
+	const SpectateViewer::State viewer = SpectateViewer::GetState();
+
+	if (viewer == SpectateViewer::State_Entering || viewer == SpectateViewer::State_Watching)
+		return false;
+
 	return g_modVals.spectatorCatchUp && link.backend == NetLink::Backend_Spectator && FrameWaitSkip::IsMeasured();
 }
 

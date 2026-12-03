@@ -34,6 +34,8 @@ namespace AddonManager
 	void OnDeviceLost();
 	void OnDeviceReset();
 
+	bool SkipPresent();
+
 	bool AnyOverlayOpen();
 	int Count();
 	int LoadedCount();
