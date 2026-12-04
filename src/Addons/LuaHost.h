@@ -72,6 +72,7 @@ namespace LuaHost
 
 	Instance* InstanceOf(lua_State* state);
 	void EnqueueHttp(Instance* owner, HttpRequest::Request request, int callbackRef);
+	void EnsureBackgroundPump();
 
 	void RegisterCoreBindings(lua_State* state);
 	void RegisterUiBindings(lua_State* state);

@@ -1,4 +1,4 @@
-﻿#pragma once
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -965,6 +965,8 @@ namespace GameOffsets
 	constexpr uintptr_t kSoundPlayerBuffer = 0x4;
 
 	constexpr uintptr_t kFnSePlay = 0xd9d70;
+	constexpr uintptr_t kSeVolume = 0x5a4718;
+	constexpr uint32_t kSeVolumeFull = 10000;
 	constexpr uintptr_t kFnBattlePlayerSeLoad = 0x1239f0;
 	constexpr uintptr_t kFnExStringText = 0x42c950;
 	constexpr uintptr_t kFnCharaSetMessage = 0x485c10;

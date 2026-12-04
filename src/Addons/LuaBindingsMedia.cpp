@@ -3,6 +3,9 @@
 #include "Core/AsyncFileDialog.h"
 #include "Core/Formats/Base64.h"
 #include "Core/Formats/Deflate.h"
+#include "Core/SoundOutput.h"
+#include "Core/utils.h"
+#include "Game/Audio/AudioFile.h"
 #include "Game/Audio/BgmCatalog.h"
 #include "Game/Audio/BgmControl.h"
 #include "Game/Audio/BgmLibrary.h"
@@ -11,10 +14,14 @@
 #include "Game/Audio/MusicCovers.h"
 #include "Game/Audio/MusicRefresh.h"
 #include "Game/Audio/UserMusic.h"
+#include "Game/Engine/GameOffsets.h"
+#include "Game/Files/DataArchive.h"
 #include "Overlay/Widgets/ImageCache.h"
 
 #include <imgui.h>
 
+#include <cmath>
+#include <cstdint>
 #include <cstring>
 #include <string>
 #include <vector>
@@ -597,6 +604,150 @@ int LuaCodecCrc32(lua_State* L)
 	return 1;
 }
 
+float ClampUnit(double value)
+{
+	if (value <= 0.0)
+		return 0.0f;
+
+	if (value >= 1.0)
+		return 1.0f;
+
+	return static_cast<float>(value);
+}
+
+float ReadGameSeVolume()
+{
+	if (!IsMeasuredGameBuild())
+		return 1.0f;
+
+	uint32_t raw = 0;
+
+	if (!TryReadDword(reinterpret_cast<const void*>(RvaToAddress(GameOffsets::kSeVolume)), raw))
+		return 1.0f;
+
+	if (raw > GameOffsets::kSeVolumeFull)
+		return 1.0f;
+
+	return static_cast<float>(raw) / static_cast<float>(GameOffsets::kSeVolumeFull);
+}
+
+void ScaleSamples(std::vector<short>& samples, float gain)
+{
+	if (gain >= 0.999f)
+		return;
+
+	for (short& sample : samples)
+	{
+		const float scaled = static_cast<float>(sample) * gain;
+
+		if (scaled >= 32767.0f)
+			sample = 32767;
+		else if (scaled <= -32768.0f)
+			sample = -32768;
+		else
+			sample = static_cast<short>(std::lround(scaled));
+	}
+}
+
+int PlayDecodedPcm(lua_State* L, AudioFile::Pcm& pcm, float requestedVolume)
+{
+	const float gain = ClampUnit(static_cast<double>(ReadGameSeVolume()) * static_cast<double>(requestedVolume));
+
+	if (gain <= 0.0005f)
+	{
+		lua_pushboolean(L, 1);
+		return 1;
+	}
+
+	ScaleSamples(pcm.samples, gain);
+
+	if (!SoundOutput::Play(std::move(pcm.samples), pcm.channels, pcm.rate))
+	{
+		lua_pushboolean(L, 0);
+		lua_pushstring(L, "no sound device accepted the audio");
+		return 2;
+	}
+
+	lua_pushboolean(L, 1);
+	return 1;
+}
+
+int LuaSoundPlayFile(lua_State* L)
+{
+	const char* const path = luaL_checkstring(L, 1);
+	const float volume = ClampUnit(luaL_optnumber(L, 2, 1.0));
+
+	AudioFile::Pcm pcm = {};
+	char why[192] = {};
+
+	if (!AudioFile::Decode(path, pcm, why, sizeof(why)))
+	{
+		lua_pushboolean(L, 0);
+		lua_pushstring(L, why[0] != '\0' ? why : "could not decode audio file");
+		return 2;
+	}
+
+	return PlayDecodedPcm(L, pcm, volume);
+}
+
+int LuaSoundPlayArchive(lua_State* L)
+{
+	const char* const folder = luaL_checkstring(L, 1);
+	const char* const file = luaL_checkstring(L, 2);
+	const float volume = ClampUnit(luaL_optnumber(L, 3, 1.0));
+
+	std::vector<uint8_t> bytes;
+
+	if (!DataArchive::Read(folder, file, bytes))
+	{
+		lua_pushboolean(L, 0);
+		lua_pushstring(L, "sound was not found in the game archive");
+		return 2;
+	}
+
+	AudioFile::Pcm pcm = {};
+	char why[192] = {};
+
+	if (!AudioFile::DecodeBytes(bytes, pcm, why, sizeof(why)))
+	{
+		lua_pushboolean(L, 0);
+		lua_pushstring(L, why[0] != '\0' ? why : "could not decode game sound");
+		return 2;
+	}
+
+	return PlayDecodedPcm(L, pcm, volume);
+}
+
+int LuaSoundStop(lua_State*)
+{
+	SoundOutput::Stop();
+	return 0;
+}
+
+int LuaSoundIsPlaying(lua_State* L)
+{
+	lua_pushboolean(L, SoundOutput::IsPlaying() ? 1 : 0);
+	return 1;
+}
+
+int LuaSoundGameVolume(lua_State* L)
+{
+	lua_pushnumber(L, static_cast<lua_Number>(ReadGameSeVolume()));
+	return 1;
+}
+
+int LuaSoundSupportedFormats(lua_State* L)
+{
+	lua_createtable(L, 3, 0);
+	lua_pushstring(L, "wav");
+	lua_rawseti(L, -2, 1);
+	lua_pushstring(L, "ogg");
+	lua_rawseti(L, -2, 2);
+	lua_pushstring(L, "mp3");
+	lua_rawseti(L, -2, 3);
+	return 1;
+}
+
 void AddFunctions(lua_State* L, const char* table, const luaL_Reg* funcs)
 {
 	lua_getglobal(L, "uni2");
@@ -682,12 +833,23 @@ void LuaHost::RegisterMediaBindings(lua_State* L)
 		{ nullptr, nullptr }
 	};
 
+	static const luaL_Reg kSound[] = {
+		{ "play_file", LuaSoundPlayFile },
+		{ "play_archive", LuaSoundPlayArchive },
+		{ "stop", LuaSoundStop },
+		{ "is_playing", LuaSoundIsPlaying },
+		{ "game_volume", LuaSoundGameVolume },
+		{ "supported_formats", LuaSoundSupportedFormats },
+		{ nullptr, nullptr }
+	};
+
 	AddFunctions(L, "music", kMusic);
 	AddFunctions(L, "image", kImage);
 	AddFunctions(L, "ui", kUi);
 	AddFunctions(L, "fs", kFs);
 	AddFunctions(L, "drop", kDrop);
 	AddFunctions(L, "codec", kCodec);
+	AddFunctions(L, "sound", kSound);
 }
 
 void LuaHost::MediaBeginFrame(bool anyWindowOpen)

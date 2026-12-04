@@ -9,6 +9,7 @@
 #include <cfloat>
 #include <cstdarg>
 #include <cstdio>
+#include <mutex>
 
 namespace {
 
@@ -38,6 +39,7 @@ const ImVec4 kSuccess(0.27f, 0.75f, 0.42f, 1.00f);
 const ImVec4 kWarning(0.96f, 0.68f, 0.20f, 1.00f);
 const ImVec4 kError(0.86f, 0.20f, 0.25f, 1.00f);
 
+std::mutex g_queueMutex;
 ToastQueue g_queue;
 
 ImU32 Faded(const ImVec4& colour, float alpha)
@@ -218,16 +220,19 @@ void Toast::Show(ToastKind kind, const char* title, const char* format, ...)
 	if (written <= 0)
 		return;
 
+	std::lock_guard<std::mutex> lock(g_queueMutex);
 	g_queue.Push(kind, title, text);
 }
 
 bool Toast::IsShowing()
 {
+	std::lock_guard<std::mutex> lock(g_queueMutex);
 	return !g_queue.IsEmpty();
 }
 
 void Toast::Draw()
 {
+	std::lock_guard<std::mutex> lock(g_queueMutex);
 	g_queue.Update(ImGui::GetIO().DeltaTime);
 
 	ToastQueue::Shown shown[ToastQueue::kMaxShown] = {};
