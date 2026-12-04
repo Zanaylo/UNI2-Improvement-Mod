@@ -1,6 +1,7 @@
 #include "Network/PaletteHub/PaletteHubProtocol.h"
 
 #include "Core/Formats/Base64.h"
+#include "Core/Formats/Hex.h"
 #include "Core/Formats/Json.h"
 
 #include <algorithm>
@@ -42,6 +43,7 @@ bool ReadItem(const Json::Value& value, PaletteHubProtocol::Item& out)
 	out.description = value.MemberString("description");
 	out.author = value.MemberString("author");
 	out.authorId = value.MemberString("authorId");
+	out.credit = value.MemberString("credit");
 	out.packId = value.MemberString("packId");
 	out.packName = value.MemberString("packName");
 	out.downloads = value.MemberUnsigned("downloads");
@@ -95,20 +97,6 @@ bool ReadList(const Json::Value& root, const char* key, std::vector<T>& out, Rea
 	return true;
 }
 
-std::string Hex(const std::vector<uint8_t>& bytes)
-{
-	std::string out;
-	out.reserve(bytes.size() * 2);
-
-	for (const uint8_t byte : bytes)
-	{
-		out.push_back(kHexDigits[byte >> 4]);
-		out.push_back(kHexDigits[byte & 0x0f]);
-	}
-
-	return out;
-}
-
 std::string UrlEncode(const std::string& text)
 {
 	std::string out;
@@ -131,14 +119,13 @@ std::string UrlEncode(const std::string& text)
 	return out;
 }
 
-std::string UploadFields(const std::string& chara, const std::string& name, const std::vector<uint8_t>& file,
-	const std::vector<uint8_t>& companion)
+std::string UploadFields(const PaletteHubProtocol::Upload& upload)
 {
-	std::string fields = "\"chara\":" + Json::Quote(chara) + ",\"name\":" + Json::Quote(name) + ",\"file\":" +
-		Json::Quote(Base64::Encode(file));
+	std::string fields = "\"chara\":" + Json::Quote(upload.chara) + ",\"name\":" + Json::Quote(upload.name) +
+		",\"credit\":" + Json::Quote(upload.credit) + ",\"file\":" + Json::Quote(Base64::Encode(upload.file));
 
-	if (!companion.empty())
-		fields += ",\"companion\":" + Json::Quote(Base64::Encode(companion));
+	if (!upload.companion.empty())
+		fields += ",\"companion\":" + Json::Quote(Base64::Encode(upload.companion));
 
 	return fields;
 }
@@ -305,13 +292,12 @@ PaletteHubProtocol::Error PaletteHubProtocol::ErrorOf(int status, const std::str
 
 std::string PaletteHubProtocol::SessionBody(const std::vector<uint8_t>& ticket)
 {
-	return "{\"ticket\":" + Json::Quote(Hex(ticket)) + "}";
+	return "{\"ticket\":" + Json::Quote(Hex::Encode(ticket)) + "}";
 }
 
-std::string PaletteHubProtocol::PublishBody(const std::string& chara, const std::string& name,
-	const std::vector<uint8_t>& file, const std::vector<uint8_t>& companion)
+std::string PaletteHubProtocol::PublishBody(const Upload& upload)
 {
-	return "{" + UploadFields(chara, name, file, companion) + "}";
+	return "{" + UploadFields(upload) + "}";
 }
 
 std::string PaletteHubProtocol::CreatePackBody(const std::string& name, const std::string& description)
@@ -328,8 +314,7 @@ std::string PaletteHubProtocol::AddToPackBody(const std::vector<Upload>& uploads
 		if (i > 0)
 			body.push_back(',');
 
-		const Upload& upload = uploads[i];
-		body += "{" + UploadFields(upload.chara, upload.name, upload.file, upload.companion) + "}";
+		body += "{" + UploadFields(uploads[i]) + "}";
 	}
 
 	return body + "]}";

@@ -276,16 +276,28 @@ std::vector<PalettePackPublisher::Source> PalettePackPublisher::SelectedSources(
 				continue;
 
 			sources.push_back({ chara, palette.title, PaletteLibrary::PathOf(character.chara, palette.file.c_str()),
-				PaletteLibrary::PathOf(character.chara, PaletteFile::CompanionOf(palette.file).c_str()) });
+				PaletteLibrary::PathOf(character.chara, PaletteFile::CompanionOf(palette.file).c_str()), palette.info.creator });
 		}
 	}
 
 	return sources;
 }
 
+std::vector<std::string> PalettePackPublisher::CreatorsOf(const std::vector<Source>& sources)
+{
+	std::vector<std::string> creators;
+	creators.reserve(sources.size());
+
+	for (const Source& source : sources)
+		creators.push_back(source.creator);
+
+	return creators;
+}
+
 void PalettePackPublisher::StartPublish(const std::vector<PaletteCatalog::Character>& characters)
 {
 	const std::vector<Source> sources = SelectedSources(characters);
+	const std::vector<std::string> credits = m_credit.Resolve(CreatorsOf(sources));
 	const std::string name = m_name;
 	const std::string description = m_description;
 
@@ -293,7 +305,7 @@ void PalettePackPublisher::StartPublish(const std::vector<PaletteCatalog::Charac
 	m_startError.clear();
 	m_localSavedNotice.clear();
 
-	const Job::Start start = m_job.Run(PaletteHubSignIn::Required, [sources, name, description](
+	const Job::Start start = m_job.Run(PaletteHubSignIn::Required, [sources, credits, name, description](
 		const PaletteHubClient& client, const std::string& token, Outcome& outcome, PaletteHubProgress& progress)
 	{
 		outcome.total = static_cast<int>(sources.size());
@@ -316,7 +328,8 @@ void PalettePackPublisher::StartPublish(const std::vector<PaletteCatalog::Charac
 
 			for (size_t i = first; i < end; ++i)
 			{
-				PaletteHubProtocol::Upload upload{ sources[i].chara, sources[i].title, {}, ReadIfPresent(sources[i].companionPath) };
+				PaletteHubProtocol::Upload upload{ sources[i].chara, sources[i].title, {}, ReadIfPresent(sources[i].companionPath),
+					credits[i] };
 
 				if (ReadWholeFile(sources[i].path, upload.file))
 					uploads.push_back(std::move(upload));
@@ -372,6 +385,7 @@ void PalettePackPublisher::DrawButton(const std::vector<PaletteCatalog::Characte
 		{
 			m_hasResult = false;
 			m_localSavedNotice.clear();
+			m_credit.Clear();
 
 			if (suggestedPack >= 0 && suggestedPack < PaletteLocalPacks::Count())
 				ApplySavedPack(suggestedPack, characters);
@@ -492,6 +506,8 @@ void PalettePackPublisher::DrawForm(const std::vector<PaletteCatalog::Character>
 		ImGui::EndTable();
 	}
 
+	ImGui::Spacing();
+	m_credit.Draw();
 	ImGui::Spacing();
 	EnsureFocusedCharacter(characters);
 

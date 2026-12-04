@@ -1,6 +1,7 @@
 #include "Addons/LuaHost.h"
 
 #include "Addons/AddonSettings.h"
+#include "Addons/LuaAuthTickets.h"
 #include "Addons/LuaRml.h"
 #include "Addons/LuaSockets.h"
 #include "Core/Config/IniStore.h"
@@ -628,6 +629,7 @@ void LuaHost::UnloadAll()
 
 	LuaSockets::CloseAll();
 	LuaRml::CloseAll();
+	LuaAuthTickets::CancelAll();
 
 	for (std::unique_ptr<Instance>& instance : g_instances)
 	{

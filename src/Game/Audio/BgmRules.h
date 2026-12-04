@@ -6,6 +6,7 @@
 namespace BgmRules
 {
 	constexpr int kMaxRules = 128;
+	constexpr int kTrackNameBytes = 64;
 
 	enum Kind
 	{
@@ -24,6 +25,7 @@ namespace BgmRules
 		bool bothWays;
 		bool enabled;
 		bool fromTheme;
+		char missingTrack[kTrackNameBytes];
 	};
 
 	void Load();

@@ -142,6 +142,8 @@
     <ClCompile Include="src\Web\WebSocketUrl.cpp" />
     <ClCompile Include="src\Web\WebSocketClient.cpp" />
     <ClCompile Include="src\Addons\LuaSockets.cpp" />
+    <ClCompile Include="src\Addons\AuthTicketLedger.cpp" />
+    <ClCompile Include="src\Addons\LuaAuthTickets.cpp" />
     <ClCompile Include="src\Addons\LuaBindingsSocket.cpp" />
     <ClCompile Include="src\Overlay\Hud\Toast.cpp" />
     <ClCompile Include="src\Overlay\Hud\ToastQueue.cpp" />
@@ -619,10 +621,12 @@
     <ClCompile Include="src\Overlay\Windows\PaletteHubMessages.cpp" />
     <ClCompile Include="src\Overlay\Windows\PalettePackPublisher.cpp" />
     <ClCompile Include="src\Network\PaletteHub\PaletteHubProtocol.cpp" />
+    <ClCompile Include="src\Network\PaletteHub\PaletteHubCredit.cpp" />
     <ClCompile Include="src\Network\PaletteHub\PaletteHubFiles.cpp" />
     <ClCompile Include="src\Network\PaletteHub\PaletteHubClient.cpp" />
     <ClCompile Include="src\Network\PaletteHub\PaletteHubSession.cpp" />
     <ClCompile Include="src\Overlay\Widgets\PaletteCardFace.cpp" />
+    <ClCompile Include="src\Overlay\Widgets\PaletteCreditField.cpp" />
     <ClCompile Include="src\Overlay\Widgets\PalettePicks.cpp" />
     <ClCompile Include="src\Overlay\Windows\OnlinePalettesView.cpp" />
     <ClCompile Include="src\Network\ModChannel.cpp" />
@@ -870,6 +874,7 @@
     <ClCompile Include="src\Overlay\Framework\DropRouting.cpp" />
     <ClCompile Include="src\Overlay\Framework\DropRouter.cpp" />
     <ClCompile Include="src\Core\Formats\Base64.cpp" />
+    <ClCompile Include="src\Core\Formats\Hex.cpp" />
     <ClCompile Include="src\Overlay\Widgets\ImageCache.cpp" />
     <ClCompile Include="src\Game\Audio\CoverPaths.cpp" />
     <ClCompile Include="src\Game\Audio\MusicCovers.cpp" />
@@ -1029,6 +1034,8 @@
     <ClInclude Include="src\Web\WebSocketUrl.h" />
     <ClInclude Include="src\Web\WebSocketClient.h" />
     <ClInclude Include="src\Addons\LuaSockets.h" />
+    <ClInclude Include="src\Addons\AuthTicketLedger.h" />
+    <ClInclude Include="src\Addons\LuaAuthTickets.h" />
     <ClInclude Include="src\Web\ShareLink.h" />
     <ClInclude Include="src\Web\Job.h" />
     <ClInclude Include="src\Web\GitHubRelease.h" />
@@ -1384,10 +1391,12 @@
     <ClInclude Include="src\Overlay\Windows\PalettePackPublisher.h" />
     <ClInclude Include="src\Network\PaletteHub\PaletteHubJob.h" />
     <ClInclude Include="src\Network\PaletteHub\PaletteHubProtocol.h" />
+    <ClInclude Include="src\Network\PaletteHub\PaletteHubCredit.h" />
     <ClInclude Include="src\Network\PaletteHub\PaletteHubFiles.h" />
     <ClInclude Include="src\Network\PaletteHub\PaletteHubClient.h" />
     <ClInclude Include="src\Network\PaletteHub\PaletteHubSession.h" />
     <ClInclude Include="src\Overlay\Widgets\PaletteCardFace.h" />
+    <ClInclude Include="src\Overlay\Widgets\PaletteCreditField.h" />
     <ClInclude Include="src\Overlay\Widgets\PalettePicks.h" />
     <ClInclude Include="src\Overlay\Windows\OnlinePalettesView.h" />
     <ClInclude Include="src\Network\ModChannel.h" />
@@ -1661,6 +1670,7 @@
     <ClInclude Include="src\Overlay\Framework\DropRouting.h" />
     <ClInclude Include="src\Overlay\Framework\DropRouter.h" />
     <ClInclude Include="src\Core\Formats\Base64.h" />
+    <ClInclude Include="src\Core\Formats\Hex.h" />
     <ClInclude Include="src\Overlay\Widgets\ImageCache.h" />
     <ClInclude Include="src\Game\Audio\CoverPaths.h" />
     <ClInclude Include="src\Game\Audio\MusicCovers.h" />

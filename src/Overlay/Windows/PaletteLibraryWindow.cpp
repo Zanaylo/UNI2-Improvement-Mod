@@ -575,6 +575,8 @@ void PaletteLibraryWindow::DrawHelpPopup()
 		ImGui::SeparatorText(Tr("Publishing"));
 		UiText::Muted("%s", Tr("Publish online shares the selected palette(s) individually in the Online tab."));
 		ImGui::Spacing();
+		UiText::Muted("%s", Tr("Publishing a palette someone else made? Put the original author in Credits when you publish."));
+		ImGui::Spacing();
 		UiText::Muted("%s", Tr("Publish a pack... opens the pack builder. Load a saved local pack or choose individual "
 			"palettes across characters, save the selection locally if needed, and publish up to 500 palettes together."));
 
@@ -714,7 +716,7 @@ void PaletteLibraryWindow::DrawPickedDetails(const PaletteCatalog::Character& ch
 	for (const PaletteCatalog::Palette& palette : character.palettes)
 	{
 		if (m_picks.Contains(palette.file))
-			picked.push_back({ palette.file, palette.title });
+			picked.push_back({ palette.file, palette.title, palette.info.creator });
 	}
 
 	ImGui::TextDisabled("%s", character.name.c_str());
@@ -1538,7 +1540,7 @@ void PaletteLibraryWindow::DrawDetails()
 	DrawWearButtons(character, palette);
 
 	ImGui::Spacing();
-	m_online.DrawPublishButton(character.chara, { { palette.file, palette.title } });
+	m_online.DrawPublishButton(character.chara, { { palette.file, palette.title, palette.info.creator } });
 }
 
 void PaletteLibraryWindow::DrawWearButtons(const PaletteCatalog::Character& character, const PaletteCatalog::Palette& palette)

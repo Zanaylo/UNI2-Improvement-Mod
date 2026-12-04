@@ -40,18 +40,46 @@ void WriteInt(const char* section, const char* key, int value, const std::string
 	Ini::Write(section, key, buffer, path.c_str());
 }
 
-int ReadRef(const char* section, const char* key, const std::string& path)
+void SetTrack(BgmRules::Rule& rule, const char* ref)
 {
-	char buffer[64] = {};
-	Ini::GetString(section, key, "", buffer, sizeof(buffer), path.c_str());
-	return BgmLibrary::ParseRef(buffer);
+	rule.bgm = BgmLibrary::ParseRef(ref);
+	rule.missingTrack[0] = '\0';
+
+	if (LibraryRemap::IsMissingFile(ref, rule.bgm))
+		strncpy_s(rule.missingTrack, ref, _TRUNCATE);
 }
 
-void WriteRef(const char* section, const char* key, int value, const std::string& path)
+void FormatTrack(const BgmRules::Rule& rule, char* out, int size)
 {
-	char buffer[64] = {};
-	BgmLibrary::FormatRef(value, buffer, sizeof(buffer));
-	Ini::Write(section, key, buffer, path.c_str());
+	if (rule.missingTrack[0] != '\0')
+	{
+		strncpy_s(out, size, rule.missingTrack, _TRUNCATE);
+		return;
+	}
+
+	BgmLibrary::FormatRef(rule.bgm, out, size);
+}
+
+void MoveTrack(BgmRules::Rule& rule, int bgm, const std::vector<std::string>& before)
+{
+	const std::string gone = bgm < 0 ? LibraryRemap::FileOf(rule.bgm, before, BgmLibrary::kFirstId) : std::string();
+
+	strncpy_s(rule.missingTrack, gone.c_str(), _TRUNCATE);
+	rule.bgm = bgm;
+}
+
+void ReadTrack(const char* section, BgmRules::Rule& rule, const std::string& path)
+{
+	char buffer[BgmRules::kTrackNameBytes] = {};
+	Ini::GetString(section, "Bgm", "", buffer, sizeof(buffer), path.c_str());
+	SetTrack(rule, buffer);
+}
+
+void WriteTrack(const char* section, const BgmRules::Rule& rule, const std::string& path)
+{
+	char buffer[BgmRules::kTrackNameBytes] = {};
+	FormatTrack(rule, buffer, sizeof(buffer));
+	Ini::Write(section, "Bgm", buffer, path.c_str());
 }
 
 bool IsValidBgm(int id)
@@ -72,7 +100,7 @@ bool IsValidRule(const BgmRules::Rule& rule)
 	if (rule.kind < 0 || rule.kind >= BgmRules::Kind_COUNT)
 		return false;
 
-	if (!IsValidBgm(rule.bgm))
+	if (!IsValidBgm(rule.bgm) && rule.missingTrack[0] == '\0')
 		return false;
 
 	if (rule.kind == BgmRules::Kind_Replace)
@@ -114,7 +142,7 @@ int ResolveKind(int kind, int requestedBgm, int left, int right)
 	{
 		const BgmRules::Rule& rule = g_rules[i];
 
-		if (!rule.enabled || rule.kind != kind)
+		if (!rule.enabled || rule.kind != kind || rule.bgm < 0)
 			continue;
 
 		if (kind == BgmRules::Kind_Matchup && !MatchupApplies(rule, left, right))
@@ -140,12 +168,15 @@ void BgmRules::Remap(const std::vector<std::string>& before, const std::vector<s
 
 	for (int i = 0; i < g_count; ++i)
 	{
-		const int bgm = LibraryRemap::Id(g_rules[i].bgm, before, after, BgmLibrary::kFirstId);
+		BgmRules::Rule& rule = g_rules[i];
+		const int bgm = rule.missingTrack[0] != '\0'
+			? LibraryRemap::IdOf(rule.missingTrack, after, BgmLibrary::kFirstId)
+			: LibraryRemap::Id(rule.bgm, before, after, BgmLibrary::kFirstId);
 
-		if (bgm == g_rules[i].bgm)
+		if (bgm == rule.bgm)
 			continue;
 
-		g_rules[i].bgm = bgm;
+		MoveTrack(rule, bgm, before);
 		++moved;
 	}
 
@@ -171,7 +202,7 @@ void BgmRules::Load()
 		rule.kind = ReadInt(section, "Kind", -1, path);
 		rule.a = ReadInt(section, "A", -1, path);
 		rule.b = ReadInt(section, "B", -1, path);
-		rule.bgm = ReadRef(section, "Bgm", path);
+		ReadTrack(section, rule, path);
 		rule.bothWays = ReadInt(section, "BothWays", 1, path) != 0;
 		rule.enabled = ReadInt(section, "Enabled", 1, path) != 0;
 		rule.fromTheme = ReadInt(section, "FromTheme", 0, path) != 0;
@@ -208,7 +239,7 @@ void BgmRules::Save()
 		WriteInt(section, "Kind", rule.kind, path);
 		WriteInt(section, "A", rule.a, path);
 		WriteInt(section, "B", rule.b, path);
-		WriteRef(section, "Bgm", rule.bgm, path);
+		WriteTrack(section, rule, path);
 		WriteInt(section, "BothWays", rule.bothWays ? 1 : 0, path);
 		WriteInt(section, "Enabled", rule.enabled ? 1 : 0, path);
 		WriteInt(section, "FromTheme", rule.fromTheme ? 1 : 0, path);
@@ -302,7 +333,7 @@ bool BgmRules::ExportTo(const char* path)
 		const Rule& rule = g_rules[i];
 
 		char ref[64] = {};
-		BgmLibrary::FormatRef(rule.bgm, ref, sizeof(ref));
+		FormatTrack(rule, ref, sizeof(ref));
 
 		fprintf(handle, "%d|%d|%d|%s|%d|%d\r\n", rule.kind, rule.a, rule.b, ref,
 			rule.bothWays ? 1 : 0, rule.enabled ? 1 : 0);
@@ -348,7 +379,7 @@ int BgmRules::ImportFrom(const char* path)
 		rule.kind = kind;
 		rule.a = a;
 		rule.b = b;
-		rule.bgm = BgmLibrary::ParseRef(ref);
+		SetTrack(rule, ref);
 		rule.bothWays = bothWays != 0;
 		rule.enabled = enabled != 0;
 		rule.fromTheme = false;

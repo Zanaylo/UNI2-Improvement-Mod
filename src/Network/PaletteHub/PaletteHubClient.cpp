@@ -97,12 +97,11 @@ bool PaletteHubClient::Popular(const std::string& chara, PaletteHubProtocol::Pag
 	return PaletteHubProtocol::ParsePage(answer, out) || BadAnswer(outError);
 }
 
-bool PaletteHubClient::Publish(const std::string& token, const std::string& chara, const std::string& name,
-	const std::vector<uint8_t>& file, const std::vector<uint8_t>& companion, PaletteHubProtocol::Item& out,
-	PaletteHubProtocol::Error& outError) const
+bool PaletteHubClient::Publish(const std::string& token, const PaletteHubProtocol::Upload& upload,
+	PaletteHubProtocol::Item& out, PaletteHubProtocol::Error& outError) const
 {
 	std::string answer;
-	const std::string body = PaletteHubProtocol::PublishBody(chara, name, file, companion);
+	const std::string body = PaletteHubProtocol::PublishBody(upload);
 
 	if (!Call("POST", "/v1/palettes", token, body, answer, outError))
 		return false;
@@ -110,12 +109,11 @@ bool PaletteHubClient::Publish(const std::string& token, const std::string& char
 	return PaletteHubProtocol::ParseItem(answer, out) || BadAnswer(outError);
 }
 
-bool PaletteHubClient::Update(const std::string& token, const std::string& id, const std::string& chara,
-	const std::string& name, const std::vector<uint8_t>& file, const std::vector<uint8_t>& companion,
+bool PaletteHubClient::Update(const std::string& token, const std::string& id, const PaletteHubProtocol::Upload& upload,
 	PaletteHubProtocol::Item& out, PaletteHubProtocol::Error& outError) const
 {
 	std::string answer;
-	const std::string body = PaletteHubProtocol::PublishBody(chara, name, file, companion);
+	const std::string body = PaletteHubProtocol::PublishBody(upload);
 
 	if (!Call("PUT", PaletteHubProtocol::ItemPath(id), token, body, answer, outError))
 		return false;

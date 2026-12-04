@@ -18,12 +18,10 @@ public:
 		PaletteHubProtocol::Error& outError, const std::string& authorId = "") const;
 	bool Popular(const std::string& chara, PaletteHubProtocol::Page& out, PaletteHubProtocol::Error& outError) const;
 
-	bool Publish(const std::string& token, const std::string& chara, const std::string& name,
-		const std::vector<uint8_t>& file, const std::vector<uint8_t>& companion, PaletteHubProtocol::Item& out,
+	bool Publish(const std::string& token, const PaletteHubProtocol::Upload& upload, PaletteHubProtocol::Item& out,
 		PaletteHubProtocol::Error& outError) const;
-	bool Update(const std::string& token, const std::string& id, const std::string& chara, const std::string& name,
-		const std::vector<uint8_t>& file, const std::vector<uint8_t>& companion, PaletteHubProtocol::Item& out,
-		PaletteHubProtocol::Error& outError) const;
+	bool Update(const std::string& token, const std::string& id, const PaletteHubProtocol::Upload& upload,
+		PaletteHubProtocol::Item& out, PaletteHubProtocol::Error& outError) const;
 	bool CountDownload(const std::string& token, const std::string& id, uint64_t& outDownloads,
 		PaletteHubProtocol::Error& outError) const;
 	bool Remove(const std::string& token, const std::string& id, PaletteHubProtocol::Error& outError) const;

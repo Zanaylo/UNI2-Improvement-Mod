@@ -19,6 +19,7 @@ namespace PaletteHubProtocol
 		std::string description;
 		std::string author;
 		std::string authorId;
+		std::string credit;
 		std::string packId;
 		std::string packName;
 		uint64_t downloads = 0;
@@ -78,6 +79,7 @@ namespace PaletteHubProtocol
 		std::string name;
 		std::vector<uint8_t> file;
 		std::vector<uint8_t> companion;
+		std::string credit;
 	};
 
 	struct Quota
@@ -115,8 +117,7 @@ namespace PaletteHubProtocol
 	Error ErrorOf(int status, const std::string& body);
 
 	std::string SessionBody(const std::vector<uint8_t>& ticket);
-	std::string PublishBody(const std::string& chara, const std::string& name, const std::vector<uint8_t>& file,
-		const std::vector<uint8_t>& companion);
+	std::string PublishBody(const Upload& upload);
 	std::string CreatePackBody(const std::string& name, const std::string& description);
 	std::string AddToPackBody(const std::vector<Upload>& uploads);
 

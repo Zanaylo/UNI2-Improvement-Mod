@@ -3,6 +3,7 @@
 #include "Network/PaletteHub/PaletteHubJob.h"
 #include "Network/PaletteHub/PaletteHubProtocol.h"
 #include "Overlay/Widgets/CharaArtThumbnails.h"
+#include "Overlay/Widgets/PaletteCreditField.h"
 #include "Overlay/Widgets/PaletteThumbnails.h"
 #include "Palette/PaletteCatalog.h"
 #include "Palette/PaletteLocalPacks.h"
@@ -19,6 +20,7 @@ public:
 	{
 		std::string file;
 		std::string title;
+		std::string creator;
 	};
 
 	OnlinePalettesView();
@@ -136,6 +138,7 @@ private:
 	void DrawDetails(float height, const std::vector<PaletteCatalog::Character>& localCharacters);
 	void DrawEntryActions(const Entry& entry, const std::vector<PaletteCatalog::Character>& localCharacters);
 	void DrawUpdatePopup(const Entry& entry, const std::vector<PaletteCatalog::Character>& localCharacters);
+	void DrawPublishPopup();
 	void DrawConfirm(const char* popup, const char* question, Task task);
 
 	const Entry* Selected() const;
@@ -182,4 +185,8 @@ private:
 	char m_charaFilter[64] = {};
 	std::string m_updateFile;
 	std::string m_updateTitle;
+
+	PaletteCreditField m_credit;
+	int m_publishChara = -1;
+	std::vector<LocalPalette> m_publishPalettes;
 };

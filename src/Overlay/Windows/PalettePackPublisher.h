@@ -3,6 +3,7 @@
 #include "Network/PaletteHub/PaletteHubJob.h"
 #include "Network/PaletteHub/PaletteHubProtocol.h"
 #include "Overlay/Widgets/CharaArtThumbnails.h"
+#include "Overlay/Widgets/PaletteCreditField.h"
 #include "Overlay/Widgets/PaletteThumbnails.h"
 #include "Palette/PaletteCatalog.h"
 
@@ -39,6 +40,7 @@ private:
 		std::string title;
 		std::string path;
 		std::string companionPath;
+		std::string creator;
 	};
 
 	using Job = PaletteHubJob<Outcome>;
@@ -67,6 +69,7 @@ private:
 	void SetVisibleIncluded(const std::vector<PaletteCatalog::Character>& characters, bool included);
 	int SelectedCount(const std::vector<PaletteCatalog::Character>& characters, int* outCharacters = nullptr) const;
 	std::vector<Source> SelectedSources(const std::vector<PaletteCatalog::Character>& characters) const;
+	static std::vector<std::string> CreatorsOf(const std::vector<Source>& sources);
 	std::string ResultText() const;
 
 	Job m_job;
@@ -81,4 +84,5 @@ private:
 	char m_name[32] = {};
 	char m_description[200] = {};
 	char m_filter[64] = {};
+	PaletteCreditField m_credit;
 };

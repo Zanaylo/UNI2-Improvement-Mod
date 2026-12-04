@@ -252,6 +252,12 @@
     <ClCompile Include="src\Addons\LuaSockets.cpp">
       <Filter>Addons</Filter>
     </ClCompile>
+    <ClCompile Include="src\Addons\AuthTicketLedger.cpp">
+      <Filter>Addons</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Addons\LuaAuthTickets.cpp">
+      <Filter>Addons</Filter>
+    </ClCompile>
     <ClCompile Include="src\Addons\LuaBindingsSocket.cpp">
       <Filter>Addons</Filter>
     </ClCompile>
@@ -1671,6 +1677,9 @@
     <ClCompile Include="src\Network\PaletteHub\PaletteHubProtocol.cpp">
       <Filter>Network\PaletteHub</Filter>
     </ClCompile>
+    <ClCompile Include="src\Network\PaletteHub\PaletteHubCredit.cpp">
+      <Filter>Network\PaletteHub</Filter>
+    </ClCompile>
     <ClCompile Include="src\Network\PaletteHub\PaletteHubFiles.cpp">
       <Filter>Network\PaletteHub</Filter>
     </ClCompile>
@@ -1681,6 +1690,9 @@
       <Filter>Network\PaletteHub</Filter>
     </ClCompile>
     <ClCompile Include="src\Overlay\Widgets\PaletteCardFace.cpp">
+      <Filter>Overlay\Widgets</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Overlay\Widgets\PaletteCreditField.cpp">
       <Filter>Overlay\Widgets</Filter>
     </ClCompile>
     <ClCompile Include="src\Overlay\Widgets\PalettePicks.cpp">
@@ -2424,6 +2436,9 @@
     <ClCompile Include="src\Core\Formats\Base64.cpp">
       <Filter>Core\Formats</Filter>
     </ClCompile>
+    <ClCompile Include="src\Core\Formats\Hex.cpp">
+      <Filter>Core\Formats</Filter>
+    </ClCompile>
     <ClCompile Include="src\Overlay\Widgets\ImageCache.cpp">
       <Filter>Overlay\Widgets</Filter>
     </ClCompile>
@@ -2994,6 +3009,12 @@
       <Filter>Web</Filter>
     </ClInclude>
     <ClInclude Include="src\Addons\LuaSockets.h">
+      <Filter>Addons</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Addons\AuthTicketLedger.h">
+      <Filter>Addons</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Addons\LuaAuthTickets.h">
       <Filter>Addons</Filter>
     </ClInclude>
     <ClInclude Include="src\Web\ShareLink.h">
@@ -4061,6 +4082,9 @@
     <ClInclude Include="src\Network\PaletteHub\PaletteHubProtocol.h">
       <Filter>Network\PaletteHub</Filter>
     </ClInclude>
+    <ClInclude Include="src\Network\PaletteHub\PaletteHubCredit.h">
+      <Filter>Network\PaletteHub</Filter>
+    </ClInclude>
     <ClInclude Include="src\Network\PaletteHub\PaletteHubFiles.h">
       <Filter>Network\PaletteHub</Filter>
     </ClInclude>
@@ -4071,6 +4095,9 @@
       <Filter>Network\PaletteHub</Filter>
     </ClInclude>
     <ClInclude Include="src\Overlay\Widgets\PaletteCardFace.h">
+      <Filter>Overlay\Widgets</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Overlay\Widgets\PaletteCreditField.h">
       <Filter>Overlay\Widgets</Filter>
     </ClInclude>
     <ClInclude Include="src\Overlay\Widgets\PalettePicks.h">
@@ -4890,6 +4917,9 @@
       <Filter>Overlay\Framework</Filter>
     </ClInclude>
     <ClInclude Include="src\Core\Formats\Base64.h">
+      <Filter>Core\Formats</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Core\Formats\Hex.h">
       <Filter>Core\Formats</Filter>
     </ClInclude>
     <ClInclude Include="src\Overlay\Widgets\ImageCache.h">

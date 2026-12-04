@@ -99,7 +99,11 @@ void DescribeScene(int id, char* out, int size)
 void DescribeRule(const BgmRules::Rule& rule, char* out, int size)
 {
 	char track[224] = {};
-	DescribeTrack(rule.bgm, track, sizeof(track));
+
+	if (rule.missingTrack[0] != '\0')
+		strncpy_s(track, TrFormat("Track not found: %s", rule.missingTrack).c_str(), _TRUNCATE);
+	else
+		DescribeTrack(rule.bgm, track, sizeof(track));
 
 	switch (rule.kind)
 	{
@@ -1225,9 +1229,12 @@ bool MusicPanel::DrawRuleRow(int index, const BgmRules::Rule& stored)
 
 	ImGui::TableNextColumn();
 
+	ImGui::BeginDisabled(!BgmLibrary::IsPlayable(rule.bgm));
+
 	if (ImGui::SmallButton(TrLabel("Preview")))
 		BgmControl::Play(rule.bgm);
 
+	ImGui::EndDisabled();
 	ImGui::SameLine();
 	return ImGui::SmallButton(TrLabel("Remove"));
 }

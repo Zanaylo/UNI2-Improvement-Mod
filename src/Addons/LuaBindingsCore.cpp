@@ -2,6 +2,7 @@
 
 #include "Addons/AddonManager.h"
 #include "Addons/AddonSettings.h"
+#include "Addons/LuaAuthTickets.h"
 #include "Core/Config/IniStore.h"
 #include "Core/Config/Settings.h"
 #include "Core/FileSystem.h"
@@ -691,6 +692,28 @@ int LuaSteamSetPresenceNote(lua_State* L)
 	return 0;
 }
 
+int LuaSteamAuthTicket(lua_State* L)
+{
+	std::string ticket;
+	uint32_t handle = SteamInterfaces::kNoAuthTicket;
+
+	if (!LuaAuthTickets::Take(LuaHost::InstanceOf(L), ticket, handle))
+	{
+		lua_pushnil(L);
+		return 1;
+	}
+
+	lua_pushstring(L, ticket.c_str());
+	lua_pushinteger(L, static_cast<lua_Integer>(handle));
+	return 2;
+}
+
+int LuaSteamCancelAuthTicket(lua_State* L)
+{
+	LuaAuthTickets::Cancel(LuaHost::InstanceOf(L), static_cast<uint32_t>(luaL_checkinteger(L, 1)));
+	return 0;
+}
+
 int LuaReplayFolder(lua_State* L)
 {
 	lua_pushstring(L, ReplayFiles::GetFolder().c_str());
@@ -1351,6 +1374,8 @@ void LuaHost::RegisterCoreBindings(lua_State* L)
 		{ "launch_command_line", LuaSteamLaunchCmd },
 		{ "launch_query", LuaSteamLaunchQuery },
 		{ "set_rich_presence_note", LuaSteamSetPresenceNote },
+		{ "auth_ticket", LuaSteamAuthTicket },
+		{ "cancel_auth_ticket", LuaSteamCancelAuthTicket },
 		{ nullptr, nullptr }
 	};
 

@@ -41,6 +41,7 @@ const ImVec4 kPlaceholderFill(0.18f, 0.18f, 0.22f, 1.0f);
 constexpr const char* kRemovePopup = "##remove-online-palette";
 constexpr const char* kRemovePackPopup = "##remove-online-pack";
 constexpr const char* kUpdatePopup = "###update-online-palette";
+constexpr const char* kPublishPopup = "###publish-online-palette";
 constexpr float kUpdatePopupWidth = 520.0f;
 constexpr float kUpdateGridHeight = 280.0f;
 
@@ -63,6 +64,11 @@ bool Holds(const std::string& text, const char* needle)
 	return false;
 }
 
+bool ShowsCredit(const PaletteHubProtocol::Item& item)
+{
+	return !item.credit.empty() && _stricmp(item.credit.c_str(), item.author.c_str()) != 0;
+}
+
 int CharaOf(const std::vector<std::string>& names, const std::string& name)
 {
 	const auto found = std::find(names.begin(), names.end(), name);
@@ -77,6 +83,17 @@ std::vector<uint8_t> ReadOptional(const std::string& path)
 		ReadWholeFile(path, bytes);
 
 	return bytes;
+}
+
+std::vector<std::string> AuthorsOf(const std::vector<OnlinePalettesView::LocalPalette>& palettes)
+{
+	std::vector<std::string> authors;
+	authors.reserve(palettes.size());
+
+	for (const OnlinePalettesView::LocalPalette& palette : palettes)
+		authors.push_back(palette.creator);
+
+	return authors;
 }
 
 bool ParseColours(const std::vector<uint8_t>& file, std::vector<uint8_t>& colours)
@@ -393,14 +410,17 @@ void OnlinePalettesView::StartPublish(int chara, const std::vector<LocalPalette>
 		std::string path;
 		std::string companionPath;
 		std::string title;
+		std::string credit;
 	};
 
 	std::vector<Source> sources;
+	const std::vector<std::string> credits = m_credit.Resolve(AuthorsOf(palettes));
 
-	for (const LocalPalette& palette : palettes)
+	for (size_t i = 0; i < palettes.size(); ++i)
 	{
-		sources.push_back({ PaletteLibrary::PathOf(chara, palette.file.c_str()),
-			PaletteLibrary::PathOf(chara, PaletteFile::CompanionOf(palette.file).c_str()), palette.title });
+		sources.push_back({ PaletteLibrary::PathOf(chara, palettes[i].file.c_str()),
+			PaletteLibrary::PathOf(chara, PaletteFile::CompanionOf(palettes[i].file).c_str()), palettes[i].title,
+			credits[i] });
 	}
 
 	const std::string charaName = PaletteManager::GetCharaName(chara);
@@ -414,13 +434,13 @@ void OnlinePalettesView::StartPublish(int chara, const std::vector<LocalPalette>
 
 		for (const Source& source : sources)
 		{
-			std::vector<uint8_t> bytes;
+			PaletteHubProtocol::Upload upload{ charaName, source.title, {}, ReadOptional(source.companionPath), source.credit };
 			PaletteHubProtocol::Item published;
 			PaletteHubProtocol::Error error;
 
-			if (!ReadWholeFile(source.path, bytes))
+			if (!ReadWholeFile(source.path, upload.file))
 				++outcome.failed;
-			else if (client.Publish(token, charaName, source.title, bytes, ReadOptional(source.companionPath), published, error))
+			else if (client.Publish(token, upload, published, error))
 				++outcome.saved;
 			else if (error.code == PaletteHubMessages::kDuplicate)
 				++outcome.alreadyHad;
@@ -449,23 +469,24 @@ void OnlinePalettesView::StartUpdate(const Entry& entry, const LocalPalette& rep
 	const std::string companionPath = PaletteLibrary::PathOf(entry.chara,
 		PaletteFile::CompanionOf(replacement.file).c_str());
 	const std::string title = replacement.title;
+	const std::string credit = m_credit.Resolve({ entry.item.credit }).front();
 
 	Run(Task::Update, Tr("Updating palette..."), PaletteHubSignIn::Required,
-		[id, charaName, path, companionPath, title](const PaletteHubClient& client, const std::string& token,
+		[id, charaName, path, companionPath, title, credit](const PaletteHubClient& client, const std::string& token,
 			Outcome& outcome, PaletteHubProgress&)
 	{
 		outcome.itemId = id;
-		std::vector<uint8_t> bytes;
+		PaletteHubProtocol::Upload upload{ charaName, title, {}, {}, credit };
 
-		if (!ReadWholeFile(path, bytes))
+		if (!ReadWholeFile(path, upload.file))
 		{
 			outcome.error.code = PaletteHubMessages::kUnwritable;
 			outcome.error.message = Tr("The palette file could not be read.");
 			return;
 		}
 
-		outcome.ok = client.Update(token, id, charaName, title, bytes, ReadOptional(companionPath), outcome.updated,
-			outcome.error);
+		upload.companion = ReadOptional(companionPath);
+		outcome.ok = client.Update(token, id, upload, outcome.updated, outcome.error);
 	});
 }
 
@@ -1392,6 +1413,9 @@ void OnlinePalettesView::DrawDetails(float height, const std::vector<PaletteCata
 	ImGui::TextWrapped("%s", entry->item.name.c_str());
 	ImGui::TextDisabled(Tr("by %s"), entry->item.author.c_str());
 
+	if (ShowsCredit(entry->item))
+		ImGui::TextDisabled(Tr("Credits: %s"), entry->item.credit.c_str());
+
 	if (!entry->item.packName.empty() && !m_packOpen)
 		ImGui::TextDisabled(Tr("From the pack %s"), entry->item.packName.c_str());
 
@@ -1463,6 +1487,7 @@ void OnlinePalettesView::DrawEntryActions(const Entry& entry,
 	{
 		m_updateFile.clear();
 		m_updateTitle.clear();
+		m_credit.Prefill({ entry.item.credit });
 		ImGui::OpenPopup(kUpdatePopup);
 	}
 
@@ -1567,6 +1592,8 @@ void OnlinePalettesView::DrawUpdatePopup(const Entry& entry,
 	}
 
 	ImGui::Spacing();
+	m_credit.Draw();
+	ImGui::Spacing();
 	ImGui::BeginDisabled(m_updateFile.empty());
 
 	if (ImGui::Button(TrLabel("Update")))
@@ -1576,6 +1603,38 @@ void OnlinePalettesView::DrawUpdatePopup(const Entry& entry,
 	}
 
 	ImGui::EndDisabled();
+	ImGui::SameLine();
+
+	if (ImGui::Button(TrLabel("Cancel")))
+		ImGui::CloseCurrentPopup();
+
+	ImGui::EndPopup();
+}
+
+void OnlinePalettesView::DrawPublishPopup()
+{
+	const std::string title = std::string(Tr("Publish online")) + kPublishPopup;
+
+	if (!ImGui::BeginPopupModal(title.c_str(), nullptr, ImGuiWindowFlags_AlwaysAutoResize))
+		return;
+
+	const int count = static_cast<int>(m_publishPalettes.size());
+
+	if (count == 1)
+		ImGui::TextUnformatted(m_publishPalettes.front().title.c_str());
+	else
+		ImGui::TextUnformatted(TrFormat("%d palettes selected", count).c_str());
+
+	ImGui::Spacing();
+	m_credit.Draw();
+	ImGui::Spacing();
+
+	if (ImGui::Button(TrLabel("Publish")))
+	{
+		StartPublish(m_publishChara, m_publishPalettes);
+		ImGui::CloseCurrentPopup();
+	}
+
 	ImGui::SameLine();
 
 	if (ImGui::Button(TrLabel("Cancel")))
@@ -1624,7 +1683,12 @@ void OnlinePalettesView::DrawPublishButton(int chara, const std::vector<LocalPal
 	ImGui::BeginDisabled(m_job.IsBusy() || count == 0);
 
 	if (ImGui::Button(label.c_str()))
-		StartPublish(chara, palettes);
+	{
+		m_publishChara = chara;
+		m_publishPalettes = palettes;
+		m_credit.Prefill(AuthorsOf(palettes));
+		ImGui::OpenPopup(kPublishPopup);
+	}
 
 	ImGui::EndDisabled();
 
@@ -1634,6 +1698,8 @@ void OnlinePalettesView::DrawPublishButton(int chara, const std::vector<LocalPal
 			? Tr("Shares each selected palette in the Online tab. To keep them together, use Publish a pack.")
 			: Tr("Shares this palette in the Online tab so other players can download it."));
 	}
+
+	DrawPublishPopup();
 
 	const std::string quota = PaletteHubMessages::QuotaText();
 
