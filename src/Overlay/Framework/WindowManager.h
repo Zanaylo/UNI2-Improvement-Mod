@@ -46,6 +46,7 @@ private:
 	void AnnouncePatch();
 	void ScaleToBackBuffer();
 	bool GetBackBufferScale(float& outX, float& outY) const;
+	bool GameMonitorRect(RECT& outMonitor) const;
 	LPARAM ScaleMousePosition(LPARAM lParam) const;
 	void FeedOverlayMouse(float scaleX, float scaleY);
 	const char* OverlayMousePosition(float scaleX, float scaleY, ImVec2& outPosition) const;

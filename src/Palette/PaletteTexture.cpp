@@ -8,6 +8,7 @@
 #include "Game/Engine/GameState.h"
 #include "Game/Engine/MemoryMap.h"
 #include "Palette/PaletteMemory.h"
+#include "Palette/PaletteRoom.h"
 #include "Palette/PaletteTrace.h"
 
 #include <d3d9.h>
@@ -319,15 +320,18 @@ int FreeSlot()
 	return g_seenCount < kMaxSeen ? g_seenCount++ : -1;
 }
 
+// Dropping every idle texture at once took the players' textures out between online rematches, and they
+// never came back to the list.
 void MakeRoom()
 {
-	for (int i = g_seenCount - 1; i >= 0; --i)
-	{
-		if (g_seen[i] == nullptr || g_frameSerial - g_lastBound[i] <= kInUseFrames)
-			continue;
+	bool occupied[kMaxSeen] = {};
+	for (int i = 0; i < g_seenCount; ++i)
+		occupied[i] = g_seen[i] != nullptr;
 
-		RemoveAt(i, "the list was full");
-	}
+	const int idle = PaletteRoom::PickLongestIdle(occupied, g_lastBound, g_seenCount, g_frameSerial, kInUseFrames);
+
+	if (idle >= 0)
+		RemoveAt(idle, "the list was full");
 }
 
 void WatchMatch(bool inMatch)
@@ -767,6 +771,15 @@ void PaletteTexture::SetHeuristicEnabled(bool enabled)
 bool PaletteTexture::IsHeuristicEnabled()
 {
 	return g_heuristicEnabled;
+}
+
+bool PaletteTexture::WasRejected(uintptr_t texture)
+{
+	if (texture == 0)
+		return false;
+
+	IDirect3DTexture9* const flat = reinterpret_cast<IDirect3DTexture9*>(texture);
+	return RejectedSlot(flat) == flat;
 }
 
 int PaletteTexture::FindByPointer(uintptr_t texture)

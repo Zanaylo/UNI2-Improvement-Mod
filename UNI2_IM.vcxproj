@@ -673,6 +673,7 @@
     <ClCompile Include="src\Palette\PaletteGradient.cpp" />
     <ClCompile Include="src\Palette\EntrySelection.cpp" />
     <ClCompile Include="src\Palette\PaletteMirror.cpp" />
+    <ClCompile Include="src\Palette\PaletteRoom.cpp" />
     <ClCompile Include="src\Palette\PaletteLibrary.cpp" />
     <ClCompile Include="src\Palette\PaletteRemoval.cpp" />
     <ClCompile Include="src\Palette\PaletteManager.cpp" />
@@ -1446,6 +1447,7 @@
     <ClInclude Include="src\Palette\PaletteGradient.h" />
     <ClInclude Include="src\Palette\EntrySelection.h" />
     <ClInclude Include="src\Palette\PaletteMirror.h" />
+    <ClInclude Include="src\Palette\PaletteRoom.h" />
     <ClInclude Include="src\Palette\PaletteLibrary.h" />
     <ClInclude Include="src\Palette\PaletteRemoval.h" />
     <ClInclude Include="src\Palette\PaletteManager.h" />

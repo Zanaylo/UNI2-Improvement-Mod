@@ -687,10 +687,33 @@ bool WindowManager::GetBackBufferScale(float& outX, float& outY) const
 	if (!GetClientRect(m_window, &client) || client.right <= 0 || client.bottom <= 0)
 		return false;
 
-	outX = static_cast<float>(present.BackBufferWidth) / static_cast<float>(client.right);
-	outY = static_cast<float>(present.BackBufferHeight) / static_cast<float>(client.bottom);
+	const bool exclusive = present.Windowed == FALSE;
+	RECT monitor = {};
+
+	if (exclusive && !GameMonitorRect(monitor))
+		return false;
+
+	outX = PointerRule::BackBufferScale(present.BackBufferWidth, client.right, monitor.right - monitor.left, exclusive);
+	outY = PointerRule::BackBufferScale(present.BackBufferHeight, client.bottom, monitor.bottom - monitor.top,
+		exclusive);
 
 	return outX != 1.0f || outY != 1.0f;
+}
+
+bool WindowManager::GameMonitorRect(RECT& outMonitor) const
+{
+	const HMONITOR monitor = MonitorFromWindow(m_window, MONITOR_DEFAULTTONEAREST);
+
+	if (monitor == nullptr)
+		return false;
+
+	MONITORINFO info = { sizeof(MONITORINFO) };
+
+	if (GetMonitorInfoA(monitor, &info) == 0)
+		return false;
+
+	outMonitor = info.rcMonitor;
+	return true;
 }
 
 
@@ -785,28 +808,15 @@ const char* WindowManager::OverlayMousePosition(float scaleX, float scaleY,
 
 bool WindowManager::MonitorMousePosition(POINT cursor, ImVec2& outPosition) const
 {
-	const HMONITOR monitor = MonitorFromPoint(cursor, MONITOR_DEFAULTTONEAREST);
+	RECT monitor = {};
 
-	if (monitor == nullptr)
-		return false;
-
-	MONITORINFO info = { sizeof(MONITORINFO) };
-
-	if (GetMonitorInfoA(monitor, &info) == 0)
-		return false;
-
-	const float width = static_cast<float>(info.rcMonitor.right - info.rcMonitor.left);
-	const float height = static_cast<float>(info.rcMonitor.bottom - info.rcMonitor.top);
-
-	if (width <= 0.0f || height <= 0.0f)
+	if (!GameMonitorRect(monitor))
 		return false;
 
 	const ImGuiIO& io = ImGui::GetIO();
 
-	outPosition.x = (cursor.x - info.rcMonitor.left) * io.DisplaySize.x / width;
-	outPosition.y = (cursor.y - info.rcMonitor.top) * io.DisplaySize.y / height;
-
-	return true;
+	return PointerRule::MapMonitorPoint(cursor, monitor, io.DisplaySize.x, io.DisplaySize.y, outPosition.x,
+		outPosition.y);
 }
 
 void WindowManager::FeedOverlayButtons() const

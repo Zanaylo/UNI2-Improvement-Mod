@@ -1833,6 +1833,9 @@
     <ClCompile Include="src\Palette\PaletteMirror.cpp">
       <Filter>Palette</Filter>
     </ClCompile>
+    <ClCompile Include="src\Palette\PaletteRoom.cpp">
+      <Filter>Palette</Filter>
+    </ClCompile>
     <ClCompile Include="src\Palette\PaletteLibrary.cpp">
       <Filter>Palette</Filter>
     </ClCompile>
@@ -4245,6 +4248,9 @@
       <Filter>Palette</Filter>
     </ClInclude>
     <ClInclude Include="src\Palette\PaletteMirror.h">
+      <Filter>Palette</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Palette\PaletteRoom.h">
       <Filter>Palette</Filter>
     </ClInclude>
     <ClInclude Include="src\Palette\PaletteLibrary.h">

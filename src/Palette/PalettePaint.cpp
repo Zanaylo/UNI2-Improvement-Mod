@@ -87,14 +87,19 @@ void RepaintIfChanged()
 	FrameStepper::RequestRepaint();
 }
 
-int ResolveAt(uintptr_t named, int offset)
+uintptr_t ReadInner(uintptr_t named, int offset)
 {
 	uintptr_t inner = 0;
 
 	if (!TryReadMemory(&inner, reinterpret_cast<const void*>(named + offset), sizeof(inner)))
-		return -1;
+		return 0;
 
-	return PaletteTexture::FindByPointer(inner);
+	return inner;
+}
+
+int ResolveAt(uintptr_t named, int offset)
+{
+	return PaletteTexture::FindByPointer(ReadInner(named, offset));
 }
 
 int ResolveNamed(uintptr_t named)
@@ -378,6 +383,47 @@ void LogLatch(int player, uintptr_t owner, uintptr_t was)
 	LOG("palette latch: p%d takes owner 0x%08x, was 0x%08x  seat side %d  screen side %d", player,
 		static_cast<unsigned>(owner), static_cast<unsigned>(was), PaletteSeat::GetSideByOwner(owner),
 		PlayerSides::ScreenSideOf(player));
+}
+
+constexpr unsigned kMissingCheckPasses = 60;
+
+struct MissingTexture
+{
+	uintptr_t owner;
+	uintptr_t named;
+	uintptr_t inner;
+};
+
+MissingTexture g_missingReported[PalettePaint::kPlayers] = {};
+
+void ReportMissingTexture(int player, const Player& entry)
+{
+	MissingTexture& last = g_missingReported[player];
+
+	if (entry.count > 0)
+	{
+		last = {};
+		return;
+	}
+
+	if (g_atPreview || entry.owner == 0 || (g_pass % kMissingCheckPasses) != 0)
+		return;
+
+	uintptr_t candidates[PaletteSeat::kCandidates] = {};
+	const int count = PaletteSeat::GetCandidates(entry.owner, candidates, PaletteSeat::kCandidates);
+	const uintptr_t named = count > 0 ? candidates[0] : 0;
+	const uintptr_t inner = named != 0 ? ReadInner(named, GameOffsets::kPaletteWrapperTexture) : 0;
+
+	if (last.owner == entry.owner && last.named == named && last.inner == inner)
+		return;
+
+	last = { entry.owner, named, inner };
+
+	LOG("palette missing: p%d owner 0x%08x, %d seat candidate(s), first 0x%08x (list %d) holds 0x%08x "
+		"(list %d, rejected %d), list uses %d of %d slots",
+		player, static_cast<unsigned>(entry.owner), count, static_cast<unsigned>(named),
+		PaletteTexture::FindByPointer(named), static_cast<unsigned>(inner), PaletteTexture::FindByPointer(inner),
+		PaletteTexture::WasRejected(inner) ? 1 : 0, PaletteTexture::GetSeenCount(), PaletteTexture::kMaxSeen);
 }
 
 uintptr_t OwnerFor(int player)
@@ -707,6 +753,8 @@ void PalettePaint::OnFrame()
 		entry.index = index;
 		entry.texture = resolved;
 		entry.painting = index >= 0 && AnyPainted(entry);
+
+		ReportMissingTexture(player, entry);
 
 		if ((entry.count > 0 && SourceFor(entry) != nullptr) || AnyPainted(entry))
 			anyWork = true;

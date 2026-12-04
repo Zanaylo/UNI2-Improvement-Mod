@@ -69,6 +69,7 @@ namespace PaletteTexture
 	Claim GetClaim(int index);
 	bool IsOwnerByHand(int index);
 	int FindByPointer(uintptr_t texture);
+	bool WasRejected(uintptr_t texture);
 
 	void SetHeuristicEnabled(bool enabled);
 	bool IsHeuristicEnabled();
