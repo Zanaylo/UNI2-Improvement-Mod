@@ -48,6 +48,10 @@ constexpr Step kSteps[] = {
 		"1 ms Windows timer keeps post-Present sleeps from stretching frames past 16.7 ms" },
 	{ 9, Kind::Set, "Video", "PowerThrottlingOptOut", "1", nullptr, nullptr,
 		"keeps Windows from parking the game thread on low-power cores mid-match" },
+	{ 10, Kind::Remove, "Video", "Menu120Fps", nullptr, nullptr, nullptr,
+		"retired, 120 fps menus caused game audio issues" },
+	{ 10, Kind::Set, "Video", "SoundStatusCache", "0", nullptr, nullptr,
+		"disabled by default, caused sound effects to cut out mid-play" },
 };
 
 constexpr int Newest()

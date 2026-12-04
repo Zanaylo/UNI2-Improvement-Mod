@@ -4,6 +4,7 @@
 #include "Core/logger.h"
 #include "D3D9/Device/RenderTargetPool.h"
 #include "D3D9/Device/ScaledDeviceState.h"
+#include "Palette/PaletteTexture.h"
 #include "D3D9/Device/TargetSizeMask.h"
 #include "Game/Display/InternalResolution.h"
 #include "Game/Display/PotatoMode.h"
@@ -245,10 +246,18 @@ HRESULT STDMETHODCALLTYPE HookedCreateTexture(IDirect3DDevice9* device, UINT wid
 		const HRESULT result = RenderTargetPool::AcquireTexture(original, device, width, height, levels, usage,
 			format, pool, texture, shared);
 
-		if (renderTarget && SUCCEEDED(result) && texture != nullptr && *texture != nullptr)
+		if (SUCCEEDED(result) && texture != nullptr && *texture != nullptr)
 		{
-			Forget(*texture);
-			ForgetLevelOf(*texture);
+			if (renderTarget)
+			{
+				Forget(*texture);
+				ForgetLevelOf(*texture);
+			}
+			else
+			{
+				PaletteTexture::OnCreateTexture(*texture, width, height, static_cast<unsigned>(format),
+					pool == D3DPOOL_DEFAULT);
+			}
 		}
 
 		return result;

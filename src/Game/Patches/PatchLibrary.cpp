@@ -695,18 +695,27 @@ int PatchLibrary::IndexOfSource(const char* folder)
 
 int PatchLibrary::VersionOf(const std::string& name)
 {
-	for (size_t i = 0; i + 3 < name.size(); ++i)
+	for (size_t i = 0; i + 2 < name.size(); ++i)
 	{
 		if (isdigit(static_cast<unsigned char>(name[i])) == 0 || name[i + 1] != '.')
 			continue;
 
-		if (isdigit(static_cast<unsigned char>(name[i + 2])) == 0 ||
-			isdigit(static_cast<unsigned char>(name[i + 3])) == 0)
-		{
+		if (isdigit(static_cast<unsigned char>(name[i + 2])) == 0)
 			continue;
+
+		const int major = name[i] - '0';
+		const int first = name[i + 2] - '0';
+
+		if (i + 3 < name.size() && isdigit(static_cast<unsigned char>(name[i + 3])) != 0)
+			return major * 100 + first * 10 + (name[i + 3] - '0');
+
+		if (i + 4 < name.size() && name[i + 3] == '.' &&
+			isdigit(static_cast<unsigned char>(name[i + 4])) != 0)
+		{
+			return major * 100 + first * 10 + (name[i + 4] - '0');
 		}
 
-		return (name[i] - '0') * 100 + (name[i + 2] - '0') * 10 + (name[i + 3] - '0');
+		return major * 100 + first * 10;
 	}
 
 	return 0;

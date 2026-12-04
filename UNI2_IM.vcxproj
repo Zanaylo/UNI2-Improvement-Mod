@@ -833,7 +833,6 @@
     <ClCompile Include="src\Game\Display\PumpWait.cpp" />
     <ClCompile Include="src\Game\Display\FrameWaitSkip.cpp" />
     <ClCompile Include="src\Game\Display\DisplaySync.cpp" />
-    <ClCompile Include="src\Game\Display\MenuFrameRate.cpp" />
     <ClCompile Include="src\Game\Display\DelayBias.cpp" />
     <ClCompile Include="src\Game\Display\DisplayGrid.cpp" />
     <ClCompile Include="src\Game\Display\PhaseStats.cpp" />
@@ -1587,7 +1586,6 @@
     <ClInclude Include="src\Game\Display\PumpWait.h" />
     <ClInclude Include="src\Game\Display\FrameWaitSkip.h" />
     <ClInclude Include="src\Game\Display\DisplaySync.h" />
-    <ClInclude Include="src\Game\Display\MenuFrameRate.h" />
     <ClInclude Include="src\Game\Display\DelayBias.h" />
     <ClInclude Include="src\Game\Display\DisplayGrid.h" />
     <ClInclude Include="src\Game\Display\PhaseStats.h" />

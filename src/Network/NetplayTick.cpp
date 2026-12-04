@@ -50,11 +50,11 @@ void WriteHeader()
 		g_settings.roomRosterFix, g_settings.republishPingLocation, g_settings.spectateAllow, g_settings.netLogGgpo);
 
 	NetLog::Write("frame pacing settings: TimerResolution %d, PowerThrottlingOptOut %d, DisplaySync %d, "
-		"HybridFrameWait %d, SkipPostPresentSleep %d, GameThreadPriority %d, Menu120Fps %d, PumpWait %d, "
+		"HybridFrameWait %d, SkipPostPresentSleep %d, GameThreadPriority %d, PumpWait %d, "
 		"PumpWaitAllInput %d, InternalResolution %d, Supersample %d, PotatoMode %d, SmoothCharacters %d",
 		g_settings.timerResolution, g_settings.powerThrottlingOptOut, g_settings.displaySync,
 		g_settings.hybridFrameWait, g_settings.skipPostPresentSleep, g_settings.gameThreadPriority,
-		g_settings.menu120Fps, g_settings.pumpWait, g_settings.pumpWaitAllInput, g_settings.internalResolution,
+		g_settings.pumpWait, g_settings.pumpWaitAllInput, g_settings.internalResolution,
 		g_settings.supersample, g_settings.potatoMode, g_settings.smoothCharacters);
 }
 

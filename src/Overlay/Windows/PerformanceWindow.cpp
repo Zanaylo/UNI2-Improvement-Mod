@@ -20,7 +20,6 @@
 #include "Game/Display/EngineQuality.h"
 #include "Game/Display/Improvements.h"
 #include "Game/Display/InternalResolution.h"
-#include "Game/Display/MenuFrameRate.h"
 #include "Game/Display/PotatoMode.h"
 #include "Game/Display/PotatoStage.h"
 #include "Game/Display/SceneLayer.h"
@@ -176,7 +175,7 @@ const Option kOptions[] = {
 		TrKey("Cache sound voice playback status"),
 		TrKey("Avoids DirectSound kernel lock stalls when sound effects start mid-match."),
 		TrKey("Tracks DirectSound Play and Stop calls so the engine's voice lookup does not hit DirectSound's "
-		"kernel lock on idle voices every time a sound effect plays. Default: on."),
+		"kernel lock on idle voices every time a sound effect plays. Default: off."),
 	},
 	{
 		&g_modVals.asyncCgFree,
@@ -193,15 +192,6 @@ const Option kOptions[] = {
 		TrKey("Removes the ~130 ms freeze when entering a match or Training."),
 		TrKey("Keeps battle render targets and depth surfaces in a pool between matches instead of destroying "
 		"and recreating them every time a fight starts. Cleared automatically on device reset. Default: on."),
-	},
-	{
-		&g_modVals.menu120Fps,
-		"Menu120Fps",
-		TrKey("Run offline menus at 120 fps (experimental)"),
-		TrKey("Interpolates menu UI at 120 fps without 2x speed-up; matches and online stay at 60 fps."),
-		TrKey("Halves the menu frame period while scaling Pani (.pat) animation steps by 0.5x and keeping "
-		"directional auto-repeat at 60 Hz. Automatically locks back to 60 fps as soon as a match, replay, "
-		"or online mode begins. Keep the game's VSync off if your screen is 60 Hz. Default: off."),
 	},
 	{
 		&g_modVals.restoreFullscreenOptimizations,
@@ -734,13 +724,6 @@ bool PerformanceWindow::DrawOptions()
 	{
 		ImGui::Indent();
 		Muted("%s", DisplaySync::GetStatusText());
-		ImGui::Unindent();
-	}
-
-	if (g_modVals.menu120Fps)
-	{
-		ImGui::Indent();
-		Muted("Menu 120 fps: %s", MenuFrameRate::StatusText());
 		ImGui::Unindent();
 	}
 
@@ -1321,7 +1304,6 @@ void PerformanceWindow::DrawDiagnostics()
 	Muted("Sound status cache: %s", SoundStatusCache::StatusText());
 	Muted("Async sprite free: %s", AsyncCgFree::StatusText());
 	Muted("Render target pool: %s", RenderTargetPool::StatusText());
-	Muted("Menu frame rate: %s", MenuFrameRate::StatusText());
 
 	ImGui::Spacing();
 

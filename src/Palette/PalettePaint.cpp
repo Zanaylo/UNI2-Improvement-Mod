@@ -117,11 +117,6 @@ int ResolveNamed(uintptr_t named)
 		return ResolveAt(named, GameOffsets::kPaletteWrapperTexture);
 	}
 
-	const int direct = PaletteTexture::FindByPointer(named);
-
-	if (direct >= 0)
-		return direct;
-
 	return ResolveAt(named, GameOffsets::kPaletteWrapperTexture);
 }
 

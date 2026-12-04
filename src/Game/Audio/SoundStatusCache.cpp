@@ -200,7 +200,7 @@ HRESULT STDMETHODCALLTYPE HookedPlay(IDirectSoundBuffer* buffer, DWORD reserved,
 {
 	const HRESULT result = g_playHook.Original()(buffer, reserved, priority, flags);
 
-	if (FAILED(result) || buffer == nullptr)
+	if (!g_modVals.soundStatusCache || FAILED(result) || buffer == nullptr)
 		return result;
 
 	const bool looping = (flags & DSBPLAY_LOOPING) != 0;
@@ -262,7 +262,7 @@ HRESULT STDMETHODCALLTYPE HookedStop(IDirectSoundBuffer* buffer)
 {
 	const HRESULT result = g_stopHook.Original()(buffer);
 
-	if (FAILED(result) || buffer == nullptr)
+	if (!g_modVals.soundStatusCache || FAILED(result) || buffer == nullptr)
 		return result;
 
 	AcquireSRWLockExclusive(&g_lock);
@@ -282,7 +282,7 @@ HRESULT STDMETHODCALLTYPE HookedSetCurrentPosition(IDirectSoundBuffer* buffer, D
 {
 	const HRESULT result = g_setPositionHook.Original()(buffer, position);
 
-	if (FAILED(result) || buffer == nullptr)
+	if (!g_modVals.soundStatusCache || FAILED(result) || buffer == nullptr)
 		return result;
 
 	const int64_t now = Now();
@@ -453,6 +453,9 @@ const char* SoundStatusCache::StatusText()
 {
 	if (!g_installed)
 		return g_status;
+
+	if (!g_modVals.soundStatusCache)
+		return "off";
 
 	sprintf_s(g_status, "on: %ld cached, %ld checked", static_cast<long>(g_cacheHits),
 		static_cast<long>(g_kernelFallbacks));

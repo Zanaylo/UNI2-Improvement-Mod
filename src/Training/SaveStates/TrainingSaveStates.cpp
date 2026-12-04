@@ -133,6 +133,7 @@ GameHook<DeserializePaniManagerFn> g_deserializePaniManagerHook("DeserializePani
 GameHook<DeserializePaniAnimeFn> g_deserializePaniAnimeHook("DeserializePaniAnime");
 
 bool g_installed = false;
+bool g_hooksEnabled = true;
 std::atomic<int> g_selectedSlot{ 0 };
 std::atomic<uint32_t> g_slotPresentMask{ 0 };
 std::atomic<int> g_pendingAutoActivateSlot{ -1 };
@@ -1742,6 +1743,29 @@ int __stdcall HookedSerializeBattleState(int mode, uint8_t* buffer, int unused)
 	return written;
 }
 
+template <typename... Hooks>
+void SetHooksEnabled(bool enabled, const Hooks&... hooks)
+{
+	(hooks.SetEnabled(enabled), ...);
+}
+
+// Tested 2026-12-04: with these hooks live during GGPO saves and rollbacks, online audio cut out all match;
+// parked online, it stopped.
+void ParkHooksWhileOnline()
+{
+	const bool wanted = !OnlineState::IsOnline();
+
+	if (wanted == g_hooksEnabled)
+		return;
+
+	g_hooksEnabled = wanted;
+	SetHooksEnabled(wanted, g_serializeActiveObjectTableHook, g_serializeCharaHook, g_serializeEffectListHook,
+		g_serializeHitRecordHook, g_serializeObjectHook, g_serializeTrackedSlotDataHook, g_serializeStateHook,
+		g_deserializeHudOverlayHook, g_deserializePaniManagerHook, g_deserializePaniAnimeHook);
+
+	LOG("TrainingSaveStates: hooks %s", wanted ? "back on" : "parked while online");
+}
+
 bool TriggerNativeCommand(uint32_t command)
 {
 	if (!TryWriteDword(reinterpret_cast<void*>(RvaToAddress(GameOffsets::kTrainingSaveStatePending)), 1u))
@@ -1800,6 +1824,9 @@ bool TrainingSaveStates::IsAvailable()
 
 void TrainingSaveStates::OnFrame()
 {
+	if (g_installed)
+		ParkHooksWhileOnline();
+
 	if (!IsAvailable())
 		return;
 

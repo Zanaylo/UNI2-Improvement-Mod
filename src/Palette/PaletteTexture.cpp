@@ -48,6 +48,45 @@ constexpr int kMaxEvicted = kMaxSeen;
 uintptr_t g_evicted[kMaxEvicted] = {};
 int g_evictedAt = 0;
 
+struct PendingCreated
+{
+	IDirect3DTexture9* texture;
+	bool volatilePool;
+};
+
+constexpr int kMaxPendingCreated = 64;
+SRWLOCK g_pendingLock = SRWLOCK_INIT;
+PendingCreated g_pendingCreated[kMaxPendingCreated] = {};
+volatile LONG g_pendingCount = 0;
+
+void Remember(IDirect3DTexture9* texture, bool volatilePool);
+
+void DrainPendingCreated(bool remember)
+{
+	if (InterlockedCompareExchange(&g_pendingCount, 0, 0) == 0)
+		return;
+
+	PendingCreated local[kMaxPendingCreated] = {};
+	int count = 0;
+
+	AcquireSRWLockExclusive(&g_pendingLock);
+	count = static_cast<int>(g_pendingCount);
+	if (count > 0)
+	{
+		memcpy(local, g_pendingCreated, static_cast<size_t>(count) * sizeof(PendingCreated));
+		InterlockedExchange(&g_pendingCount, 0);
+	}
+	ReleaseSRWLockExclusive(&g_pendingLock);
+
+	for (int i = 0; i < count; ++i)
+	{
+		if (remember)
+			Remember(local[i].texture, local[i].volatilePool);
+
+		local[i].texture->Release();
+	}
+}
+
 void RemoveAt(int index, const char* why);
 
 bool IsCharacterOwner(const PaletteTexture::TextureOwner& owner)
@@ -459,6 +498,26 @@ bool PaletteTexture::OnSetTexture(IDirect3DDevice9*, unsigned, IDirect3DBaseText
 	return true;
 }
 
+void PaletteTexture::OnCreateTexture(IDirect3DTexture9* texture, unsigned width, unsigned height,
+	unsigned format, bool volatilePool)
+{
+	if (texture == nullptr || width != kWidth || height != kRows ||
+		format != static_cast<unsigned>(D3DFMT_A8R8G8B8))
+	{
+		return;
+	}
+
+	AcquireSRWLockExclusive(&g_pendingLock);
+	const LONG count = g_pendingCount;
+	if (count < kMaxPendingCreated)
+	{
+		texture->AddRef();
+		g_pendingCreated[count] = { texture, volatilePool };
+		InterlockedExchange(&g_pendingCount, count + 1);
+	}
+	ReleaseSRWLockExclusive(&g_pendingLock);
+}
+
 int PaletteTexture::Adopt(uintptr_t pointer)
 {
 	const int known = FindByPointer(pointer);
@@ -629,6 +688,8 @@ bool PaletteTexture::GetMatchTextures(int& outFirst, int& outSecond)
 
 void PaletteTexture::OnFrame()
 {
+	DrainPendingCreated(true);
+
 	if (g_textureVTableCount == 0)
 		LearnVTables(DeviceHooks::GetDevice());
 
@@ -870,6 +931,8 @@ void PaletteTexture::Dump()
 
 void PaletteTexture::Forget()
 {
+	DrainPendingCreated(false);
+
 	for (int i = 0; i < g_seenCount; ++i)
 	{
 		if (g_seen[i] == nullptr)
@@ -926,7 +989,7 @@ int PaletteTexture::HeldVolatileCount()
 
 void PaletteTexture::OnDeviceLost()
 {
-
+	DrainPendingCreated(true);
 	ForgetRejected();
 
 	int dropped = 0;

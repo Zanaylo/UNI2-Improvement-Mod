@@ -8,7 +8,6 @@
 #include "Core/logger.h"
 #include "Core/utils.h"
 #include "Game/Display/DelayBias.h"
-#include "Game/Display/MenuFrameRate.h"
 #include "Game/Display/PhaseStats.h"
 #include "Game/Display/PresentPlanner.h"
 #include "Game/Display/ScanlineClock.h"
@@ -92,7 +91,6 @@ State g_state = State::Off;
 GameLimiter g_game = {};
 bool g_armed = false;
 volatile LONG g_hybridWait = 0;
-volatile LONG g_halfPeriod = 0;
 bool g_needsAnchor = false;
 bool g_clockFailed = false;
 int64_t g_nextAnchorTry = 0;
@@ -266,29 +264,10 @@ void PlanThisFrame()
 	const PresentPlanner::Plan plan = Planner().Next(now, deadline, g_framePeriodTicks, Clock().Grid());
 
 	if (plan.verdict == PresentPlanner::Verdict::OnSlot || plan.verdict == PresentPlanner::Verdict::Late)
-	{
 		*g_game.windowStart = plan.targetTicks - g_gamePeriodTicks;
-	}
-	else if (g_framePeriodTicks < g_gamePeriodTicks)
-	{
-		const int64_t target = deadline > now ? deadline : now;
-		*g_game.windowStart = target - g_gamePeriodTicks;
-	}
 
 	g_plannedWindowStart = *g_game.windowStart;
 	g_framePlan = { true, plan, now };
-}
-
-void PaceHalfPeriodOnly()
-{
-	if (!IsNewWait())
-		return;
-
-	const int64_t now = Now();
-	const int64_t deadline = *g_game.windowStart + g_framePeriodTicks;
-	const int64_t target = deadline > now ? deadline : now;
-	*g_game.windowStart = target - g_gamePeriodTicks;
-	g_plannedWindowStart = *g_game.windowStart;
 }
 
 void __cdecl OnWaitPass()
@@ -299,10 +278,6 @@ void __cdecl OnWaitPass()
 			PlanThisFrame();
 		else if (g_needsAnchor)
 			TakeAnchorWhenDue(Now());
-	}
-	else if (InterlockedCompareExchange(&g_halfPeriod, 0, 0) != 0 && g_gamePeriodTicks > 0)
-	{
-		PaceHalfPeriodOnly();
 	}
 
 	if (InterlockedCompareExchange(&g_hybridWait, 0, 0) == 0)
@@ -360,13 +335,13 @@ bool LimiterIsMeasured()
 	return true;
 }
 
-bool ReadFramePeriod(bool halfPeriod)
+bool ReadFramePeriod()
 {
 	if (*g_game.hasQpc == 0 || *g_game.frozenNow != 0 || *g_game.periodSeconds <= 0.0f)
 		return false;
 
 	g_gamePeriodTicks = static_cast<int64_t>(std::llround(*g_game.periodSeconds * Frequency()));
-	g_framePeriodTicks = halfPeriod ? (g_gamePeriodTicks / 2) : g_gamePeriodTicks;
+	g_framePeriodTicks = g_gamePeriodTicks;
 	return g_framePeriodTicks > 0;
 }
 
@@ -419,16 +394,8 @@ void Describe(State state)
 		sprintf_s(g_status, "Windows did not report where the screen is in its refresh.");
 		break;
 	case State::RateMismatch:
-		if (InterlockedCompareExchange(&g_halfPeriod, 0, 0) != 0)
-		{
-			sprintf_s(g_status, "Running 120 fps in menus on a %.2f Hz screen (locks to %.2f Hz in matches).",
-				Clock().RefreshHz(), Clock().RefreshHz());
-		}
-		else
-		{
-			sprintf_s(g_status, "Your screen runs at %.2f Hz, which cannot show 60 frames evenly.",
-				Clock().RefreshHz());
-		}
+		sprintf_s(g_status, "Your screen runs at %.2f Hz, which cannot show 60 frames evenly.",
+			Clock().RefreshHz());
 		break;
 	case State::Locking:
 		if (!g_hasReport)
@@ -631,13 +598,11 @@ void DisplaySync::OnFrame()
 	const bool safe = !Compat::SafeMode();
 	const bool wantSync = g_modVals.displaySync && safe;
 	const bool wantHybrid = g_modVals.hybridFrameWait && safe;
-	const bool wantMenu120 = MenuFrameRate::IsActive120() && safe;
-	const bool needCallback = wantSync || wantHybrid || wantMenu120;
+	const bool needCallback = wantSync || wantHybrid;
 
 	if (!needCallback)
 	{
 		InterlockedExchange(&g_hybridWait, 0);
-		InterlockedExchange(&g_halfPeriod, 0);
 		Stop(State::Off, false);
 		return;
 	}
@@ -645,21 +610,18 @@ void DisplaySync::OnFrame()
 	if (!LimiterIsMeasured())
 	{
 		InterlockedExchange(&g_hybridWait, 0);
-		InterlockedExchange(&g_halfPeriod, 0);
 		Stop(wantSync ? State::UnknownGameCode : State::Off, false);
 		return;
 	}
 
-	if (!ReadFramePeriod(wantMenu120))
+	if (!ReadFramePeriod())
 	{
 		InterlockedExchange(&g_hybridWait, 0);
-		InterlockedExchange(&g_halfPeriod, 0);
 		Stop(wantSync ? State::GameClockPaused : State::Off, false);
 		return;
 	}
 
 	InterlockedExchange(&g_hybridWait, wantHybrid ? 1 : 0);
-	InterlockedExchange(&g_halfPeriod, wantMenu120 ? 1 : 0);
 	InstallCallback();
 
 	if (!wantSync)
@@ -670,7 +632,7 @@ void DisplaySync::OnFrame()
 
 	if (!ClockIsOpen())
 	{
-		Stop(State::NoDisplayClock, wantHybrid || wantMenu120);
+		Stop(State::NoDisplayClock, wantHybrid);
 		return;
 	}
 

@@ -272,15 +272,6 @@ void TakeOff(int player)
 	++g_players[player].generation;
 }
 
-void WearThePick(int player)
-{
-	if (!PalettePaint::IsStaged(player))
-		return;
-
-	TakeOff(player);
-	LOG("palettes: p%d starts in the game colour picked at character select", player);
-}
-
 void Undress(int player, int chara)
 {
 	Player& entry = g_players[player];
@@ -352,12 +343,6 @@ void Follow(int player)
 	if (!slotted.empty())
 	{
 		DressFromSlot(player, chara, slotted);
-		return;
-	}
-
-	if (g_modVals.paletteExtendedSlots)
-	{
-		WearThePick(player);
 		return;
 	}
 

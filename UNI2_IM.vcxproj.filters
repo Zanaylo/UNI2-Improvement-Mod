@@ -2313,9 +2313,6 @@
     <ClCompile Include="src\Game\Display\DisplaySync.cpp">
       <Filter>Game\Display</Filter>
     </ClCompile>
-    <ClCompile Include="src\Game\Display\MenuFrameRate.cpp">
-      <Filter>Game\Display</Filter>
-    </ClCompile>
     <ClCompile Include="src\Game\Display\DelayBias.cpp">
       <Filter>Game\Display</Filter>
     </ClCompile>
@@ -4668,9 +4665,6 @@
       <Filter>Game\Display</Filter>
     </ClInclude>
     <ClInclude Include="src\Game\Display\DisplaySync.h">
-      <Filter>Game\Display</Filter>
-    </ClInclude>
-    <ClInclude Include="src\Game\Display\MenuFrameRate.h">
       <Filter>Game\Display</Filter>
     </ClInclude>
     <ClInclude Include="src\Game\Display\DelayBias.h">

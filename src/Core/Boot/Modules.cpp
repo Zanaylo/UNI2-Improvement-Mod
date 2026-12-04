@@ -40,7 +40,6 @@
 #include "Game/Display/DisplaySync.h"
 #include "Game/Display/HudOpacity.h"
 #include "Game/Display/InputHistoryView.h"
-#include "Game/Display/MenuFrameRate.h"
 #include "Game/Display/PotatoMode.h"
 #include "Game/Display/PumpWait.h"
 #include "Game/Engine/Camera.h"
@@ -245,7 +244,6 @@ const NamedStep kGameHooks[] = {
 	{ "game hooks: stage cards", [] { StageCards::Initialize(); }, FeatureCatalog::Id_Stages },
 	{ "game hooks: bgm control", [] { BgmControl::Initialize(); }, FeatureCatalog::Id_Music },
 	{ "game hooks: pump wait", [] { PumpWait::Apply(); } },
-	{ "game hooks: menu frame rate", [] { MenuFrameRate::Install(); } },
 	{ "game hooks: keyboard seat saved", [] { KeyboardSeat::ApplySaved(); } },
 	{ "game hooks: save state pool", [] { SaveStatePatch::Install(); }, FeatureCatalog::Id_NetcodePatches },
 	{ "game hooks: time sync", [] { TimeSyncPatch::Install(); }, FeatureCatalog::Id_NetcodePatches },
@@ -256,7 +254,6 @@ const NamedStep kGameHooks[] = {
 
 const Task kPresentBegin[] = {
 	[] { ProcessTuning::OnGameThread(); },
-	[] { MenuFrameRate::OnFrame(); },
 	[] { DisplaySync::OnFrame(); },
 	[] { SceneWatch::OnFrame(); },
 	[] { if (!ScreenDirector::kOnHold) CharaSelectProbe::OnFrame(); },

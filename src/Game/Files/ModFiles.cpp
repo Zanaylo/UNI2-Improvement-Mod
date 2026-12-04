@@ -297,7 +297,6 @@ bool Lookup(const char* path, std::string& out)
 
 bool Redirect(const char* path, std::string& out)
 {
-#if UNI2_IM_HAS_EMBEDS
 	const GamePatches::Answer answer = GamePatches::Resolve(path, out);
 
 	if (answer == GamePatches::Answer_Found)
@@ -305,7 +304,6 @@ bool Redirect(const char* path, std::string& out)
 
 	if (answer == GamePatches::Answer_Missing)
 		return false;
-#endif
 
 	return Lookup(path, out);
 }
@@ -513,13 +511,11 @@ bool Rebuild()
 
 	DataSearchPath::HoldOverrides(count > 0);
 
-#if !UNI2_IM_HAS_EMBEDS
-	const bool wantHooks = count > 0;
+	const bool wantHooks = count > 0 || Features::IsLoaded(FeatureCatalog::Id_GamePatches);
 	g_createFileAHook.SetEnabled(wantHooks);
 	g_getFileAttributesAHook.SetEnabled(wantHooks);
 	g_createFileWHook.SetEnabled(wantHooks);
 	g_getFileAttributesWHook.SetEnabled(wantHooks);
-#endif
 
 	return changed;
 }
@@ -641,15 +637,13 @@ bool ModFiles::Initialize()
 
 	HookManager::EnableAllHooks();
 
-#if !UNI2_IM_HAS_EMBEDS
-	if (InterlockedCompareExchange(&g_indexed, 0, 0) == 0)
+	if (InterlockedCompareExchange(&g_indexed, 0, 0) == 0 && !Features::IsLoaded(FeatureCatalog::Id_GamePatches))
 	{
 		g_createFileAHook.SetEnabled(false);
 		g_getFileAttributesAHook.SetEnabled(false);
 		g_createFileWHook.SetEnabled(false);
 		g_getFileAttributesWHook.SetEnabled(false);
 	}
-#endif
 
 	LOG("ModFiles: %s, from %s", g_status, g_root.c_str());
 	return true;

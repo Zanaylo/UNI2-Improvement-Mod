@@ -536,10 +536,15 @@ bool GamePatches::Import(const std::string& folder, const std::string& name, cha
 	if (!g_loaded)
 		Load();
 
+	const Patch* const previouslyChosen = PatchLibrary::Get(g_chosen);
+	const std::string chosenId = previouslyChosen != nullptr ? previouslyChosen->id : std::string();
+
 	if (!PatchLibrary::Add(folder, name, status, statusSize))
 		return false;
 
-	g_chosen = PatchLibrary::IndexOfId(PatchLibrary::RememberedActive().c_str());
+	g_chosen = chosenId.empty()
+		? PatchLibrary::IndexOfId(PatchLibrary::RememberedActive().c_str())
+		: PatchLibrary::IndexOfId(chosenId.c_str());
 	ApplyIndex(Desired());
 	return true;
 }
@@ -555,9 +560,14 @@ bool GamePatches::AdoptImport(std::unique_ptr<PatchLibrary::Patch> patch,
 
 void GamePatches::FinishImport()
 {
+	const Patch* const previouslyChosen = PatchLibrary::Get(g_chosen);
+	const std::string chosenId = previouslyChosen != nullptr ? previouslyChosen->id : std::string();
+
 	PatchLibrary::Save();
 
-	g_chosen = PatchLibrary::IndexOfId(PatchLibrary::RememberedActive().c_str());
+	g_chosen = chosenId.empty()
+		? PatchLibrary::IndexOfId(PatchLibrary::RememberedActive().c_str())
+		: PatchLibrary::IndexOfId(chosenId.c_str());
 	ApplyIndex(Desired());
 }
 
