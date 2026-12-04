@@ -128,6 +128,7 @@ int LuaSockets::Open(LuaHost::Instance* owner, const std::string& url, int callb
 
 	const int id = g_nextId++;
 	g_sockets.push_back({ id, owner, std::move(connection), callbackRef });
+	LuaHost::EnsureBackgroundPump();
 	LOG("Addon %s: WebSocket %d opening %s", owner->id.c_str(), id, url.c_str());
 	return id;
 }
@@ -149,6 +150,11 @@ void LuaSockets::Close(const LuaHost::Instance* owner, int id)
 		return;
 
 	Forget(id);
+}
+
+bool LuaSockets::HasActive()
+{
+	return !g_sockets.empty();
 }
 
 void LuaSockets::Deliver()

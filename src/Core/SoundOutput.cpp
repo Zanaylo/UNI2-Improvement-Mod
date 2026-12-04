@@ -3,6 +3,8 @@
 #include <Windows.h>
 #include <mmsystem.h>
 
+#include <mutex>
+
 namespace {
 
 constexpr int kBitsPerSample = 16;
@@ -10,9 +12,27 @@ constexpr int kMaxChannels = 2;
 constexpr int kMinRate = 8000;
 constexpr int kMaxRate = 192000;
 
+std::mutex g_mutex;
 HWAVEOUT g_device = nullptr;
 WAVEHDR g_header = {};
 std::vector<short> g_samples;
+
+void StopLocked()
+{
+	if (g_device == nullptr)
+		return;
+
+	waveOutReset(g_device);
+
+	if ((g_header.dwFlags & WHDR_PREPARED) != 0)
+		waveOutUnprepareHeader(g_device, &g_header, sizeof(g_header));
+
+	waveOutClose(g_device);
+
+	g_device = nullptr;
+	g_header = {};
+	g_samples.clear();
+}
 
 bool SettingsAreUsable(size_t frames, int channels, int rate)
 {
@@ -40,7 +60,8 @@ WAVEFORMATEX FormatFor(int channels, int rate)
 
 bool SoundOutput::Play(std::vector<short> samples, int channels, int rate)
 {
-	Stop();
+	std::lock_guard<std::mutex> lock(g_mutex);
+	StopLocked();
 
 	if (!SettingsAreUsable(samples.size(), channels, rate))
 		return false;
@@ -61,13 +82,13 @@ bool SoundOutput::Play(std::vector<short> samples, int channels, int rate)
 
 	if (waveOutPrepareHeader(g_device, &g_header, sizeof(g_header)) != MMSYSERR_NOERROR)
 	{
-		Stop();
+		StopLocked();
 		return false;
 	}
 
 	if (waveOutWrite(g_device, &g_header, sizeof(g_header)) != MMSYSERR_NOERROR)
 	{
-		Stop();
+		StopLocked();
 		return false;
 	}
 
@@ -76,22 +97,12 @@ bool SoundOutput::Play(std::vector<short> samples, int channels, int rate)
 
 void SoundOutput::Stop()
 {
-	if (g_device == nullptr)
-		return;
-
-	waveOutReset(g_device);
-
-	if ((g_header.dwFlags & WHDR_PREPARED) != 0)
-		waveOutUnprepareHeader(g_device, &g_header, sizeof(g_header));
-
-	waveOutClose(g_device);
-
-	g_device = nullptr;
-	g_header = {};
-	g_samples.clear();
+	std::lock_guard<std::mutex> lock(g_mutex);
+	StopLocked();
 }
 
 bool SoundOutput::IsPlaying()
 {
+	std::lock_guard<std::mutex> lock(g_mutex);
 	return g_device != nullptr && (g_header.dwFlags & WHDR_DONE) == 0;
 }
