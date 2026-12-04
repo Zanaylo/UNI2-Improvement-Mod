@@ -11,7 +11,7 @@ class PaletteHubClient
 public:
 	explicit PaletteHubClient(std::string baseUrl);
 
-	bool SignIn(const std::vector<uint8_t>& ticket, PaletteHubProtocol::Session& out,
+	bool SignIn(const std::vector<uint8_t>& ticket, const std::string& adminKey, PaletteHubProtocol::Session& out,
 		PaletteHubProtocol::Error& outError) const;
 
 	bool Newest(const std::string& chara, const std::string& query, int page, PaletteHubProtocol::Page& out,
@@ -26,6 +26,9 @@ public:
 		PaletteHubProtocol::Error& outError) const;
 	bool Remove(const std::string& token, const std::string& id, PaletteHubProtocol::Error& outError) const;
 	bool Report(const std::string& token, const std::string& id, PaletteHubProtocol::Error& outError) const;
+	bool Reported(const std::string& token, int page, PaletteHubProtocol::Page& out,
+		PaletteHubProtocol::Error& outError) const;
+	bool Restore(const std::string& token, const std::string& id, PaletteHubProtocol::Error& outError) const;
 
 	bool CreatePack(const std::string& token, const std::string& name, const std::string& description,
 		PaletteHubProtocol::Pack& out, PaletteHubProtocol::Error& outError) const;

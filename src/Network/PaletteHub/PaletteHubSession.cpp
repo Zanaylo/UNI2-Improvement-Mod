@@ -1,6 +1,8 @@
 #include "Network/PaletteHub/PaletteHubSession.h"
 
+#include "Core/FileSystem.h"
 #include "Core/logger.h"
+#include "Core/utils.h"
 
 #include <Windows.h>
 
@@ -13,6 +15,7 @@ constexpr int kSignInAttempts = 3;
 constexpr DWORD kTicketSettleMs = 1500;
 constexpr uint64_t kRenewMarginSeconds = 60 * 60;
 constexpr const char* kSteamRejected = "steam_rejected";
+constexpr const char* kAdminKeyFile = "PaletteAdmin.key";
 
 std::mutex g_lock;
 PaletteHubProtocol::Session g_session;
@@ -22,6 +25,16 @@ bool g_quotaKnown = false;
 uint64_t Now()
 {
 	return static_cast<uint64_t>(_time64(nullptr));
+}
+
+std::string ReadAdminKey()
+{
+	std::vector<uint8_t> file;
+
+	if (!ReadWholeFile(GetModRootPath(kAdminKeyFile), file))
+		return std::string();
+
+	return PaletteHubProtocol::AdminKeyFrom(file);
 }
 
 }
@@ -43,6 +56,11 @@ void PaletteHubSession::Forget()
 	std::lock_guard<std::mutex> guard(g_lock);
 	g_session = PaletteHubProtocol::Session();
 	g_quotaKnown = false;
+}
+
+bool PaletteHubSession::HasAdminKey()
+{
+	return !ReadAdminKey().empty();
 }
 
 void PaletteHubSession::RefreshQuota(const PaletteHubClient& client, const std::string& token)
@@ -68,11 +86,13 @@ bool PaletteHubSession::Quota(PaletteHubProtocol::Quota& out)
 bool PaletteHubSession::SignIn(const PaletteHubClient& client, const std::vector<uint8_t>& ticket,
 	PaletteHubProtocol::Error& outError)
 {
+	const std::string adminKey = ReadAdminKey();
+
 	for (int attempt = 1; attempt <= kSignInAttempts; ++attempt)
 	{
 		PaletteHubProtocol::Session session;
 
-		if (client.SignIn(ticket, session, outError))
+		if (client.SignIn(ticket, adminKey, session, outError))
 		{
 			LOG("palette hub: signed in as %s on attempt %d", session.steamId.c_str(), attempt);
 

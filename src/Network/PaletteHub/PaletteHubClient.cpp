@@ -64,12 +64,12 @@ bool PaletteHubClient::Call(const char* method, const std::string& path, const s
 	return true;
 }
 
-bool PaletteHubClient::SignIn(const std::vector<uint8_t>& ticket, PaletteHubProtocol::Session& out,
-	PaletteHubProtocol::Error& outError) const
+bool PaletteHubClient::SignIn(const std::vector<uint8_t>& ticket, const std::string& adminKey,
+	PaletteHubProtocol::Session& out, PaletteHubProtocol::Error& outError) const
 {
 	std::string answer;
 
-	if (!Call("POST", "/v1/session", "", PaletteHubProtocol::SessionBody(ticket), answer, outError))
+	if (!Call("POST", "/v1/session", "", PaletteHubProtocol::SessionBody(ticket, adminKey), answer, outError))
 		return false;
 
 	return PaletteHubProtocol::ParseSession(answer, out) || BadAnswer(outError);
@@ -150,6 +150,24 @@ bool PaletteHubClient::Report(const std::string& token, const std::string& id,
 {
 	std::string answer;
 	return Call("POST", PaletteHubProtocol::ReportPath(id), token, "{}", answer, outError);
+}
+
+bool PaletteHubClient::Reported(const std::string& token, int page, PaletteHubProtocol::Page& out,
+	PaletteHubProtocol::Error& outError) const
+{
+	std::string answer;
+
+	if (!Call("GET", PaletteHubProtocol::ReportedPath(page), token, "", answer, outError))
+		return false;
+
+	return PaletteHubProtocol::ParsePage(answer, out) || BadAnswer(outError);
+}
+
+bool PaletteHubClient::Restore(const std::string& token, const std::string& id,
+	PaletteHubProtocol::Error& outError) const
+{
+	std::string answer;
+	return Call("POST", PaletteHubProtocol::RestorePath(id), token, "{}", answer, outError);
 }
 
 bool PaletteHubClient::CreatePack(const std::string& token, const std::string& name, const std::string& description,

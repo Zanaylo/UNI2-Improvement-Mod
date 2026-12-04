@@ -24,6 +24,8 @@ namespace PaletteHubProtocol
 		std::string packName;
 		uint64_t downloads = 0;
 		uint64_t created = 0;
+		uint64_t reports = 0;
+		bool hidden = false;
 		std::vector<uint8_t> file;
 		std::vector<uint8_t> companion;
 	};
@@ -116,7 +118,8 @@ namespace PaletteHubProtocol
 	bool ParseQuota(const std::string& body, Quota& out);
 	Error ErrorOf(int status, const std::string& body);
 
-	std::string SessionBody(const std::vector<uint8_t>& ticket);
+	std::string SessionBody(const std::vector<uint8_t>& ticket, const std::string& adminKey);
+	std::string AdminKeyFrom(const std::vector<uint8_t>& file);
 	std::string PublishBody(const Upload& upload);
 	std::string CreatePackBody(const std::string& name, const std::string& description);
 	std::string AddToPackBody(const std::vector<Upload>& uploads);
@@ -129,6 +132,8 @@ namespace PaletteHubProtocol
 	std::string ItemPath(const std::string& id);
 	std::string DownloadPath(const std::string& id);
 	std::string ReportPath(const std::string& id);
+	std::string ReportedPath(int page);
+	std::string RestorePath(const std::string& id);
 
 	std::string PacksPath(const std::string& query, bool popular, int page);
 	std::string PackPath(const std::string& id);

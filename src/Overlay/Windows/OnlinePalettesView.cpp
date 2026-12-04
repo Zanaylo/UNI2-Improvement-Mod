@@ -40,6 +40,7 @@ constexpr ImU32 kThumbBackdrop = IM_COL32(0x18, 0x18, 0x1c, 255);
 const ImVec4 kPlaceholderFill(0.18f, 0.18f, 0.22f, 1.0f);
 constexpr const char* kRemovePopup = "##remove-online-palette";
 constexpr const char* kRemovePackPopup = "##remove-online-pack";
+constexpr const char* kReportPopup = "##report-online-palette";
 constexpr const char* kUpdatePopup = "###update-online-palette";
 constexpr const char* kPublishPopup = "###publish-online-palette";
 constexpr float kUpdatePopupWidth = 520.0f;
@@ -281,7 +282,9 @@ void OnlinePalettesView::StartLoad()
 	if (m_chara < 0)
 		return;
 
-	if (m_listing != Listing::Packs)
+	if (m_listing == Listing::Reported)
+		StartLoadReported();
+	else if (m_listing != Listing::Packs)
 		StartLoadPalettes();
 	else if (m_packOpen)
 		StartLoadPackPalettes();
@@ -335,6 +338,22 @@ void OnlinePalettesView::StartLoadPalettes()
 			? client.Newest(chara, query, page, found, outcome.error, authorId)
 			: client.Popular(chara, found, outcome.error);
 
+		outcome.more = found.more;
+		outcome.entries = ToEntries<Entry>(found.items, names);
+	});
+}
+
+void OnlinePalettesView::StartLoadReported()
+{
+	const int page = m_page;
+	const std::vector<std::string> names = m_charaNames;
+
+	m_loaded = Run(Task::LoadPalettes, Tr("Loading palettes..."), PaletteHubSignIn::Required,
+		[page, names](const PaletteHubClient& client, const std::string& token, Outcome& outcome, PaletteHubProgress&)
+	{
+		PaletteHubProtocol::Page found;
+
+		outcome.ok = client.Reported(token, page, found, outcome.error);
 		outcome.more = found.more;
 		outcome.entries = ToEntries<Entry>(found.items, names);
 	});
@@ -671,6 +690,45 @@ void OnlinePalettesView::StartRemove(const Entry& entry)
 	});
 }
 
+void OnlinePalettesView::StartRestore(const Entry& entry)
+{
+	const std::string id = entry.item.id;
+
+	Run(Task::Restore, Tr("Restoring..."), PaletteHubSignIn::Required,
+		[id](const PaletteHubClient& client, const std::string& token, Outcome& outcome, PaletteHubProgress&)
+	{
+		outcome.itemId = id;
+		outcome.ok = client.Restore(token, id, outcome.error);
+	});
+}
+
+void OnlinePalettesView::StartConfirmed(Task task)
+{
+	if (task == Task::RemovePack)
+	{
+		StartRemovePack();
+		return;
+	}
+
+	const Entry* const entry = Selected();
+
+	if (entry == nullptr)
+		return;
+
+	if (task == Task::Report)
+		StartReport(*entry);
+	else
+		StartRemove(*entry);
+}
+
+void OnlinePalettesView::DropEntry(const std::string& id)
+{
+	m_entries.erase(std::remove_if(m_entries.begin(), m_entries.end(),
+		[&id](const Entry& entry) { return entry.item.id == id; }), m_entries.end());
+	m_thumbnails.ForgetPalettes();
+	m_selected = m_entries.empty() ? -1 : 0;
+}
+
 void OnlinePalettesView::StartRemovePack()
 {
 	const std::string id = m_pack.pack.id;
@@ -739,7 +797,11 @@ void OnlinePalettesView::ApplyOutcome(Outcome& outcome)
 		m_more = outcome.more;
 		m_selected = m_entries.empty() ? -1 : 0;
 
-		if (m_entries.empty())
+		if (m_entries.empty() && m_listing == Listing::Reported)
+		{
+			SetStatus(Tr("No reported palettes."), false);
+		}
+		else if (m_entries.empty())
 		{
 			SetStatus(m_listing == Listing::Mine && m_query[0] == '\0' && m_mineChara < 0
 				? Tr("You have not published any palettes yet.")
@@ -820,11 +882,13 @@ void OnlinePalettesView::ApplyOutcome(Outcome& outcome)
 		return;
 
 	case Task::Remove:
-		m_entries.erase(std::remove_if(m_entries.begin(), m_entries.end(),
-			[&outcome](const Entry& entry) { return entry.item.id == outcome.itemId; }), m_entries.end());
-		m_thumbnails.ForgetPalettes();
-		m_selected = m_entries.empty() ? -1 : 0;
+		DropEntry(outcome.itemId);
 		SetStatus(Tr("Deleted from the online library."), false);
+		return;
+
+	case Task::Restore:
+		DropEntry(outcome.itemId);
+		SetStatus(Tr("Palette restored."), false);
 		return;
 
 	case Task::RemovePack:
@@ -852,6 +916,14 @@ bool OnlinePalettesView::IsMine(const std::string& authorId) const
 	return !m_localSteamId.empty() && authorId == m_localSteamId;
 }
 
+bool OnlinePalettesView::CanReport(const Entry& entry) const
+{
+	if (m_reported.count(entry.item.id) != 0)
+		return false;
+
+	return m_hasAdminKey || !IsMine(entry.item.authorId);
+}
+
 void OnlinePalettesView::Draw(int suggestedChara, const std::vector<PaletteCatalog::Character>& localCharacters)
 {
 	TakeOutcome();
@@ -859,6 +931,12 @@ void OnlinePalettesView::Draw(int suggestedChara, const std::vector<PaletteCatal
 
 	if (m_localSteamId.empty())
 		RefreshLocalSteamId();
+
+	if (!m_adminKeyChecked)
+	{
+		m_hasAdminKey = PaletteHubSession::HasAdminKey();
+		m_adminKeyChecked = true;
+	}
 
 	EnsureCharacters(suggestedChara);
 
@@ -1021,13 +1099,14 @@ void OnlinePalettesView::SelectCharacter(int chara)
 		return;
 	}
 
-	const bool changedListing = m_listing == Listing::PopularAll || m_listing == Listing::Packs;
+	const bool changedListing = m_listing == Listing::PopularAll || m_listing == Listing::Packs ||
+		m_listing == Listing::Reported;
 
 	if (m_listing == Listing::PopularAll)
 	{
 		m_listing = Listing::PopularCharacter;
 	}
-	else if (m_listing == Listing::Packs)
+	else if (m_listing == Listing::Packs || m_listing == Listing::Reported)
 	{
 		m_listing = Listing::Newest;
 		m_packOpen = false;
@@ -1056,10 +1135,14 @@ void OnlinePalettesView::DrawListingChoice()
 		{ Listing::PopularAll, TrLabel("Popular, all characters") },
 		{ Listing::Packs, TrLabel("Packs") },
 		{ Listing::Mine, TrLabel("Me") },
+		{ Listing::Reported, TrLabel("Reported") },
 	};
 
 	for (const Choice& choice : choices)
 	{
+		if (choice.listing == Listing::Reported && !m_hasAdminKey)
+			continue;
+
 		if (choice.listing != choices[0].listing)
 			ImGui::SameLine();
 
@@ -1180,7 +1263,7 @@ void OnlinePalettesView::DrawCards()
 
 	DrawPaletteCards();
 
-	if (m_listing == Listing::Newest || m_listing == Listing::Packs || m_listing == Listing::Mine)
+	if (m_listing != Listing::PopularCharacter && m_listing != Listing::PopularAll)
 		DrawPager();
 }
 
@@ -1305,7 +1388,7 @@ void OnlinePalettesView::DrawPackHeader()
 
 		ImGui::EndDisabled();
 		DrawConfirm(kRemovePackPopup, Tr("Delete this pack and all its palettes from the online library?"),
-			Task::RemovePack);
+			TrLabel("Delete"), Task::RemovePack);
 	}
 
 	DrawPackFilter();
@@ -1423,6 +1506,13 @@ void OnlinePalettesView::DrawDetails(float height, const std::vector<PaletteCata
 		ImGui::TextWrapped("%s", entry->item.description.c_str());
 
 	ImGui::TextDisabled("%s", TrFormat("%llu download(s)", static_cast<unsigned long long>(entry->item.downloads)).c_str());
+
+	if (entry->item.reports > 0)
+		ImGui::TextDisabled("%s", TrFormat("%llu report(s)", static_cast<unsigned long long>(entry->item.reports)).c_str());
+
+	if (entry->item.hidden)
+		ImGui::TextWrapped("%s", Tr("Hidden from the library until you restore it."));
+
 	ImGui::Spacing();
 
 	DrawEntryActions(*entry, localCharacters);
@@ -1452,15 +1542,31 @@ void OnlinePalettesView::DrawEntryActions(const Entry& entry,
 		ImGui::SetTooltip("%s", Tr("Saves this palette to your palettes, ready to use in a match."));
 
 	ImGui::SameLine();
-	ImGui::BeginDisabled(m_job.IsBusy() || m_reported.count(entry.item.id) != 0 || IsMine(entry.item.authorId));
+	ImGui::BeginDisabled(m_job.IsBusy() || !CanReport(entry));
 
 	if (ImGui::Button(TrLabel("Report")))
-		StartReport(entry);
+		ImGui::OpenPopup(kReportPopup);
 
 	ImGui::EndDisabled();
 
 	if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
 		ImGui::SetTooltip("%s", Tr("Reports an offensive or copied palette. After a few reports, it is hidden until reviewed."));
+
+	DrawConfirm(kReportPopup, Tr("Report this palette as offensive or copied?"), TrLabel("Report"), Task::Report);
+
+	if (m_listing == Listing::Reported)
+	{
+		ImGui::SameLine();
+		ImGui::BeginDisabled(m_job.IsBusy());
+
+		if (ImGui::Button(TrLabel("Restore")))
+			StartRestore(entry);
+
+		ImGui::EndDisabled();
+
+		if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
+			ImGui::SetTooltip("%s", Tr("Shows this palette in the library again and clears its reports."));
+	}
 
 	if (!entry.item.packId.empty() && !m_packOpen)
 	{
@@ -1505,7 +1611,7 @@ void OnlinePalettesView::DrawEntryActions(const Entry& entry,
 		ImGui::OpenPopup(kRemovePopup);
 
 	ImGui::EndDisabled();
-	DrawConfirm(kRemovePopup, Tr("Delete this palette from the online library?"), Task::Remove);
+	DrawConfirm(kRemovePopup, Tr("Delete this palette from the online library?"), TrLabel("Delete"), Task::Remove);
 }
 
 void OnlinePalettesView::DrawUpdatePopup(const Entry& entry,
@@ -1643,22 +1749,16 @@ void OnlinePalettesView::DrawPublishPopup()
 	ImGui::EndPopup();
 }
 
-void OnlinePalettesView::DrawConfirm(const char* popup, const char* question, Task task)
+void OnlinePalettesView::DrawConfirm(const char* popup, const char* question, const char* confirmLabel, Task task)
 {
 	if (!ImGui::BeginPopup(popup))
 		return;
 
 	ImGui::TextUnformatted(question);
 
-	if (ImGui::Button(TrLabel("Delete")))
+	if (ImGui::Button(confirmLabel))
 	{
-		const Entry* const entry = Selected();
-
-		if (task == Task::RemovePack)
-			StartRemovePack();
-		else if (entry != nullptr)
-			StartRemove(*entry);
-
+		StartConfirmed(task);
 		ImGui::CloseCurrentPopup();
 	}
 

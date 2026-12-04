@@ -39,6 +39,7 @@ private:
 		PopularAll,
 		Packs,
 		Mine,
+		Reported,
 	};
 
 	enum class Task
@@ -55,6 +56,7 @@ private:
 		Report,
 		Remove,
 		RemovePack,
+		Restore,
 	};
 
 	struct Entry
@@ -108,6 +110,7 @@ private:
 
 	void StartLoad();
 	void StartLoadPalettes();
+	void StartLoadReported();
 	void StartLoadPacks();
 	void StartLoadPackPalettes();
 	void StartOpenPack(const std::string& id);
@@ -119,6 +122,9 @@ private:
 	void StartReport(const Entry& entry);
 	void StartRemove(const Entry& entry);
 	void StartRemovePack();
+	void StartRestore(const Entry& entry);
+	void StartConfirmed(Task task);
+	void DropEntry(const std::string& id);
 
 	void DrawToolbar();
 	void DrawCharacterSidebar(float width, float height);
@@ -139,10 +145,11 @@ private:
 	void DrawEntryActions(const Entry& entry, const std::vector<PaletteCatalog::Character>& localCharacters);
 	void DrawUpdatePopup(const Entry& entry, const std::vector<PaletteCatalog::Character>& localCharacters);
 	void DrawPublishPopup();
-	void DrawConfirm(const char* popup, const char* question, Task task);
+	void DrawConfirm(const char* popup, const char* question, const char* confirmLabel, Task task);
 
 	const Entry* Selected() const;
 	bool IsMine(const std::string& authorId) const;
+	bool CanReport(const Entry& entry) const;
 	bool BrowsingPacks() const;
 	std::string PackFilterChara() const;
 	std::vector<std::string> CharaFolders() const;
@@ -167,6 +174,8 @@ private:
 	int m_selected = -1;
 	bool m_libraryChanged = false;
 	bool m_admin = false;
+	bool m_hasAdminKey = false;
+	bool m_adminKeyChecked = false;
 	bool m_quotaAsked = false;
 	std::string m_localSteamId;
 

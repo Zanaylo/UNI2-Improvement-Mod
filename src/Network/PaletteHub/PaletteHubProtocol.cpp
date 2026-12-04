@@ -48,6 +48,8 @@ bool ReadItem(const Json::Value& value, PaletteHubProtocol::Item& out)
 	out.packName = value.MemberString("packName");
 	out.downloads = value.MemberUnsigned("downloads");
 	out.created = value.MemberUnsigned("created");
+	out.reports = value.MemberUnsigned("reports");
+	out.hidden = value.MemberBool("hidden");
 	return true;
 }
 
@@ -290,9 +292,26 @@ PaletteHubProtocol::Error PaletteHubProtocol::ErrorOf(int status, const std::str
 	return error;
 }
 
-std::string PaletteHubProtocol::SessionBody(const std::vector<uint8_t>& ticket)
+std::string PaletteHubProtocol::SessionBody(const std::vector<uint8_t>& ticket, const std::string& adminKey)
 {
-	return "{\"ticket\":" + Json::Quote(Hex::Encode(ticket)) + "}";
+	const std::string fields = "\"ticket\":" + Json::Quote(Hex::Encode(ticket));
+
+	if (adminKey.empty())
+		return "{" + fields + "}";
+
+	return "{" + fields + ",\"adminKey\":" + Json::Quote(adminKey) + "}";
+}
+
+std::string PaletteHubProtocol::AdminKeyFrom(const std::vector<uint8_t>& file)
+{
+	const std::string text(file.begin(), file.end());
+	const char* const kBlanks = " \t\r\n";
+	const size_t first = text.find_first_not_of(kBlanks);
+
+	if (first == std::string::npos)
+		return std::string();
+
+	return text.substr(first, text.find_last_not_of(kBlanks) - first + 1);
 }
 
 std::string PaletteHubProtocol::PublishBody(const Upload& upload)
@@ -367,6 +386,16 @@ std::string PaletteHubProtocol::DownloadPath(const std::string& id)
 std::string PaletteHubProtocol::ReportPath(const std::string& id)
 {
 	return ItemPath(id) + "/report";
+}
+
+std::string PaletteHubProtocol::ReportedPath(int page)
+{
+	return "/v1/reports?page=" + std::to_string(page);
+}
+
+std::string PaletteHubProtocol::RestorePath(const std::string& id)
+{
+	return ItemPath(id) + "/restore";
 }
 
 std::string PaletteHubProtocol::PacksPath(const std::string& query, bool popular, int page)
