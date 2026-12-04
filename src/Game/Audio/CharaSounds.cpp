@@ -2,7 +2,6 @@
 
 #include "Core/FileIndex.h"
 #include "Core/FileSystem.h"
-#include "Core/SoundOutput.h"
 #include "Core/Formats/ZipArchive.h"
 #include "Core/Text/Language.h"
 #include "Core/logger.h"
@@ -12,6 +11,7 @@
 #include "Game/Files/DataArchive.h"
 #include "Game/Files/ModFiles.h"
 #include "Game/Audio/SeList.h"
+#include "Game/Audio/SoundClip.h"
 #include "Game/Audio/SoundExportName.h"
 #include "Game/Audio/SoundOwners.h"
 #include "Game/Audio/SoundPacks.h"
@@ -648,42 +648,17 @@ const CharaSounds::Entry* CharaSounds::Get(int index)
 	return At(index);
 }
 
-bool CharaSounds::Play(int index, char* status, int statusSize)
+namespace {
+
+bool ReportPlay(SoundClip::Outcome outcome, const std::string& name, const char* why, char* status, int statusSize)
 {
-	const Entry* const entry = At(index);
-
-	if (entry == nullptr)
+	if (outcome == SoundClip::Outcome_Undecodable)
+	{
+		sprintf_s(status, statusSize, "%s %s", name.c_str(), why);
 		return false;
-
-	AudioFile::Pcm pcm = {};
-	char why[128] = {};
-
-	if (entry->state == State_Pack)
-	{
-		if (!AudioFile::Decode(entry->yours, pcm, why, sizeof(why)))
-		{
-			sprintf_s(status, statusSize, "%s %s", LastSegment(entry->yours).c_str(), why);
-			return false;
-		}
-	}
-	else
-	{
-		std::vector<uint8_t> bytes;
-
-		if (!ReadGameOrPackSound(*entry, bytes))
-		{
-			sprintf_s(status, statusSize, "%s is not in UNI2's files", entry->file.c_str());
-			return false;
-		}
-
-		if (!AudioFile::DecodeBytes(bytes, pcm, why, sizeof(why)))
-		{
-			sprintf_s(status, statusSize, "%s %s", entry->file.c_str(), why);
-			return false;
-		}
 	}
 
-	if (!SoundOutput::Play(std::move(pcm.samples), pcm.channels, pcm.rate))
+	if (outcome == SoundClip::Outcome_NoDevice)
 	{
 		strncpy_s(status, statusSize, "no sound device would take it", _TRUNCATE);
 		return false;
@@ -691,6 +666,35 @@ bool CharaSounds::Play(int index, char* status, int statusSize)
 
 	status[0] = '\0';
 	return true;
+}
+
+}
+
+bool CharaSounds::Play(int index, char* status, int statusSize)
+{
+	const Entry* const entry = At(index);
+
+	if (entry == nullptr)
+		return false;
+
+	char why[128] = {};
+
+	if (entry->state == State_Pack)
+	{
+		const SoundClip::Outcome outcome = SoundClip::PlayFile(entry->yours, SoundClip::kFullGain, why, sizeof(why));
+		return ReportPlay(outcome, LastSegment(entry->yours), why, status, statusSize);
+	}
+
+	std::vector<uint8_t> bytes;
+
+	if (!ReadGameOrPackSound(*entry, bytes))
+	{
+		sprintf_s(status, statusSize, "%s is not in UNI2's files", entry->file.c_str());
+		return false;
+	}
+
+	const SoundClip::Outcome outcome = SoundClip::PlayBytes(bytes, SoundClip::kFullGain, why, sizeof(why));
+	return ReportPlay(outcome, entry->file, why, status, statusSize);
 }
 
 bool CharaSounds::Save(int index, const std::string& target, char* status, int statusSize)

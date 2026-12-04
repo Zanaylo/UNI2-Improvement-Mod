@@ -1749,11 +1749,9 @@ void SetHooksEnabled(bool enabled, const Hooks&... hooks)
 	(hooks.SetEnabled(enabled), ...);
 }
 
-// Tested 2026-12-04: with these hooks live during GGPO saves and rollbacks, online audio cut out all match;
-// parked online, it stopped.
-void ParkHooksWhileOnline()
+void ParkHooksOutsideTraining()
 {
-	const bool wanted = !OnlineState::IsOnline();
+	const bool wanted = GameState::IsTrainingBattle() && !OnlineState::IsOnline();
 
 	if (wanted == g_hooksEnabled)
 		return;
@@ -1763,7 +1761,7 @@ void ParkHooksWhileOnline()
 		g_serializeHitRecordHook, g_serializeObjectHook, g_serializeTrackedSlotDataHook, g_serializeStateHook,
 		g_deserializeHudOverlayHook, g_deserializePaniManagerHook, g_deserializePaniAnimeHook);
 
-	LOG("TrainingSaveStates: hooks %s", wanted ? "back on" : "parked while online");
+	LOG("TrainingSaveStates: hooks %s", wanted ? "back on" : "parked outside training");
 }
 
 bool TriggerNativeCommand(uint32_t command)
@@ -1825,7 +1823,7 @@ bool TrainingSaveStates::IsAvailable()
 void TrainingSaveStates::OnFrame()
 {
 	if (g_installed)
-		ParkHooksWhileOnline();
+		ParkHooksOutsideTraining();
 
 	if (!IsAvailable())
 		return;

@@ -310,6 +310,9 @@
     <ClCompile Include="src\Game\Audio\SoundPacks.cpp" />
     <ClCompile Include="src\Game\Audio\SoundOwners.cpp" />
     <ClCompile Include="src\Game\Audio\CharaSounds.cpp" />
+    <ClCompile Include="src\Game\Audio\PcmGain.cpp" />
+    <ClCompile Include="src\Game\Audio\SeVolume.cpp" />
+    <ClCompile Include="src\Game\Audio\SoundClip.cpp" />
     <ClCompile Include="src\Game\Files\GameArchive.cpp" />
     <ClCompile Include="src\Game\Audio\SeList.cpp" />
     <ClCompile Include="src\Game\Audio\VoiceImport.cpp" />
@@ -1080,6 +1083,9 @@
     <ClInclude Include="src\Game\Audio\SoundPacks.h" />
     <ClInclude Include="src\Game\Audio\SoundOwners.h" />
     <ClInclude Include="src\Game\Audio\CharaSounds.h" />
+    <ClInclude Include="src\Game\Audio\PcmGain.h" />
+    <ClInclude Include="src\Game\Audio\SeVolume.h" />
+    <ClInclude Include="src\Game\Audio\SoundClip.h" />
     <ClInclude Include="src\Game\Files\GameArchive.h" />
     <ClInclude Include="src\Game\Audio\SeList.h" />
     <ClInclude Include="src\Game\Audio\VoiceImport.h" />

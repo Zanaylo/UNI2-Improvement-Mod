@@ -13,12 +13,9 @@
 #include "Overlay/Widgets/UiScale.h"
 #include "Overlay/Widgets/UiText.h"
 
-#include <Windows.h>
 #include <imgui.h>
 
-#include <atomic>
 #include <cfloat>
-#include <chrono>
 #include <cmath>
 #include <condition_variable>
 #include <cstdlib>
@@ -144,53 +141,6 @@ std::deque<HttpJob> g_httpPending;
 std::deque<HttpResult> g_httpCompleted;
 bool g_httpStarted = false;
 bool g_httpStop = false;
-
-constexpr DWORD kBackgroundPollMs = 200;
-constexpr uint64_t kBackgroundStallMs = 300;
-
-std::atomic<uint64_t> g_lastFrameTick{ 0 };
-std::mutex g_bgMutex;
-std::condition_variable g_bgWake;
-bool g_bgStarted = false;
-bool g_bgStop = false;
-
-void DrainHttpResults();
-
-void BackgroundPumpWorker()
-{
-	for (;;)
-	{
-		{
-			std::unique_lock<std::mutex> lock(g_bgMutex);
-			g_bgWake.wait_for(lock, std::chrono::milliseconds(kBackgroundPollMs),
-				[] { return g_bgStop; });
-
-			if (g_bgStop)
-				return;
-		}
-
-		const uint64_t lastFrame = g_lastFrameTick.load(std::memory_order_acquire);
-		const uint64_t now = GetTickCount64();
-
-		if (lastFrame == 0 || now <= lastFrame || now - lastFrame < kBackgroundStallMs)
-			continue;
-
-		std::lock_guard<std::recursive_mutex> vmLock(g_vmMutex);
-
-		{
-			std::lock_guard<std::mutex> lock(g_bgMutex);
-
-			if (g_bgStop)
-				return;
-		}
-
-		if (g_instances.empty() || !LuaSockets::HasActive())
-			continue;
-
-		DrainHttpResults();
-		LuaSockets::Deliver();
-	}
-}
 
 void HttpWorker()
 {
@@ -406,17 +356,6 @@ void LuaHost::EnqueueHttp(Instance* owner, HttpRequest::Request request, int cal
 	g_httpWake.notify_one();
 }
 
-void LuaHost::EnsureBackgroundPump()
-{
-	std::lock_guard<std::mutex> lock(g_bgMutex);
-
-	if (g_bgStarted || g_bgStop)
-		return;
-
-	g_bgStarted = true;
-	std::thread(BackgroundPumpWorker).detach();
-}
-
 bool LuaHost::LoadAddon(const std::string& id, const std::string& name, const std::string& folder,
 	const std::string& entryScript, std::string& outError)
 {
@@ -472,7 +411,6 @@ bool LuaHost::LoadAddon(const std::string& id, const std::string& name, const st
 void LuaHost::OnFrame()
 {
 	std::lock_guard<std::recursive_mutex> vmLock(g_vmMutex);
-	g_lastFrameTick.store(GetTickCount64(), std::memory_order_release);
 	DrainHttpResults();
 	LuaSockets::Deliver();
 	LuaRml::Deliver();
@@ -757,12 +695,6 @@ void LuaHost::AcceptDrops(Instance* owner, const DropRouting::Consumer& consumer
 
 void LuaHost::Shutdown()
 {
-	{
-		std::lock_guard<std::mutex> lock(g_bgMutex);
-		g_bgStop = true;
-	}
-	g_bgWake.notify_all();
-
 	{
 		std::lock_guard<std::mutex> lock(g_httpMutex);
 		g_httpStop = true;

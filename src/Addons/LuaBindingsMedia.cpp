@@ -1,11 +1,10 @@
 #include "Addons/LuaHost.h"
 
+#include "Addons/AddonPaths.h"
 #include "Core/AsyncFileDialog.h"
 #include "Core/Formats/Base64.h"
 #include "Core/Formats/Deflate.h"
 #include "Core/SoundOutput.h"
-#include "Core/utils.h"
-#include "Game/Audio/AudioFile.h"
 #include "Game/Audio/BgmCatalog.h"
 #include "Game/Audio/BgmControl.h"
 #include "Game/Audio/BgmLibrary.h"
@@ -13,14 +12,14 @@
 #include "Game/Audio/BgmThemes.h"
 #include "Game/Audio/MusicCovers.h"
 #include "Game/Audio/MusicRefresh.h"
+#include "Game/Audio/SeVolume.h"
+#include "Game/Audio/SoundClip.h"
 #include "Game/Audio/UserMusic.h"
-#include "Game/Engine/GameOffsets.h"
 #include "Game/Files/DataArchive.h"
 #include "Overlay/Widgets/ImageCache.h"
 
 #include <imgui.h>
 
-#include <cmath>
 #include <cstdint>
 #include <cstring>
 #include <string>
@@ -31,6 +30,7 @@ namespace {
 constexpr int kDefaultImageSide = 512;
 constexpr int kDefaultDropPriority = 30;
 constexpr int kTitleBytes = 192;
+constexpr int kSoundWhyBytes = 192;
 
 ImageCache& Images()
 {
@@ -449,6 +449,12 @@ AsyncFileDialog& Dialog()
 	return dialog;
 }
 
+const LuaHost::Instance*& DialogOwner()
+{
+	static const LuaHost::Instance* owner = nullptr;
+	return owner;
+}
+
 std::string& DialogTitle()
 {
 	static std::string title;
@@ -504,6 +510,7 @@ int LuaFsOpenFile(lua_State* L)
 
 	DialogTitle() = title;
 	DialogFilter() = BuildFilter(L, description, 3);
+	DialogOwner() = LuaHost::InstanceOf(L);
 	Dialog().BeginOpen(DialogTitle().c_str(), DialogFilter().c_str());
 	lua_pushboolean(L, 1);
 	return 1;
@@ -511,11 +518,26 @@ int LuaFsOpenFile(lua_State* L)
 
 int LuaFsTakeFile(lua_State* L)
 {
-	std::string picked;
+	if (DialogOwner() != LuaHost::InstanceOf(L))
+	{
+		lua_pushboolean(L, 0);
+		return 1;
+	}
 
-	if (!Dialog().TakeResult(picked) || picked.empty())
+	std::string picked;
+	const bool took = Dialog().TakeResult(picked);
+
+	if (!took && Dialog().IsRunning())
 	{
 		lua_pushnil(L);
+		return 1;
+	}
+
+	DialogOwner() = nullptr;
+
+	if (picked.empty())
+	{
+		lua_pushboolean(L, 0);
 		return 1;
 	}
 
@@ -604,69 +626,25 @@ int LuaCodecCrc32(lua_State* L)
 	return 1;
 }
 
-float ClampUnit(double value)
+float RequestedVolume(lua_State* L, int index)
 {
-	if (value <= 0.0)
-		return 0.0f;
-
-	if (value >= 1.0)
-		return 1.0f;
-
-	return static_cast<float>(value);
+	return static_cast<float>(luaL_optnumber(L, index, SoundClip::kFullGain));
 }
 
-float ReadGameSeVolume()
+int PushPlayFailure(lua_State* L, const char* why)
 {
-	if (!IsMeasuredGameBuild())
-		return 1.0f;
-
-	uint32_t raw = 0;
-
-	if (!TryReadDword(reinterpret_cast<const void*>(RvaToAddress(GameOffsets::kSeVolume)), raw))
-		return 1.0f;
-
-	if (raw > GameOffsets::kSeVolumeFull)
-		return 1.0f;
-
-	return static_cast<float>(raw) / static_cast<float>(GameOffsets::kSeVolumeFull);
+	lua_pushboolean(L, 0);
+	lua_pushstring(L, why);
+	return 2;
 }
 
-void ScaleSamples(std::vector<short>& samples, float gain)
+int PushPlayOutcome(lua_State* L, SoundClip::Outcome outcome, const char* why, const char* undecodable)
 {
-	if (gain >= 0.999f)
-		return;
+	if (outcome == SoundClip::Outcome_NoDevice)
+		return PushPlayFailure(L, "no sound device accepted the audio");
 
-	for (short& sample : samples)
-	{
-		const float scaled = static_cast<float>(sample) * gain;
-
-		if (scaled >= 32767.0f)
-			sample = 32767;
-		else if (scaled <= -32768.0f)
-			sample = -32768;
-		else
-			sample = static_cast<short>(std::lround(scaled));
-	}
-}
-
-int PlayDecodedPcm(lua_State* L, AudioFile::Pcm& pcm, float requestedVolume)
-{
-	const float gain = ClampUnit(static_cast<double>(ReadGameSeVolume()) * static_cast<double>(requestedVolume));
-
-	if (gain <= 0.0005f)
-	{
-		lua_pushboolean(L, 1);
-		return 1;
-	}
-
-	ScaleSamples(pcm.samples, gain);
-
-	if (!SoundOutput::Play(std::move(pcm.samples), pcm.channels, pcm.rate))
-	{
-		lua_pushboolean(L, 0);
-		lua_pushstring(L, "no sound device accepted the audio");
-		return 2;
-	}
+	if (outcome == SoundClip::Outcome_Undecodable)
+		return PushPlayFailure(L, why[0] != '\0' ? why : undecodable);
 
 	lua_pushboolean(L, 1);
 	return 1;
@@ -674,48 +652,29 @@ int PlayDecodedPcm(lua_State* L, AudioFile::Pcm& pcm, float requestedVolume)
 
 int LuaSoundPlayFile(lua_State* L)
 {
-	const char* const path = luaL_checkstring(L, 1);
-	const float volume = ClampUnit(luaL_optnumber(L, 2, 1.0));
+	const LuaHost::Instance* const owner = LuaHost::InstanceOf(L);
 
-	AudioFile::Pcm pcm = {};
-	char why[192] = {};
+	if (owner == nullptr)
+		return PushPlayFailure(L, "add-on not found");
 
-	if (!AudioFile::Decode(path, pcm, why, sizeof(why)))
-	{
-		lua_pushboolean(L, 0);
-		lua_pushstring(L, why[0] != '\0' ? why : "could not decode audio file");
-		return 2;
-	}
-
-	return PlayDecodedPcm(L, pcm, volume);
+	const std::string path = AddonPaths::Resolve(owner->folder, luaL_checkstring(L, 1));
+	const float gain = SeVolume::GainFor(RequestedVolume(L, 2));
+	char why[kSoundWhyBytes] = {};
+	return PushPlayOutcome(L, SoundClip::PlayFile(path, gain, why, sizeof(why)), why, "could not decode audio file");
 }
 
 int LuaSoundPlayArchive(lua_State* L)
 {
 	const char* const folder = luaL_checkstring(L, 1);
 	const char* const file = luaL_checkstring(L, 2);
-	const float volume = ClampUnit(luaL_optnumber(L, 3, 1.0));
-
 	std::vector<uint8_t> bytes;
 
 	if (!DataArchive::Read(folder, file, bytes))
-	{
-		lua_pushboolean(L, 0);
-		lua_pushstring(L, "sound was not found in the game archive");
-		return 2;
-	}
+		return PushPlayFailure(L, "sound was not found in the game archive");
 
-	AudioFile::Pcm pcm = {};
-	char why[192] = {};
-
-	if (!AudioFile::DecodeBytes(bytes, pcm, why, sizeof(why)))
-	{
-		lua_pushboolean(L, 0);
-		lua_pushstring(L, why[0] != '\0' ? why : "could not decode game sound");
-		return 2;
-	}
-
-	return PlayDecodedPcm(L, pcm, volume);
+	const float gain = SeVolume::GainFor(RequestedVolume(L, 3));
+	char why[kSoundWhyBytes] = {};
+	return PushPlayOutcome(L, SoundClip::PlayBytes(bytes, gain, why, sizeof(why)), why, "could not decode game sound");
 }
 
 int LuaSoundStop(lua_State*)
@@ -732,7 +691,7 @@ int LuaSoundIsPlaying(lua_State* L)
 
 int LuaSoundGameVolume(lua_State* L)
 {
-	lua_pushnumber(L, static_cast<lua_Number>(ReadGameSeVolume()));
+	lua_pushnumber(L, static_cast<lua_Number>(SeVolume::Level()));
 	return 1;
 }
 

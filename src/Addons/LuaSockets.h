@@ -13,7 +13,6 @@ namespace LuaSockets
 	bool Send(const LuaHost::Instance* owner, int id, std::string text);
 	void Close(const LuaHost::Instance* owner, int id);
 
-	bool HasActive();
 	void Deliver();
 	void CloseAll();
 }
