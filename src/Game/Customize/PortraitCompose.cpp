@@ -12,6 +12,7 @@
 #include "Game/Customize/PortraitLibrary.h"
 #include "Game/Customize/PortraitPainter.h"
 #include "Game/Files/DataArchive.h"
+#include "Game/Files/GameLanguage.h"
 #include "Game/Files/ModFiles.h"
 #include "Game/Tables/CharaTables.h"
 
@@ -37,9 +38,6 @@ constexpr const char* kGaugeFolder = "grpdat\\Cockpit\\chara";
 constexpr const char* kGaugeFile = "gauge_chr%03d.dds";
 constexpr const char* kSelectFolder = "grpdat\\CSel";
 constexpr const char* kSelectFile = "csel00.pat";
-constexpr const char* kLanguageFile = "\\Save\\unist.ini";
-constexpr const char* kLanguageSection = "System";
-constexpr const char* kLanguageKey = "Language";
 constexpr const char* kLanguagePrefix = "___";
 constexpr int kFirstChara = 0;
 constexpr int kLastChara = 27;
@@ -231,11 +229,9 @@ void Recompose(int chara)
 
 std::string LanguageFolder()
 {
-	char language[64] = {};
-	Ini::GetString(kLanguageSection, kLanguageKey, "", language, sizeof(language),
-		(GetModDirectory() + kLanguageFile).c_str());
+	const std::string language = GameLanguage::Name();
 
-	return language[0] == '\0' ? std::string() : std::string(kLanguagePrefix) + language + "\\" + kSelectFolder;
+	return language.empty() ? std::string() : std::string(kLanguagePrefix) + language + "\\" + kSelectFolder;
 }
 
 bool ReadSelect(std::vector<uint8_t>& out)

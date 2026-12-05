@@ -1469,4 +1469,20 @@ namespace GameOffsets
 	constexpr uintptr_t kBlackoutEntryDone = 0x0c;
 	constexpr uintptr_t kBlackoutEntryTeam = 0x14;
 	constexpr int kBlackoutFadeSlotCount = 3;
+
+	constexpr uintptr_t kFnMissionClearedRead = 0x433890;
+	constexpr uintptr_t kFnMissionClearedWrite = 0x4338f0;
+	constexpr uintptr_t kFnMissionClearedWriteSecond = 0x4339a0;
+	constexpr uintptr_t kFnMissionTally = 0x432320;
+	constexpr uintptr_t kFnMissionCategoryCount = 0x43dc30;
+	constexpr uintptr_t kMissionManager = 0x43f4000;
+	constexpr uintptr_t kMissionManagerInfo = 0x9c8;
+	constexpr uintptr_t kMissionManagerFlagsBase = 0x1124;
+	constexpr uintptr_t kMissionInfoList = 0x4;
+	constexpr uintptr_t kMissionInfoFlags = 0xb8;
+	constexpr uintptr_t kMissionListBegin = 0x1c;
+	constexpr uintptr_t kMissionListEnd = 0x20;
+	constexpr uintptr_t kMissionItemSaveSlot = 0xa4;
+	constexpr uintptr_t kMissionFlagBlockBytes = 0x400;
+	constexpr int kMissionFlagFirstCharacter = -4;
 }

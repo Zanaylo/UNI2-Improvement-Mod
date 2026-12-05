@@ -152,10 +152,38 @@ uni2.log("Meu Add-on carregado!")
 | **Áudio (SE)** | `uni2.sound.play_file(path [, vol])` *(`.wav`, `.ogg` Vorbis, `.mp3`; caminho relativo à pasta do add-on)*, `play_archive(folder, file [, vol])`, `stop()`, `is_playing()`, `game_volume()`, `supported_formats()`. `vol` vai de 0 a 1 e soa como o volume de SE do jogo: `0.5` é o mesmo que deixar o SE em 50%. O som segue o volume de SE e o mudo do jogo, e usa o mesmo canal da prévia de vozes do IM (um corta o outro) |
 | **WebSocket** | `uni2.ws.connect(url, cb)` devolve um id (ou `nil, erro`); `cb` recebe `{ type = "open" }`, `{ type = "message", data }` e `{ type = "closed", code, reason }`. `uni2.ws.send(id, texto)`, `uni2.ws.close(id)` (depois do `close` não chega mais evento). Só `ws://` e `wss://`; o ping do servidor é respondido sozinho |
 | **RmlUi (telas em HTML/CSS)** | `uni2.rml.load(caminho)` devolve um id (caminho relativo à pasta do add-on) ou `nil, erro`; o `elemento` das funções abaixo é um id (`"nome"`) ou um seletor CSS (`"#rw-left .rw-name"`); `show(id, interativo?)`, `hide`, `is_visible`, `set_interactive(id, bool)`, `close`, `reload(id)` (relê o `.rml`/`.rcss` do disco); `on(id, elemento, evento, fn)` (`fn` recebe `{ type, target, value }`; elemento `""` = o documento); `set_text`, `set_rml`, `set_attribute`, `get_attribute`, `set_class(id, elemento, classe, ligada)`, `set_property`, `remove_property`, `get_value`, `set_value`; `load_font(caminho, família?, reserva?)`. A família `UNI2` já vem carregada. Interativo recebe mouse e teclado e mostra o cursor; o teclado só sai do jogo enquanto um campo de texto tem o foco. Exemplo real: o slide de pontos do add-on Rank Wars |
+| **Missões** | `uni2.missions.add(missão)` devolve `true` ou `nil, erro`; `remove(id)`, `clear()`, `cleared(id)`, `list()`. Veja [Missões no modo Missão do jogo](#missões-no-modo-missão-do-jogo-uni2missions) |
 | **Desenho Nativo** | `uni2.draw.fill`, `frame`, `text` |
 | **UI (ImGui)** | `uni2.ui.register_window`, `set_open`, `is_open`, `text`, `text_wrapped`, `text_muted`, `text_warn`, `text_good`, `button`, `small_button`, `checkbox`, `input_text`, `slider_int`, `collapsing_header`, `begin_tab_bar`/`end_tab_bar`, `begin_tab_item(label, selecionar)`/`end_tab_item`, `begin_child_card`, `end_child_card`, `set_tooltip`, `set_clipboard`, `image`, `draw_image`, `draw_*` |
 
 > **Referência real completa**: veja o projeto standalone do Rank Wars em [https://github.com/Zanaylo/UNI2-Rank-Wars-Addon](https://github.com/Zanaylo/UNI2-Rank-Wars-Addon).
+
+### Missões no modo Missão do jogo (`uni2.missions`)
+
+O add-on acrescenta missões de combo à lista do próprio jogo. Elas aparecem no modo Missão, no menu **Missões de add-on** do personagem. O jogo lê a lista ao entrar no modo, então uma missão nova aparece na próxima vez que o jogador entrar.
+
+```lua
+local ok, err = uni2.missions.add({
+    id = "tk_loop_01",              -- a-z, 0-9 e _, até 20 caracteres, único no seu add-on
+    character = 9,                  -- número do personagem, o mesmo de uni2.game.character
+    title = "TK loop",              -- até 64 bytes
+    explanation = "Pratique o loop.\nSegunda linha.",  -- até 256 bytes, opcional
+    recipe = { "2A", "2B", ">236_236A", "iC" },        -- passos no formato das missões do jogo
+    position = "corner",            -- opcional
+    dummy = "crouch",               -- opcional
+    gauge = "IW",                   -- opcional
+    demo = "demo/tk_loop_01mvp.dat" -- obrigatório, relativo à pasta do add-on
+})
+if not ok then uni2.warn(err) end
+```
+
+- **`recipe`**: cada passo usa as palavras e prefixos do `grpdat\tutorial\_define.txt` do jogo (`>` para derivado, `i` para Increase, `c` para counter, `C(2)` para contar hits etc.). O jogo ignoraria em silêncio um passo que não conhece. Por isso o `add` recusa a missão e diz qual passo está errado.
+- **`position`**: `center` (padrão), `corner`, `corner_back`, `close`, `mid`, `far`.
+- **`dummy`**: `stand`, `crouch`, `jump`, `counter`, `stand_counter`, `crouch_counter`, `guard`, `cpu`. Sem o campo, o boneco fica no padrão das missões de combo.
+- **`gauge`**: `EX`, `IW`, `IWE`, `CVO`, `DCVO`, `CS`, `EXCS`, iguais aos das missões do jogo. Sem o campo, a barra começa vazia.
+- **`demo`**: a demonstração da missão, no formato `mvp.dat` das missões do jogo. Sem ela o jogo volta ao menu com erro, então o `add` exige o arquivo.
+- **Progresso**: a conclusão fica em `UNI2-IM\MissionProgress.txt`, nunca no save do jogo. As conquistas e a contagem de missões do jogo continuam iguais. `cleared(id)` diz se o jogador já concluiu a missão.
+- `add` com um `id` que já existe substitui a missão. `remove(id)` tira uma, `clear()` tira todas as do add-on, `list()` devolve `{ id, character, title, cleared }` de cada uma. As missões somem quando o add-on é descarregado.
 
 ---
 

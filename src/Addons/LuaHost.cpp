@@ -7,6 +7,7 @@
 #include "Core/Config/IniStore.h"
 #include "Core/Config/Settings.h"
 #include "Core/logger.h"
+#include "Game/Missions/Missions.h"
 #include "Game/Engine/SceneWatch.h"
 #include "Overlay/Framework/DropRouter.h"
 #include "Overlay/Widgets/Cards.h"
@@ -385,6 +386,7 @@ bool LuaHost::LoadAddon(const std::string& id, const std::string& name, const st
 	RegisterMediaBindings(L);
 	RegisterSocketBindings(L);
 	RegisterRmlBindings(L);
+	RegisterMissionBindings(L);
 
 	const std::string fullPath = folder + "\\" + entryScript;
 
@@ -401,6 +403,7 @@ bool LuaHost::LoadAddon(const std::string& id, const std::string& name, const st
 		const char* const message = lua_tostring(L, -1);
 		outError = message != nullptr ? message : "failed to run script";
 		lua_close(L);
+		Missions::RemoveAddon(id);
 		return false;
 	}
 
@@ -414,6 +417,7 @@ void LuaHost::OnFrame()
 	DrainHttpResults();
 	LuaSockets::Deliver();
 	LuaRml::Deliver();
+	Missions::OnFrame();
 
 	const uint32_t scene = SceneWatch::Current();
 	const bool sceneChanged = g_hasLastScene && scene != g_lastScene;
@@ -630,6 +634,7 @@ void LuaHost::UnloadAll()
 	LuaSockets::CloseAll();
 	LuaRml::CloseAll();
 	LuaAuthTickets::CancelAll();
+	Missions::Clear();
 
 	for (std::unique_ptr<Instance>& instance : g_instances)
 	{

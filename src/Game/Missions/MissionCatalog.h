@@ -1,0 +1,52 @@
+#pragma once
+
+#include <string>
+#include <vector>
+
+class SkillWords;
+
+struct MissionSpec
+{
+	std::string addon;
+	std::string id;
+	int character = -1;
+	std::string title;
+	std::string explanation;
+	std::vector<std::string> recipe;
+	std::string position;
+	std::string dummy;
+	std::string gauge;
+	std::string demo;
+};
+
+class MissionCatalog
+{
+public:
+	static constexpr int kCharacterLimit = 39;
+	static constexpr int kFirstSlot = 0x200;
+	static constexpr int kSlotEnd = 0x3ef;
+	static constexpr int kPerCharacter = kSlotEnd - kFirstSlot;
+	static constexpr size_t kIdBytes = 20;
+	static constexpr size_t kStringIdBytes = 32;
+	static constexpr size_t kTitleBytes = 64;
+	static constexpr size_t kExplanationBytes = 256;
+	static constexpr size_t kRecipeSteps = 64;
+
+	bool Add(const MissionSpec& spec, const SkillWords& words, std::string& outError);
+	bool Remove(const std::string& addon, const std::string& id);
+	int RemoveAddon(const std::string& addon);
+
+	std::vector<const MissionSpec*> Of(int character) const;
+	std::vector<int> Characters() const;
+	const MissionSpec* Find(const std::string& addon, const std::string& id) const;
+	size_t Count() const;
+
+	static std::string StringId(int slot, const std::string& id);
+
+	static const char* PositionWord(const std::string& name);
+	static const char* DummyWord(const std::string& name);
+	static const char* GaugeWord(const std::string& name);
+
+private:
+	std::vector<MissionSpec> m_missions;
+};

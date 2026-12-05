@@ -14,6 +14,7 @@
 #include "Game/Audio/BgmPicker.h"
 #include "Game/Audio/SoundPacks.h"
 #include "Game/Audio/UserMusic.h"
+#include "Game/Missions/Missions.h"
 #include "Game/Stages/BgListOverride.h"
 #include "Hooks/GameHook.h"
 #include "Hooks/HookManager.h"
@@ -488,6 +489,7 @@ bool Rebuild()
 		BgmOverride::Layer(built);
 
 	BgmPicker::Layer(built);
+	Missions::Layer(built);
 
 	InterlockedExchange(&g_userFileCount, user.Count());
 

@@ -1564,6 +1564,8 @@ const LanguageCatalog::Entry kEntries[] = {
 	{ "%s and %s (Slot %d) are both %s.", u8"%s e %s (Slot %d) usam %s." },
 	{ "Slot %d and Slot %d use the same key (%s).", u8"Slot %d e Slot %d usam a mesma tecla (%s)." },
 	{ "%s and %s use the same modifiers.", u8"%s e %s usam os mesmos modificadores." },
+	{ "Add-on missions", u8"Missões de add-on" },
+	{ "Missions added by your add-ons.", u8"Missões adicionadas pelos seus add-ons." },
 };
 
 }
