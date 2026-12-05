@@ -17,6 +17,8 @@ struct MissionSpec
 	std::string dummy;
 	std::string gauge;
 	std::string demo;
+	std::string category;
+	std::string categoryExplanation;
 };
 
 class MissionCatalog
@@ -31,6 +33,13 @@ public:
 	static constexpr size_t kTitleBytes = 64;
 	static constexpr size_t kExplanationBytes = 256;
 	static constexpr size_t kRecipeSteps = 64;
+	static constexpr int kCategoryLimit = 8;
+
+	struct Category
+	{
+		std::string name;
+		std::string explanation;
+	};
 
 	bool Add(const MissionSpec& spec, const SkillWords& words, std::string& outError);
 	bool Remove(const std::string& addon, const std::string& id);
@@ -38,6 +47,7 @@ public:
 
 	std::vector<const MissionSpec*> Of(int character) const;
 	std::vector<int> Characters() const;
+	std::vector<Category> Categories(int character) const;
 	const MissionSpec* Find(const std::string& addon, const std::string& id) const;
 	size_t Count() const;
 
@@ -48,5 +58,7 @@ public:
 	static const char* GaugeWord(const std::string& name);
 
 private:
+	int CategoriesWith(const MissionSpec& spec) const;
+
 	std::vector<MissionSpec> m_missions;
 };

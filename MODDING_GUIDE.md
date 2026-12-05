@@ -172,6 +172,8 @@ local ok, err = uni2.missions.add({
     position = "corner",            -- opcional
     dummy = "crouch",               -- opcional
     gauge = "IW",                   -- opcional
+    category = "IW loops",          -- opcional, até 64 bytes
+    category_explanation = "Loops com IW.",  -- opcional, até 256 bytes
     demo = "demo/tk_loop_01mvp.dat" -- obrigatório, relativo à pasta do add-on
 })
 if not ok then uni2.warn(err) end
@@ -181,9 +183,11 @@ if not ok then uni2.warn(err) end
 - **`position`**: `center` (padrão), `corner`, `corner_back`, `close`, `mid`, `far`.
 - **`dummy`**: `stand`, `crouch`, `jump`, `counter`, `stand_counter`, `crouch_counter`, `guard`, `cpu`. Sem o campo, o boneco fica no padrão das missões de combo.
 - **`gauge`**: `EX`, `IW`, `IWE`, `CVO`, `DCVO`, `CS`, `EXCS`, iguais aos das missões do jogo. Sem o campo, a barra começa vazia.
+- **`category`**: o nome da linha do menu onde a missão aparece. Missões com o mesmo nome ficam juntas, mesmo vindo de add-ons diferentes. Sem o campo, a missão vai para **Missões de add-on**. Cada personagem aceita até 8 categorias de add-on; a 9ª é recusada pelo `add`.
+- **`category_explanation`**: o texto de ajuda da categoria, mostrado embaixo quando ela é escolhida. Vale o primeiro preenchido entre as missões da categoria; sem nenhum, aparece o texto padrão.
 - **`demo`**: a demonstração da missão, no formato `mvp.dat` das missões do jogo. Sem ela o jogo volta ao menu com erro, então o `add` exige o arquivo.
 - **Progresso**: a conclusão fica em `UNI2-IM\MissionProgress.txt`, nunca no save do jogo. As conquistas e a contagem de missões do jogo continuam iguais. `cleared(id)` diz se o jogador já concluiu a missão.
-- `add` com um `id` que já existe substitui a missão. `remove(id)` tira uma, `clear()` tira todas as do add-on, `list()` devolve `{ id, character, title, cleared }` de cada uma. As missões somem quando o add-on é descarregado.
+- `add` com um `id` que já existe substitui a missão. `remove(id)` tira uma, `clear()` tira todas as do add-on, `list()` devolve `{ id, character, title, category, cleared }` de cada uma. As missões somem quando o add-on é descarregado.
 
 ---
 

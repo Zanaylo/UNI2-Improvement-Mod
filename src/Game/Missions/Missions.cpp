@@ -126,28 +126,65 @@ std::string MenuText(const char* english, unsigned int codePage)
 	return english;
 }
 
-std::vector<std::vector<MissionSpec>> Snapshot(std::vector<int>& outCharacters)
+struct CharacterMissions
 {
-	std::vector<std::vector<MissionSpec>> out;
+	int character = 0;
+	std::vector<MissionSpec> missions;
+	std::vector<MissionCatalog::Category> categories;
+};
+
+std::vector<CharacterMissions> Snapshot()
+{
+	std::vector<CharacterMissions> out;
 
 	AcquireSRWLockShared(&g_lock);
-	outCharacters = g_catalog.Characters();
 
-	for (const int character : outCharacters)
+	for (const int character : g_catalog.Characters())
 	{
-		std::vector<MissionSpec> missions;
+		CharacterMissions served;
+		served.character = character;
+		served.categories = g_catalog.Categories(character);
 
 		for (const MissionSpec* mission : g_catalog.Of(character))
-			missions.push_back(*mission);
+			served.missions.push_back(*mission);
 
-		out.push_back(std::move(missions));
+		out.push_back(std::move(served));
 	}
 
 	ReleaseSRWLockShared(&g_lock);
 	return out;
 }
 
-MissionScript::Entry EntryFor(const MissionSpec& spec, int slot, unsigned int codePage)
+int MenuIndex(const std::vector<MissionCatalog::Category>& categories, const std::string& name)
+{
+	for (size_t i = 0; i < categories.size(); ++i)
+	{
+		if (categories[i].name == name)
+			return static_cast<int>(i);
+	}
+
+	return 0;
+}
+
+std::vector<MissionScript::Menu> MenusFor(const std::vector<MissionCatalog::Category>& categories,
+	unsigned int codePage)
+{
+	std::vector<MissionScript::Menu> menus;
+
+	for (const MissionCatalog::Category& category : categories)
+	{
+		MissionScript::Menu menu;
+		menu.title = category.name.empty() ? MenuText(kMenuTitle, codePage) : ForGame(category.name, codePage);
+		menu.explanation = category.explanation.empty()
+			? MenuText(kMenuExplanation, codePage)
+			: ForGame(category.explanation, codePage);
+		menus.push_back(std::move(menu));
+	}
+
+	return menus;
+}
+
+MissionScript::Entry EntryFor(const MissionSpec& spec, int slot, int menu, unsigned int codePage)
 {
 	MissionScript::Entry entry;
 	entry.title = ForGame(spec.title, codePage);
@@ -157,25 +194,29 @@ MissionScript::Entry EntryFor(const MissionSpec& spec, int slot, unsigned int co
 	entry.dummy = MissionCatalog::DummyWord(spec.dummy);
 	entry.gauge = MissionCatalog::GaugeWord(spec.gauge);
 	entry.slot = slot;
+	entry.menu = menu;
 	entry.recipe = spec.recipe;
 	return entry;
 }
 
-bool ServeCharacter(int character, const std::vector<MissionSpec>& missions, unsigned int codePage,
-	FileIndex& into, MissionSlots& served)
+bool ServeCharacter(const CharacterMissions& source, unsigned int codePage, FileIndex& into, MissionSlots& served)
 {
+	const int character = source.character;
+	const std::vector<MissionSpec>& missions = source.missions;
 	const std::string folder = Formatted(kCharacterFolder, character);
 	const std::string base = ReadGameText(Formatted(kUserInfo, character), folder.c_str(), kInfoFile);
 
 	std::vector<MissionScript::Entry> entries;
 
 	for (size_t i = 0; i < missions.size(); ++i)
-		entries.push_back(EntryFor(missions[i], MissionCatalog::kFirstSlot + static_cast<int>(i), codePage));
+	{
+		entries.push_back(EntryFor(missions[i], MissionCatalog::kFirstSlot + static_cast<int>(i),
+			MenuIndex(source.categories, missions[i].category), codePage));
+	}
 
 	std::string composed;
 
-	if (base.empty() || !MissionScript::Compose(base, entries, MenuText(kMenuTitle, codePage),
-		MenuText(kMenuExplanation, codePage), composed))
+	if (base.empty() || !MissionScript::Compose(base, entries, MenusFor(source.categories, codePage), composed))
 	{
 		LOG("Missions: character %d has no mission list this add-on mission can join", character);
 		return false;
@@ -328,8 +369,7 @@ bool Missions::StoreAt(int character, int slot, uint8_t value)
 
 void Missions::Layer(FileIndex& into)
 {
-	std::vector<int> characters;
-	const std::vector<std::vector<MissionSpec>> missions = Snapshot(characters);
+	const std::vector<CharacterMissions> characters = Snapshot();
 	const unsigned int codePage = GameLanguage::CodePage();
 
 	if (!characters.empty())
@@ -338,8 +378,8 @@ void Missions::Layer(FileIndex& into)
 	MissionSlots served;
 	int servedCharacters = 0;
 
-	for (size_t i = 0; i < characters.size(); ++i)
-		servedCharacters += ServeCharacter(characters[i], missions[i], codePage, into, served) ? 1 : 0;
+	for (const CharacterMissions& character : characters)
+		servedCharacters += ServeCharacter(character, codePage, into, served) ? 1 : 0;
 
 	const int servedMissions = served.Count();
 

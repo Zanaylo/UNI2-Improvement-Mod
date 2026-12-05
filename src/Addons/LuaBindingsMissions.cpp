@@ -66,6 +66,8 @@ MissionSpec SpecFrom(lua_State* L, const LuaHost::Instance& owner)
 	spec.position = StringField(L, "position");
 	spec.dummy = StringField(L, "dummy");
 	spec.gauge = StringField(L, "gauge");
+	spec.category = StringField(L, "category");
+	spec.categoryExplanation = StringField(L, "category_explanation");
 
 	const std::string demo = StringField(L, "demo");
 	spec.demo = demo.empty() ? demo : AddonPaths::Resolve(owner.folder, demo);
@@ -122,13 +124,15 @@ int LuaMissionsList(lua_State* L)
 	for (size_t i = 0; i < missions.size(); ++i)
 	{
 		const MissionSpec& mission = missions[i];
-		lua_createtable(L, 0, 4);
+		lua_createtable(L, 0, 5);
 		lua_pushstring(L, mission.id.c_str());
 		lua_setfield(L, -2, "id");
 		lua_pushinteger(L, mission.character);
 		lua_setfield(L, -2, "character");
 		lua_pushstring(L, mission.title.c_str());
 		lua_setfield(L, -2, "title");
+		lua_pushstring(L, mission.category.c_str());
+		lua_setfield(L, -2, "category");
 		lua_pushboolean(L, Missions::Cleared(mission.addon, mission.id) != 0 ? 1 : 0);
 		lua_setfield(L, -2, "cleared");
 		lua_rawseti(L, -2, static_cast<lua_Integer>(i + 1));

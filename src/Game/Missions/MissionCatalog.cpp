@@ -86,7 +86,32 @@ bool ValidText(const MissionSpec& spec, std::string& outError)
 			+ std::to_string(MissionCatalog::kExplanationBytes) + " bytes");
 	}
 
+	if (spec.category.size() > MissionCatalog::kTitleBytes)
+		return Reject(outError, "the category must have up to " + std::to_string(MissionCatalog::kTitleBytes) + " bytes");
+
+	if (spec.categoryExplanation.size() > MissionCatalog::kExplanationBytes)
+	{
+		return Reject(outError, "the category_explanation must have up to "
+			+ std::to_string(MissionCatalog::kExplanationBytes) + " bytes");
+	}
+
 	return true;
+}
+
+bool SameMission(const MissionSpec& left, const MissionSpec& right)
+{
+	return left.addon == right.addon && left.id == right.id;
+}
+
+bool HasCategory(const std::vector<MissionCatalog::Category>& categories, const std::string& name)
+{
+	for (const MissionCatalog::Category& category : categories)
+	{
+		if (category.name == name)
+			return true;
+	}
+
+	return false;
 }
 
 bool ValidRecipe(const MissionSpec& spec, const SkillWords& words, std::string& outError)
@@ -145,9 +170,15 @@ bool MissionCatalog::Add(const MissionSpec& spec, const SkillWords& words, std::
 	if (!Valid(spec, words, outError))
 		return false;
 
+	if (CategoriesWith(spec) > kCategoryLimit)
+	{
+		return Reject(outError, "this character already has " + std::to_string(kCategoryLimit)
+			+ " add-on mission categories");
+	}
+
 	for (MissionSpec& existing : m_missions)
 	{
-		if (existing.addon != spec.addon || existing.id != spec.id)
+		if (!SameMission(existing, spec))
 			continue;
 
 		existing = spec;
@@ -198,6 +229,45 @@ std::vector<const MissionSpec*> MissionCatalog::Of(int character) const
 	}
 
 	return out;
+}
+
+std::vector<MissionCatalog::Category> MissionCatalog::Categories(int character) const
+{
+	std::vector<Category> out;
+
+	for (const MissionSpec* mission : Of(character))
+	{
+		auto found = out.begin();
+
+		while (found != out.end() && found->name != mission->category)
+			++found;
+
+		if (found == out.end())
+		{
+			out.push_back({ mission->category, mission->categoryExplanation });
+			continue;
+		}
+
+		if (found->explanation.empty())
+			found->explanation = mission->categoryExplanation;
+	}
+
+	return out;
+}
+
+int MissionCatalog::CategoriesWith(const MissionSpec& spec) const
+{
+	std::vector<Category> categories = { { spec.category, std::string() } };
+
+	for (const MissionSpec& mission : m_missions)
+	{
+		if (mission.character != spec.character || SameMission(mission, spec) || HasCategory(categories, mission.category))
+			continue;
+
+		categories.push_back({ mission.category, std::string() });
+	}
+
+	return static_cast<int>(categories.size());
 }
 
 std::vector<int> MissionCatalog::Characters() const

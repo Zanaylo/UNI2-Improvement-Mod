@@ -72,18 +72,50 @@ std::string EntryText(const MissionScript::Entry& entry, const std::string& newl
 		+ " skill={ recipe=" + Recipe(entry.recipe) + " } } );" + newline + "}" + newline;
 }
 
-std::string Trailer(const std::string& menuTitle, const std::string& menuExplanation, const std::string& newline)
+std::string CategoryOf(int menu)
 {
-	const std::string category = std::to_string(MissionScript::kCategory);
+	return std::to_string(MissionScript::kFirstCategory + menu);
+}
 
+std::string Categories(const std::vector<MissionScript::Entry>& entries)
+{
+	std::string out = "[";
+
+	for (size_t i = 0; i < entries.size(); ++i)
+	{
+		if (i > 0)
+			out += ",";
+
+		out += CategoryOf(entries[i].menu);
+	}
+
+	return out + "]";
+}
+
+std::string MenuText(const std::vector<MissionScript::Menu>& menus, const std::string& newline)
+{
+	std::string out;
+
+	for (size_t i = 0; i < menus.size(); ++i)
+	{
+		out += "Table.menu.append( { title=" + Quoted(menus[i].title) + ", category="
+			+ CategoryOf(static_cast<int>(i)) + ", explanation=" + Quoted(menus[i].explanation) + " } );" + newline
+			+ "Table.menucount++;" + newline;
+	}
+
+	return out;
+}
+
+std::string Trailer(const std::vector<MissionScript::Entry>& entries, const std::vector<MissionScript::Menu>& menus,
+	const std::string& newline)
+{
 	return newline
+		+ "local imCategories = " + Categories(entries) + ";" + newline
 		+ "for( local i = imNativeCount; i < Table.listcount; i++ )" + newline
 		+ "{" + newline
-		+ "\tTable.list[i].category = " + category + ";" + newline
+		+ "\tTable.list[i].category = imCategories[i - imNativeCount];" + newline
 		+ "}" + newline
-		+ "Table.menu.append( { title=" + Quoted(menuTitle) + ", category=" + category
-		+ ", explanation=" + Quoted(menuExplanation) + " } );" + newline
-		+ "Table.menucount++;" + newline;
+		+ MenuText(menus, newline);
 }
 
 size_t LineStart(const std::string& text, size_t at)
@@ -94,8 +126,8 @@ size_t LineStart(const std::string& text, size_t at)
 
 }
 
-bool MissionScript::Compose(const std::string& base, const std::vector<Entry>& entries, const std::string& menuTitle,
-	const std::string& menuExplanation, std::string& out)
+bool MissionScript::Compose(const std::string& base, const std::vector<Entry>& entries, const std::vector<Menu>& menus,
+	std::string& out)
 {
 	const size_t call = base.find(kListCall);
 
@@ -115,6 +147,6 @@ bool MissionScript::Compose(const std::string& base, const std::vector<Entry>& e
 	if (!composed.empty() && composed.back() != '\n')
 		composed += newline;
 
-	out = composed + Trailer(menuTitle, menuExplanation, newline);
+	out = composed + Trailer(entries, menus, newline);
 	return true;
 }
