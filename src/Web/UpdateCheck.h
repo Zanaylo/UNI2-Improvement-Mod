@@ -2,10 +2,21 @@
 
 #include "Web/GitHubRelease.h"
 
+#include <string>
 #include <vector>
 
 namespace UpdateCheck
 {
+	struct State
+	{
+		bool enabled = false;
+		bool checking = false;
+		bool answered = false;
+		bool newer = false;
+		std::string latest;
+		std::string page;
+	};
+
 	void Start();
 
 	void Refresh();
@@ -28,4 +39,6 @@ namespace UpdateCheck
 
 	void SkipLatest();
 	bool IsLatestSkipped();
+
+	State Snapshot();
 }

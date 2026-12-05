@@ -245,3 +245,17 @@ bool UpdateCheck::IsLatestSkipped()
 {
 	return g_skipped.load();
 }
+
+UpdateCheck::State UpdateCheck::Snapshot()
+{
+	State state;
+	state.enabled = g_modVals.checkForUpdates;
+	state.checking = g_checking.load();
+	state.answered = g_answered.load();
+	state.newer = g_newer.load();
+
+	std::lock_guard<std::mutex> guard(g_lock);
+	state.latest = g_version;
+	state.page = g_page;
+	return state;
+}

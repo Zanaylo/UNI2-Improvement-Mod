@@ -27,6 +27,7 @@
 #include "Overlay/Hud/NotificationBar.h"
 #include "Overlay/Hud/Toast.h"
 #include "Palette/PaletteControl.h"
+#include "Web/UpdateCheck.h"
 
 #include <Windows.h>
 
@@ -146,6 +147,33 @@ int LuaClock(lua_State* L)
 int LuaVersion(lua_State* L)
 {
 	lua_pushstring(L, UNI2_IM_VERSION);
+	return 1;
+}
+
+void SetStringField(lua_State* L, const char* key, const char* value)
+{
+	lua_pushstring(L, value);
+	lua_setfield(L, -2, key);
+}
+
+void SetBoolField(lua_State* L, const char* key, bool value)
+{
+	lua_pushboolean(L, value ? 1 : 0);
+	lua_setfield(L, -2, key);
+}
+
+int LuaImUpdate(lua_State* L)
+{
+	const UpdateCheck::State state = UpdateCheck::Snapshot();
+
+	lua_createtable(L, 0, 7);
+	SetStringField(L, "current", UNI2_IM_VERSION);
+	SetBoolField(L, "enabled", state.enabled);
+	SetBoolField(L, "checking", state.checking);
+	SetBoolField(L, "answered", state.answered);
+	SetBoolField(L, "newer", state.newer);
+	SetStringField(L, "latest", state.latest.c_str());
+	SetStringField(L, "url", state.page.c_str());
 	return 1;
 }
 
@@ -1298,6 +1326,7 @@ void LuaHost::RegisterCoreBindings(lua_State* L)
 		{ "clock", LuaClock },
 		{ "version", LuaVersion },
 		{ "language", LuaLanguage },
+		{ "im_update", LuaImUpdate },
 		{ "tr", LuaTr },
 		{ "toast", LuaToast },
 		{ "notify", LuaNotify },

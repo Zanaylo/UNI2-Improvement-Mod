@@ -140,7 +140,7 @@ uni2.log("Meu Add-on carregado!")
 
 | Namespace | Funções principais |
 |-----------|--------------------|
-| **Core** | `uni2.log(msg)`, `uni2.warn(msg)`, `uni2.error(msg)`, `uni2.time()`, `uni2.clock()`, `uni2.version()`, `uni2.language()`, `uni2.tr(text)`, `uni2.toast(kind, title, text)`, `uni2.notify(text)` |
+| **Core** | `uni2.log(msg)`, `uni2.warn(msg)`, `uni2.error(msg)`, `uni2.time()`, `uni2.clock()`, `uni2.version()`, `uni2.language()`, `uni2.tr(text)`, `uni2.toast(kind, title, text)`, `uni2.notify(text)`, `uni2.im_update()`. O `im_update` devolve o resultado da verificação de atualização do IM: `{ current, enabled, checking, answered, newer, latest, url }`. Ele não consulta nada sozinho: com `enabled = false` (o jogador desligou a verificação) o add-on decide se consulta por conta própria; `answered` sem `latest` quer dizer que a verificação falhou |
 | **Eventos** | `uni2.on("frame" \| "hud" \| "game_started" \| "game_ended" \| "shutdown", fn)` |
 | **Config** | `uni2.config.get_string`, `get_int`, `set_string`, `set_int`, `command_line` |
 | **Arquivos** | `uni2.fs.read`, `write`, `exists`, `mkdir`, `addon_dir`, `mod_root`; `open_file(título, descrição, { "wav", "ogg" })` abre o seletor do Windows sem travar o jogo (devolve `false` se outro seletor já estiver aberto); `take_file()` devolve o caminho escolhido, `nil` enquanto o seletor está aberto e `false` quando ele foi cancelado ou não é seu |
