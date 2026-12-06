@@ -196,6 +196,7 @@ MissionScript::Entry EntryFor(const MissionSpec& spec, int slot, int menu, unsig
 	entry.slot = slot;
 	entry.menu = menu;
 	entry.recipe = spec.recipe;
+	entry.overrides = spec.overrides;
 	return entry;
 }
 

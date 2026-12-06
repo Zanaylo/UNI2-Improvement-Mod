@@ -582,6 +582,32 @@ int LuaGameCharacterName(lua_State* L)
 	return 1;
 }
 
+// { { command, notation }, ... } of a character's named moves, by command.
+int LuaGameMoves(lua_State* L)
+{
+	constexpr unsigned int kCommandLimit = 4096;
+	const int chara = static_cast<int>(luaL_checkinteger(L, 1));
+	lua_newtable(L);
+	lua_Integer index = 0;
+
+	for (unsigned int command = 0; command < kCommandLimit; ++command)
+	{
+		const char* const notation = CharaTables::MoveName(chara, command);
+
+		if (notation == nullptr || notation[0] == '\0')
+			continue;
+
+		lua_createtable(L, 0, 2);
+		lua_pushinteger(L, command);
+		lua_setfield(L, -2, "command");
+		lua_pushstring(L, notation);
+		lua_setfield(L, -2, "notation");
+		lua_rawseti(L, -2, ++index);
+	}
+
+	return 1;
+}
+
 int LuaGameClaimPad(lua_State* L)
 {
 	lua_pushinteger(L, RoomAutomation::ClaimNetworkPad());
@@ -1379,6 +1405,7 @@ void LuaHost::RegisterCoreBindings(lua_State* L)
 		{ "local_side", LuaGameLocalSide },
 		{ "character", LuaGameCharacter },
 		{ "character_name", LuaGameCharacterName },
+		{ "moves", LuaGameMoves },
 		{ "claim_pad", LuaGameClaimPad },
 		{ "request_scene", LuaGameRequestScene },
 		{ "enter_network", LuaGameEnterNetwork },

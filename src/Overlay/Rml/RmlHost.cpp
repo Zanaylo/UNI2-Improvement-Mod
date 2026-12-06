@@ -18,9 +18,11 @@
 
 #include <d3d9.h>
 
+#include <atomic>
 #include <cstdio>
 #include <fstream>
 #include <iterator>
+#include <mutex>
 #include <vector>
 
 namespace {
@@ -301,10 +303,81 @@ void LeaveWithMouse()
 	g_mouseAway = true;
 }
 
+// RmlUi is not thread-safe: window messages arrive on the pump thread while the game thread edits
+// documents (a mouse move during set_rml crashed in AddChildrenToStackingContext). The pump thread
+// only queues them and answers from the last game-thread pass; OnRender replays them before Update.
+constexpr UINT kQueuedLeave = WM_APP + 0x3f1;
+constexpr UINT kQueuedReleaseText = WM_APP + 0x3f2;
+
+struct QueuedMessage
+{
+	HWND window;
+	UINT message;
+	WPARAM wParam;
+	LPARAM lParam;
+};
+
+std::mutex g_queueMutex;
+std::vector<QueuedMessage> g_queue;
+std::vector<QueuedMessage> g_draining;
+std::atomic<bool> g_cachedWantsInput{ false };
+std::atomic<bool> g_cachedWantsText{ false };
+std::atomic<bool> g_cachedOverDocument{ false };
+
+void Queue(HWND window, UINT message, WPARAM wParam, LPARAM lParam)
+{
+	std::lock_guard<std::mutex> lock(g_queueMutex);
+	g_queue.push_back({ window, message, wParam, lParam });
+}
+
+void DrainQueue()
+{
+	{
+		std::lock_guard<std::mutex> lock(g_queueMutex);
+		g_draining.swap(g_queue);
+	}
+
+	for (const QueuedMessage& queued : g_draining)
+	{
+		if (queued.message == kQueuedLeave)
+		{
+			LeaveWithMouse();
+			continue;
+		}
+
+		if (queued.message == kQueuedReleaseText)
+		{
+			ReleaseTextFocus();
+			continue;
+		}
+
+		if (WindowMessages::IsMouseMessage(queued.message) || queued.message == WM_MOUSELEAVE)
+			g_mouseAway = queued.message == WM_MOUSELEAVE;
+
+		RmlInput::Forward(g_context, queued.window, queued.message, queued.wParam, queued.lParam);
+	}
+
+	g_draining.clear();
+}
+
+void RefreshCachedState()
+{
+	const bool wants = RmlHost::WantsInput();
+	g_cachedWantsInput = wants;
+	g_cachedWantsText = wants && TextFocus() != nullptr;
+	g_cachedOverDocument = wants && g_context->IsMouseInteracting();
+}
+
 }
 
 void RmlHost::OnRender(IDirect3DDevice9* device)
 {
+	if (g_context != nullptr)
+	{
+		DrainQueue();
+		RefreshCachedState();
+	}
+
 	if (!AnyVisibleDocument([](const Rml::ElementDocument*) { return true; }))
 		return;
 
@@ -330,6 +403,8 @@ void RmlHost::OnRender(IDirect3DDevice9* device)
 
 		device->EndScene();
 	}
+
+	RefreshCachedState();
 
 	LARGE_INTEGER end = {};
 	QueryPerformanceCounter(&end);
@@ -370,37 +445,34 @@ bool RmlHost::HandleMessage(HWND window, UINT message, WPARAM wParam, LPARAM bac
 	if (!mouse && !WindowMessages::IsKeyboardMessage(message))
 		return false;
 
-	if (!WantsInput())
+	if (g_context == nullptr || !g_cachedWantsInput)
 		return false;
 
 	if (mouse && overlayHasMouse)
 	{
-		LeaveWithMouse();
+		Queue(window, kQueuedLeave, 0, 0);
 
 		if (WindowMessages::IsButtonDown(message))
-			ReleaseTextFocus();
+			Queue(window, kQueuedReleaseText, 0, 0);
 
 		return false;
 	}
 
-	if (message == WM_KEYDOWN && wParam == VK_ESCAPE && WantsTextInput())
+	if (message == WM_KEYDOWN && wParam == VK_ESCAPE && g_cachedWantsText)
 	{
-		ReleaseTextFocus();
+		Queue(window, kQueuedReleaseText, 0, 0);
 		return true;
 	}
 
-	if (mouse)
-		g_mouseAway = message == WM_MOUSELEAVE;
-
-	RmlInput::Forward(g_context, window, message, wParam, backBufferLParam);
+	Queue(window, message, wParam, backBufferLParam);
 
 	if (!mouse)
-		return WantsTextInput();
+		return g_cachedWantsText;
 
-	const bool overDocument = g_context->IsMouseInteracting();
+	const bool overDocument = g_cachedOverDocument;
 
 	if (!overDocument && WindowMessages::IsButtonDown(message))
-		ReleaseTextFocus();
+		Queue(window, kQueuedReleaseText, 0, 0);
 
 	return overDocument;
 }

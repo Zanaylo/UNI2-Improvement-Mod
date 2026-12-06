@@ -196,6 +196,9 @@
     <Filter Include="Training">
       <UniqueIdentifier>{e0ad314c-b345-1fb7-a5ed-68bb70aa22ab}</UniqueIdentifier>
     </Filter>
+    <Filter Include="Training\Combo">
+      <UniqueIdentifier>{fe1ef212-8d89-c81d-a38f-84cb869c33ad}</UniqueIdentifier>
+    </Filter>
     <Filter Include="Training\Dummy">
       <UniqueIdentifier>{165cc816-7bf8-daff-ed89-9e6346522e63}</UniqueIdentifier>
     </Filter>
@@ -1586,6 +1589,12 @@
     </ClCompile>
     <ClCompile Include="src\Addons\LuaBindingsRml.cpp">
       <Filter>Addons</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Addons\LuaBindingsTraining.cpp">
+      <Filter>Addons</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Training\Combo\ComboRunner.cpp">
+      <Filter>Training\Combo</Filter>
     </ClCompile>
     <ClCompile Include="depends\rmlui\Backends\RmlUi_Platform_Win32.cpp">
       <Filter>depends\rmlui\Backends</Filter>
@@ -4480,6 +4489,9 @@
     </ClInclude>
     <ClInclude Include="src\Training\Dummy\PlayerControl.h">
       <Filter>Training\Dummy</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Training\Combo\ComboRunner.h">
+      <Filter>Training\Combo</Filter>
     </ClInclude>
     <ClInclude Include="src\Training\Dummy\InputFrame.h">
       <Filter>Training\Dummy</Filter>
