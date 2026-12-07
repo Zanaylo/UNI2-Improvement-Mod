@@ -6,6 +6,7 @@
 #include "Addons/LuaSockets.h"
 #include "Core/Config/IniStore.h"
 #include "Core/Config/Settings.h"
+#include "Core/Input/KeyboardCapture.h"
 #include "Core/logger.h"
 #include "Game/Missions/Missions.h"
 #include "Game/Engine/SceneWatch.h"
@@ -13,6 +14,7 @@
 #include "Overlay/Widgets/Cards.h"
 #include "Overlay/Widgets/UiScale.h"
 #include "Overlay/Widgets/UiText.h"
+#include "Training/Dummy/PlayerControl.h"
 
 #include <imgui.h>
 
@@ -387,6 +389,7 @@ bool LuaHost::LoadAddon(const std::string& id, const std::string& name, const st
 	RegisterSocketBindings(L);
 	RegisterRmlBindings(L);
 	RegisterMissionBindings(L);
+	RegisterTrainingBindings(L);
 
 	const std::string fullPath = folder + "\\" + entryScript;
 
@@ -633,6 +636,8 @@ void LuaHost::UnloadAll()
 
 	LuaSockets::CloseAll();
 	LuaRml::CloseAll();
+	KeyboardCapture::SetModalScreen(false);
+	PlayerControl::SetPadBlocked(false);
 	LuaAuthTickets::CancelAll();
 	Missions::Clear();
 

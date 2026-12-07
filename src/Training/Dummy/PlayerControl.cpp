@@ -13,6 +13,7 @@
 #include <MinHook.h>
 #include <Windows.h>
 
+#include <atomic>
 #include <cstdio>
 #include <cstring>
 
@@ -96,6 +97,9 @@ bool SetPadSlot(int player, uint32_t slot)
 }
 
 int g_buttonByte[4] = { 3, 2, 0, 1 };
+
+uint8_t g_padLever[2] = { 0, 0 };
+std::atomic<bool> g_padBlocked{ false };
 
 void WriteStruct(void* out, uint8_t lever, uint8_t buttons)
 {
@@ -361,6 +365,11 @@ bool PlayerControl::Initialize()
 
 	LOG("player control: hooked the pad fetch at 0x%p", target);
 	return true;
+}
+
+uint8_t PlayerControl::PadLever(int player)
+{
+	return player >= 0 && player <= 1 ? g_padLever[player] : 0;
 }
 
 bool PlayerControl::ReadInput(int player, Input& out)
@@ -684,31 +693,47 @@ void DriveFetched(void* out, int player)
 	}
 }
 
-}
-
-void PlayerControl::OnPadFetched(void* out, int player)
+void FetchedForPlayer(void* out, int player)
 {
-	if (out == nullptr || player < 0 || player > 1 || !GameState::AllowsTrainingTools())
+	if (g_padBlocked.load(std::memory_order_relaxed))
+	{
+		WriteStruct(out, 0, 0);
+		return;
+	}
+
+	if (!GameState::AllowsTrainingTools())
 		return;
 
 	if (g_calibrating)
 	{
-		if (player != GetHomeSide())
+		if (player != PlayerControl::GetHomeSide())
 			return;
 
-		uint8_t* const bytes = static_cast<uint8_t*>(out);
-
-		bytes[0x04] = 0;
-		for (int i = 0; i < 12; ++i)
-			bytes[0x08 + i] = 0;
+		WriteStruct(out, 0, 0);
 
 		if (g_calibratePhase == 0)
-			bytes[0x08 + g_calibrateByte] = 1;
+			static_cast<uint8_t*>(out)[0x08 + g_calibrateByte] = 1;
 
 		return;
 	}
 
 	DriveFetched(out, player);
+}
+
+}
+
+void PlayerControl::SetPadBlocked(bool blocked)
+{
+	g_padBlocked.store(blocked, std::memory_order_relaxed);
+}
+
+void PlayerControl::OnPadFetched(void* out, int player)
+{
+	if (out == nullptr || player < 0 || player > 1)
+		return;
+
+	FetchedForPlayer(out, player);
+	g_padLever[player] = static_cast<const uint8_t*>(out)[0x04];
 }
 
 const char* PlayerControl::GetStatus()

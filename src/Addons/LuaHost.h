@@ -79,6 +79,7 @@ namespace LuaHost
 	void RegisterSocketBindings(lua_State* state);
 	void RegisterRmlBindings(lua_State* state);
 	void RegisterMissionBindings(lua_State* state);
+	void RegisterTrainingBindings(lua_State* state);
 
 	void AcceptDrops(Instance* owner, const DropRouting::Consumer& consumer);
 	void MediaBeginFrame(bool anyWindowOpen);

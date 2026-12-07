@@ -588,6 +588,8 @@
     <ClCompile Include="src\Addons\AddonPaths.cpp" />
     <ClCompile Include="src\Addons\LuaRml.cpp" />
     <ClCompile Include="src\Addons\LuaBindingsRml.cpp" />
+    <ClCompile Include="src\Addons\LuaBindingsTraining.cpp" />
+    <ClCompile Include="src\Training\Combo\ComboRunner.cpp" />
     <ClCompile Include="depends\rmlui\Backends\RmlUi_Platform_Win32.cpp">
       <DisableSpecificWarnings>4005;%(DisableSpecificWarnings)</DisableSpecificWarnings>
     </ClCompile>
@@ -1539,6 +1541,7 @@
     <ClInclude Include="src\Overlay\Windows\UpdateNotifierWindow.h" />
     <ClInclude Include="src\Web\UpdateCheck.h" />
     <ClInclude Include="src\Training\Dummy\PlayerControl.h" />
+    <ClInclude Include="src\Training\Combo\ComboRunner.h" />
     <ClInclude Include="src\Training\Dummy\InputFrame.h" />
     <ClInclude Include="src\Training\Meter\InputLagMeter.h" />
     <ClInclude Include="src\Overlay\Windows\PaletteEditorWindow.h" />

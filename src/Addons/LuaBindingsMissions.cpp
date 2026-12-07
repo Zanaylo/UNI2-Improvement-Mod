@@ -69,6 +69,23 @@ MissionSpec SpecFrom(lua_State* L, const LuaHost::Instance& owner)
 	spec.category = StringField(L, "category");
 	spec.categoryExplanation = StringField(L, "category_explanation");
 
+	lua_getfield(L, kSpecArgument, "overrides");
+
+	if (lua_istable(L, -1))
+	{
+		for (const char* key : { "startpos", "startdistance", "grdtype", "exstype", "hptype" })
+		{
+			lua_getfield(L, -1, key);
+
+			if (lua_isinteger(L, -1))
+				spec.overrides.emplace_back(key, static_cast<int>(lua_tointeger(L, -1)));
+
+			lua_pop(L, 1);
+		}
+	}
+
+	lua_pop(L, 1);
+
 	const std::string demo = StringField(L, "demo");
 	spec.demo = demo.empty() ? demo : AddonPaths::Resolve(owner.folder, demo);
 	return spec;

@@ -1,8 +1,12 @@
 #include "Addons/LuaHost.h"
 
+#include "Core/Input/KeyboardCapture.h"
+#include "Overlay/Framework/WindowManager.h"
 #include "Overlay/Widgets/UiScale.h"
 #include "Overlay/Widgets/UiText.h"
+#include "Training/Dummy/PlayerControl.h"
 
+#include <Windows.h>
 #include <imgui.h>
 
 #include <cfloat>
@@ -316,6 +320,24 @@ int LuaUiSetClipboard(lua_State* L)
 	return 0;
 }
 
+// Full-screen add-on UIs: keyboard and pads stay away from the game until set_modal(false).
+int LuaUiSetModal(lua_State* L)
+{
+	const bool modal = lua_toboolean(L, 1) != 0;
+	KeyboardCapture::SetModalScreen(modal);
+	PlayerControl::SetPadBlocked(modal);
+	return 0;
+}
+
+int LuaUiIsKeyDown(lua_State* L)
+{
+	const int key = static_cast<int>(luaL_checkinteger(L, 1));
+	const bool down = key > 0 && key < 256 && WindowManager::GetInstance().HasFocus() &&
+		(GetAsyncKeyState(key) & 0x8000) != 0;
+	lua_pushboolean(L, down ? 1 : 0);
+	return 1;
+}
+
 int LuaUiBeginTabBar(lua_State* L)
 {
 	lua_pushboolean(L, ImGui::BeginTabBar(luaL_checkstring(L, 1)) ? 1 : 0);
@@ -544,6 +566,8 @@ void LuaHost::RegisterUiBindings(lua_State* L)
 		{ "is_item_hovered", LuaUiIsItemHovered },
 		{ "set_tooltip", LuaUiSetTooltip },
 		{ "set_clipboard", LuaUiSetClipboard },
+		{ "set_modal", LuaUiSetModal },
+		{ "is_key_down", LuaUiIsKeyDown },
 		{ "begin_child_card", LuaUiBeginChildCard },
 		{ "end_child_card", LuaUiEndChildCard },
 		{ "push_button_color", LuaUiPushButtonColor },

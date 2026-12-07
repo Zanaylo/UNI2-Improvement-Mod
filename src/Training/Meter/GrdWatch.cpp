@@ -158,6 +158,35 @@ bool GrdWatch::ReadGrd(int player, int& outSide, int& outUnits)
 	return true;
 }
 
+bool GrdWatch::WriteGrd(int player, int units)
+{
+	void* const chara = MemoryMap::GetCharaSlot(player);
+	if (chara == nullptr || units < 0)
+		return false;
+
+	uint32_t sideWord = 0;
+	if (!MemoryMap::ReadStructDword(chara, GameOffsets::kCharaSideIndex, sideWord))
+		return false;
+
+	const uint32_t side = sideWord & 0xff;
+	if (side >= kPlayers)
+		return false;
+
+	uint32_t blocks = static_cast<uint32_t>(units / kUnitsPerBlock);
+	uint32_t partial = static_cast<uint32_t>(units % kUnitsPerBlock);
+
+	if (blocks > GameOffsets::kGrdGaugeMaxBlocks)
+	{
+		blocks = GameOffsets::kGrdGaugeMaxBlocks;
+		partial = 0;
+	}
+
+	const uintptr_t gauge = RvaToAddress(GameOffsets::kGrdGaugeBase) + side * GameOffsets::kGrdGaugeStride;
+	return TryWriteDword(reinterpret_cast<void*>(gauge + GameOffsets::kGrdGaugeBlocks), blocks) &&
+		TryWriteDword(reinterpret_cast<void*>(gauge + GameOffsets::kGrdGaugePartial), partial);
+}
+
+
 bool GrdWatch::IsAllowedHere()
 {
 	return GameState::AllowsTrainingTools() && GameState::IsTrainingBattle();

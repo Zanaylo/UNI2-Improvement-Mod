@@ -24,5 +24,8 @@ namespace GrdWatch
 
 	bool ReadGrd(int player, int& outSide, int& outUnits);
 
+	// units = blocks * kUnitsPerBlock + partial, as ReadGrd gives it.
+	bool WriteGrd(int player, int units);
+
 	bool ReadCycleRemaining(int& outFrames);
 }
