@@ -3,6 +3,7 @@
 #include "Core/Boot/Compat.h"
 #include "Core/logger.h"
 #include "Core/utils.h"
+#include "D3D9/Device/D3D9On12.h"
 #include "D3D9/Device/D3D9Wrapper.h"
 #include "D3D9/Device/DgVoodoo.h"
 #include "D3D9/Device/Dxvk.h"
@@ -142,7 +143,10 @@ extern "C" IDirect3D9* WINAPI Direct3DCreate9(UINT sdkVersion)
 	if (real == nullptr)
 		return nullptr;
 
-	IDirect3D9* const d3d9 = real(sdkVersion);
+	IDirect3D9* d3d9 = Compat::StoodDown() ? nullptr : D3D9On12::Create(sdkVersion);
+
+	if (d3d9 == nullptr)
+		d3d9 = real(sdkVersion);
 
 	LOG("d3d9 proxy: Direct3DCreate9(sdk %u) -> 0x%p", sdkVersion, (void*)d3d9);
 

@@ -20,6 +20,7 @@
 #include "Game/Audio/SoundVolumeBackground.h"
 #include "Game/Engine/AsyncCgFree.h"
 #include "Core/logger.h"
+#include "D3D9/Device/DeviceCensus.h"
 #include "D3D9/Device/SceneScale.h"
 #include "D3D9/Post/SceneUpscale.h"
 #include "D3D9/Device/StageDetail.h"
@@ -32,6 +33,7 @@
 #include "Game/Audio/SoundpackTransfer.h"
 #include "Game/Audio/UserMusic.h"
 #include "Game/Audio/VoiceImport.h"
+#include "Game/Audio/WinVoiceWatch.h"
 #include "Game/Battle/BalanceRules.h"
 #include "Game/Battle/CharaTint.h"
 #include "Game/Battle/GameRestart.h"
@@ -310,6 +312,8 @@ const Task kFrame[] = {
 	[] { if (Loaded(FeatureCatalog::Id_VoicesAndSound)) { if (SoundPacks::ConsumeScanRequest()) SoundPacks::Scan(); } },
 	[] { if (Loaded(FeatureCatalog::Id_VoicesAndSound)) { if (SoundPacks::ConsumeChanged()) ModFiles::Rescan(); } },
 	[] { SoundVolumeBackground::OnFrame(); },
+	[] { WinVoiceWatch::OnFrame(); },
+	[] { DeviceCensus::OnFrame(); },
 };
 
 const Task kReplay[] = {

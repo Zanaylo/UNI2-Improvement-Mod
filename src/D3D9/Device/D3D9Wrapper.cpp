@@ -4,6 +4,7 @@
 #include "Core/Boot/crashdump.h"
 #include "Core/logger.h"
 #include "Core/utils.h"
+#include "D3D9/Device/D3D9On12.h"
 #include "D3D9/Device/D3D9Proxy.h"
 #include "D3D9/Device/DeviceHooks.h"
 #include "D3D9/Device/DgVoodoo.h"
@@ -11,6 +12,7 @@
 #include "D3D9/Device/ExclusiveSupersample.h"
 #include "D3D9/Device/GameCaller.h"
 #include "D3D9/Device/PresentTuning.h"
+#include "D3D9/Present12/OwnPresenter.h"
 #include "Hooks/GameHook.h"
 #include "Hooks/HookManager.h"
 
@@ -99,6 +101,7 @@ HRESULT STDMETHODCALLTYPE HookedCreateDevice(IDirect3D9* self, UINT adapter, D3D
 		{
 			translation = ExclusiveSupersample::Prepare(*presentParameters);
 			PresentTuning::Apply(self, adapter, *presentParameters);
+			OwnPresenter::PrepareParameters(*presentParameters);
 		}
 	}
 
@@ -159,6 +162,7 @@ HRESULT STDMETHODCALLTYPE HookedCreateDevice(IDirect3D9* self, UINT adapter, D3D
 		if (presentParameters != nullptr)
 			params = *presentParameters;
 
+		D3D9On12::OnDeviceCreated(*ppReturnedDeviceInterface);
 		DeviceHooks::Install(*ppReturnedDeviceInterface, params, window);
 	}
 
@@ -322,7 +326,10 @@ IDirect3D9* WINAPI HookedDirect3DCreate9(UINT sdkVersion)
 			waited == WAIT_OBJECT_0 ? "" : ", gave up waiting");
 	}
 
-	IDirect3D9* d3d9 = Creator()(sdkVersion);
+	IDirect3D9* d3d9 = D3D9On12::Create(sdkVersion);
+
+	if (d3d9 == nullptr)
+		d3d9 = Creator()(sdkVersion);
 
 	LOG("Direct3DCreate9 called, sdk %u -> 0x%p", sdkVersion, (void*)d3d9);
 

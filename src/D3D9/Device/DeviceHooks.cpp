@@ -29,6 +29,7 @@
 #include "D3D9/Draw/DrawTrace.h"
 #include "D3D9/Draw/TargetDump.h"
 #include "D3D9/Post/PostChain.h"
+#include "D3D9/Present12/OwnPresenter.h"
 #include "Core/Boot/BackgroundPriority.h"
 #include "Game/Display/DisplaySync.h"
 #include "Network/SpectatorCatchUp.h"
@@ -160,6 +161,7 @@ HRESULT STDMETHODCALLTYPE HookedReset(IDirect3DDevice9* device, D3DPRESENT_PARAM
 		translation = ExclusiveSupersample::Prepare(*presentParameters);
 		asked = *presentParameters;
 		PresentTuning::Apply(device, *presentParameters);
+		OwnPresenter::PrepareParameters(*presentParameters);
 	}
 
 	if (isTrackedDevice)
@@ -185,6 +187,7 @@ HRESULT STDMETHODCALLTYPE HookedReset(IDirect3DDevice9* device, D3DPRESENT_PARAM
 		CharaSmoothing::OnDeviceLost();
 		StageDetail::OnDeviceLost();
 		ExclusiveSupersample::OnDeviceLost(device);
+		OwnPresenter::OnDeviceLost();
 		ResetClock::OnModReleased();
 	}
 
@@ -611,6 +614,15 @@ void Adopt(IDirect3DDevice9* device)
 	DeviceHooks::Install(device, parameters, window);
 }
 
+HRESULT PresentToScreen(IDirect3DDevice9* device, const RECT* sourceRect, const RECT* destRect,
+	HWND destWindowOverride, const RGNDATA* dirtyRegion)
+{
+	if (device == g_device && OwnPresenter::Present(device, g_presentParameters, ResolveGameWindow(device)))
+		return D3D_OK;
+
+	return g_presentHook.Original()(device, sourceRect, destRect, destWindowOverride, dirtyRegion);
+}
+
 HRESULT PresentOnStandby(IDirect3DDevice9* device, const RECT* sourceRect, const RECT* destRect,
 	HWND destWindowOverride, const RGNDATA* dirtyRegion)
 {
@@ -622,7 +634,7 @@ HRESULT PresentOnStandby(IDirect3DDevice9* device, const RECT* sourceRect, const
 		WindowManager::GetInstance().Render();
 	}
 
-	const HRESULT result = g_presentHook.Original()(device, sourceRect, destRect, destWindowOverride, dirtyRegion);
+	const HRESULT result = PresentToScreen(device, sourceRect, destRect, destWindowOverride, dirtyRegion);
 
 	if (device == g_device && result == D3DERR_DEVICELOST)
 		InterlockedExchange(&g_deviceLost, 1);
@@ -684,7 +696,7 @@ HRESULT STDMETHODCALLTYPE HookedPresent(IDirect3DDevice9* device, const RECT* so
 	{
 		ReportModWork(modStart);
 
-		const HRESULT lost = g_presentHook.Original()(device, sourceRect, destRect, destWindowOverride, dirtyRegion);
+		const HRESULT lost = PresentToScreen(device, sourceRect, destRect, destWindowOverride, dirtyRegion);
 
 		if (lost != D3DERR_DEVICELOST)
 			InterlockedExchange(&g_deviceLost, 0);
@@ -796,7 +808,7 @@ HRESULT STDMETHODCALLTYPE HookedPresent(IDirect3DDevice9* device, const RECT* so
 		Profiler::Scope scope(Profiler::Section_PresentDevice);
 		const bool watching = SpikeWatch::IsActive();
 		const int64_t presentStart = watching ? Profiler::Now() : 0;
-		result = g_presentHook.Original()(device, sourceRect, destRect, destWindowOverride, dirtyRegion);
+		result = PresentToScreen(device, sourceRect, destRect, destWindowOverride, dirtyRegion);
 
 		if (watching)
 			SpikeWatch::Add(SpikeReport::Cost_PresentWait, Profiler::Now() - presentStart);

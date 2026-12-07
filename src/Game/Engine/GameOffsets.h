@@ -684,6 +684,27 @@ namespace GameOffsets
 	constexpr uint32_t kSceneNetwork = 49;
 	constexpr uint32_t kSceneMainMenu = 5;
 	constexpr uint32_t kSceneReplayList = 46;
+	constexpr uint32_t kSceneWinDemo = 12;
+
+	constexpr uintptr_t kWinVoicePlayer = 0x5f0eb0;
+	constexpr uintptr_t kWinVoiceStarted = 0x5f1b2c;
+	constexpr uintptr_t kWinMessageType = 0x5f0e68;
+	constexpr uintptr_t kWinMessageNumber = 0x5f0e6c;
+	constexpr uintptr_t kWinMessageChara = 0x5f0de8;
+	constexpr uintptr_t kVoicePlayerState = 0x8;
+	constexpr uintptr_t kVoicePlayerFile = 0x1c;
+	constexpr uintptr_t kVoiceFileMode = 0x1c;
+	constexpr uintptr_t kVoiceFileBytesRead = 0x20;
+	constexpr uintptr_t kVoiceFileSize = 0x28;
+	constexpr uintptr_t kVoiceFileReadThread = 0x3c;
+	constexpr uintptr_t kVoiceFileCancel = 0x4c;
+	constexpr uint32_t kVoiceStateIdle = 0;
+	constexpr uint32_t kVoiceStateStarting = 1;
+	constexpr uint32_t kVoiceStatePlaying = 2;
+	constexpr uint32_t kVoiceStateLoaded = 6;
+	constexpr uint32_t kVoiceFileLoose = 0;
+	constexpr uint32_t kVoiceFileArchive = 4;
+	constexpr uint32_t kVoiceFileClosed = 5;
 
 	constexpr uintptr_t kReplayListLoaded = 0x44488c5;
 	constexpr uintptr_t kReplayListActive = 0x44488c6;

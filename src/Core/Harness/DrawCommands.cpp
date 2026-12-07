@@ -1,7 +1,10 @@
 #include "Core/Harness/DrawCommands.h"
 
+#include "D3D9/Device/DeviceCensus.h"
+#include "D3D9/Device/DeviceHooks.h"
 #include "D3D9/Draw/DrawQueueCensus.h"
 #include "D3D9/Draw/LayerFadeProbe.h"
+#include "D3D9/Present12/OwnPresenter.h"
 
 #include <cstdlib>
 
@@ -15,6 +18,20 @@ std::string RunCensus(const std::vector<std::string>& words)
 		return DrawQueueCensus::Start() ? "ok recording" : "error the draw queue hook is not available";
 
 	return DrawQueueCensus::Finish();
+}
+
+std::string RunDeviceCensus(const std::vector<std::string>& words)
+{
+	if (words.size() >= 2 && words[1] == "start")
+		return DeviceCensus::Start(DeviceHooks::GetDevice()) ? "ok recording" : "error no device to record";
+
+	if (words.size() >= 2 && words[1] == "stop")
+	{
+		DeviceCensus::Stop();
+		return "ok stopped";
+	}
+
+	return DeviceCensus::Report();
 }
 
 std::string RunFade(const std::vector<std::string>& words)
@@ -39,6 +56,18 @@ bool DrawCommands::Execute(const std::vector<std::string>& words, std::string& r
 	if (words[0] == "census")
 	{
 		reply = RunCensus(words);
+		return true;
+	}
+
+	if (words[0] == "own")
+	{
+		reply = std::string("ok ") + OwnPresenter::StatusText() + " | " + OwnPresenter::StatsText();
+		return true;
+	}
+
+	if (words[0] == "d3d")
+	{
+		reply = RunDeviceCensus(words);
 		return true;
 	}
 

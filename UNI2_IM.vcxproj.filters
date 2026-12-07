@@ -46,6 +46,9 @@
     <Filter Include="D3D9\Post\Shaders">
       <UniqueIdentifier>{298e1698-4b07-91f1-12b4-84bb758b5275}</UniqueIdentifier>
     </Filter>
+    <Filter Include="D3D9\Present12">
+      <UniqueIdentifier>{0d020c5e-a58d-513b-8ce7-d27c2c0444c3}</UniqueIdentifier>
+    </Filter>
     <Filter Include="Dependencies">
       <UniqueIdentifier>{ccfa12bb-6c45-a400-65e8-0ef99dbe8956}</UniqueIdentifier>
     </Filter>
@@ -775,6 +778,12 @@
       <Filter>Game\Audio</Filter>
     </ClCompile>
     <ClCompile Include="src\Game\Audio\VoiceImport.cpp">
+      <Filter>Game\Audio</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Game\Audio\WinVoiceVerdict.cpp">
+      <Filter>Game\Audio</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Game\Audio\WinVoiceWatch.cpp">
       <Filter>Game\Audio</Filter>
     </ClCompile>
     <ClCompile Include="src\Game\Audio\VoiceMap.cpp">
@@ -1836,6 +1845,9 @@
     <ClCompile Include="src\Palette\PaletteMirror.cpp">
       <Filter>Palette</Filter>
     </ClCompile>
+    <ClCompile Include="src\Palette\MatchStartRule.cpp">
+      <Filter>Palette</Filter>
+    </ClCompile>
     <ClCompile Include="src\Palette\PaletteRoom.cpp">
       <Filter>Palette</Filter>
     </ClCompile>
@@ -2288,6 +2300,36 @@
     </ClCompile>
     <ClCompile Include="src\D3D9\Draw\DrawQueueCensus.cpp">
       <Filter>D3D9\Draw</Filter>
+    </ClCompile>
+    <ClCompile Include="src\D3D9\Device\AddressSpace.cpp">
+      <Filter>D3D9\Device</Filter>
+    </ClCompile>
+    <ClCompile Include="src\D3D9\Device\DeviceCensus.cpp">
+      <Filter>D3D9\Device</Filter>
+    </ClCompile>
+    <ClCompile Include="src\D3D9\Device\DeviceCensusTable.cpp">
+      <Filter>D3D9\Device</Filter>
+    </ClCompile>
+    <ClCompile Include="src\D3D9\Device\DeviceMethods.cpp">
+      <Filter>D3D9\Device</Filter>
+    </ClCompile>
+    <ClCompile Include="src\D3D9\Device\D3D9On12.cpp">
+      <Filter>D3D9\Device</Filter>
+    </ClCompile>
+    <ClCompile Include="src\D3D9\Device\RendererChoice.cpp">
+      <Filter>D3D9\Device</Filter>
+    </ClCompile>
+    <ClCompile Include="src\D3D9\Present12\CommandRing.cpp">
+      <Filter>D3D9\Present12</Filter>
+    </ClCompile>
+    <ClCompile Include="src\D3D9\Present12\FrameMailbox.cpp">
+      <Filter>D3D9\Present12</Filter>
+    </ClCompile>
+    <ClCompile Include="src\D3D9\Present12\OwnPresenter.cpp">
+      <Filter>D3D9\Present12</Filter>
+    </ClCompile>
+    <ClCompile Include="src\D3D9\Present12\OwnPresentRules.cpp">
+      <Filter>D3D9\Present12</Filter>
     </ClCompile>
     <ClCompile Include="src\D3D9\Draw\ColourAlpha.cpp">
       <Filter>D3D9\Draw</Filter>
@@ -3213,6 +3255,12 @@
       <Filter>Game\Audio</Filter>
     </ClInclude>
     <ClInclude Include="src\Game\Audio\VoiceImport.h">
+      <Filter>Game\Audio</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Game\Audio\WinVoiceVerdict.h">
+      <Filter>Game\Audio</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Game\Audio\WinVoiceWatch.h">
       <Filter>Game\Audio</Filter>
     </ClInclude>
     <ClInclude Include="src\Game\Audio\VoiceMap.h">
@@ -4286,6 +4334,9 @@
     <ClInclude Include="src\Palette\PaletteMirror.h">
       <Filter>Palette</Filter>
     </ClInclude>
+    <ClInclude Include="src\Palette\MatchStartRule.h">
+      <Filter>Palette</Filter>
+    </ClInclude>
     <ClInclude Include="src\Palette\PaletteRoom.h">
       <Filter>Palette</Filter>
     </ClInclude>
@@ -4666,6 +4717,36 @@
     </ClInclude>
     <ClInclude Include="src\D3D9\Draw\DrawQueueCensus.h">
       <Filter>D3D9\Draw</Filter>
+    </ClInclude>
+    <ClInclude Include="src\D3D9\Device\AddressSpace.h">
+      <Filter>D3D9\Device</Filter>
+    </ClInclude>
+    <ClInclude Include="src\D3D9\Device\DeviceCensus.h">
+      <Filter>D3D9\Device</Filter>
+    </ClInclude>
+    <ClInclude Include="src\D3D9\Device\DeviceCensusTable.h">
+      <Filter>D3D9\Device</Filter>
+    </ClInclude>
+    <ClInclude Include="src\D3D9\Device\DeviceMethods.h">
+      <Filter>D3D9\Device</Filter>
+    </ClInclude>
+    <ClInclude Include="src\D3D9\Device\D3D9On12.h">
+      <Filter>D3D9\Device</Filter>
+    </ClInclude>
+    <ClInclude Include="src\D3D9\Device\RendererChoice.h">
+      <Filter>D3D9\Device</Filter>
+    </ClInclude>
+    <ClInclude Include="src\D3D9\Present12\CommandRing.h">
+      <Filter>D3D9\Present12</Filter>
+    </ClInclude>
+    <ClInclude Include="src\D3D9\Present12\FrameMailbox.h">
+      <Filter>D3D9\Present12</Filter>
+    </ClInclude>
+    <ClInclude Include="src\D3D9\Present12\OwnPresenter.h">
+      <Filter>D3D9\Present12</Filter>
+    </ClInclude>
+    <ClInclude Include="src\D3D9\Present12\OwnPresentRules.h">
+      <Filter>D3D9\Present12</Filter>
     </ClInclude>
     <ClInclude Include="src\D3D9\Draw\ColourAlpha.h">
       <Filter>D3D9\Draw</Filter>

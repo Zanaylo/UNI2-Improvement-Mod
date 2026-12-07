@@ -11,6 +11,7 @@
 #include "Game/Menus/ColourPicker.h"
 #include "Palette/ColourSlots.h"
 #include "Palette/EffectPaint.h"
+#include "Palette/MatchStartRule.h"
 #include "Palette/NetworkPick.h"
 #include "Palette/PaletteControl.h"
 #include "Palette/PaletteCycle.h"
@@ -272,6 +273,15 @@ void TakeOff(int player)
 	++g_players[player].generation;
 }
 
+void WearThePick(int player)
+{
+	if (!PalettePaint::IsStaged(player))
+		return;
+
+	TakeOff(player);
+	LOG("palettes: p%d starts in the game colour picked at character select", player);
+}
+
 void Undress(int player, int chara)
 {
 	Player& entry = g_players[player];
@@ -340,10 +350,18 @@ void Follow(int player)
 
 	const std::string slotted = SlotFile(player, chara);
 
-	if (!slotted.empty())
+	switch (MatchStartRule::Decide(!slotted.empty(), g_modVals.paletteExtendedSlots))
 	{
+	case MatchStartRule::Start::SlotFile:
 		DressFromSlot(player, chara, slotted);
 		return;
+
+	case MatchStartRule::Start::GamePick:
+		WearThePick(player);
+		return;
+
+	case MatchStartRule::Start::Remembered:
+		break;
 	}
 
 	if (entry.fromSlot)

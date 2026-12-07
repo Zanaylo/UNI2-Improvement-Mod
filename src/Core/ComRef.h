@@ -14,6 +14,14 @@ public:
 			m_object->Release();
 	}
 
+	void Reset()
+	{
+		if (m_object != nullptr)
+			m_object->Release();
+
+		m_object = nullptr;
+	}
+
 	T** Out()
 	{
 		return &m_object;

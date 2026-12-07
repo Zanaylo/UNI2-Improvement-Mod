@@ -316,6 +316,8 @@
     <ClCompile Include="src\Game\Files\GameArchive.cpp" />
     <ClCompile Include="src\Game\Audio\SeList.cpp" />
     <ClCompile Include="src\Game\Audio\VoiceImport.cpp" />
+    <ClCompile Include="src\Game\Audio\WinVoiceVerdict.cpp" />
+    <ClCompile Include="src\Game\Audio\WinVoiceWatch.cpp" />
     <ClCompile Include="src\Game\Audio\VoiceMap.cpp" />
     <ClCompile Include="src\Game\Audio\VoiceBatch.cpp" />
     <ClCompile Include="src\Game\Audio\OggReader.cpp" />
@@ -673,6 +675,7 @@
     <ClCompile Include="src\Palette\PaletteGradient.cpp" />
     <ClCompile Include="src\Palette\EntrySelection.cpp" />
     <ClCompile Include="src\Palette\PaletteMirror.cpp" />
+    <ClCompile Include="src\Palette\MatchStartRule.cpp" />
     <ClCompile Include="src\Palette\PaletteRoom.cpp" />
     <ClCompile Include="src\Addons\LuaBindingsMissions.cpp" />
     <ClCompile Include="src\Game\Files\GameLanguage.cpp" />
@@ -824,6 +827,16 @@
     <ClCompile Include="src\D3D9\Draw\TargetDump.cpp" />
     <ClCompile Include="src\D3D9\Draw\DrawQueueProbe.cpp" />
     <ClCompile Include="src\D3D9\Draw\DrawQueueCensus.cpp" />
+    <ClCompile Include="src\D3D9\Device\AddressSpace.cpp" />
+    <ClCompile Include="src\D3D9\Device\DeviceCensus.cpp" />
+    <ClCompile Include="src\D3D9\Device\DeviceCensusTable.cpp" />
+    <ClCompile Include="src\D3D9\Device\DeviceMethods.cpp" />
+    <ClCompile Include="src\D3D9\Device\D3D9On12.cpp" />
+    <ClCompile Include="src\D3D9\Device\RendererChoice.cpp" />
+    <ClCompile Include="src\D3D9\Present12\CommandRing.cpp" />
+    <ClCompile Include="src\D3D9\Present12\FrameMailbox.cpp" />
+    <ClCompile Include="src\D3D9\Present12\OwnPresenter.cpp" />
+    <ClCompile Include="src\D3D9\Present12\OwnPresentRules.cpp" />
     <ClCompile Include="src\D3D9\Draw\ColourAlpha.cpp" />
     <ClCompile Include="src\D3D9\Draw\LayerFadeProbe.cpp" />
     <ClCompile Include="src\D3D9\Draw\QueuedItemFade.cpp" />
@@ -1101,6 +1114,8 @@
     <ClInclude Include="src\Game\Files\GameArchive.h" />
     <ClInclude Include="src\Game\Audio\SeList.h" />
     <ClInclude Include="src\Game\Audio\VoiceImport.h" />
+    <ClInclude Include="src\Game\Audio\WinVoiceVerdict.h" />
+    <ClInclude Include="src\Game\Audio\WinVoiceWatch.h" />
     <ClInclude Include="src\Game\Audio\VoiceMap.h" />
     <ClInclude Include="src\Game\Audio\VoiceBatch.h" />
     <ClInclude Include="src\Game\Audio\OggReader.h" />
@@ -1458,6 +1473,7 @@
     <ClInclude Include="src\Palette\PaletteGradient.h" />
     <ClInclude Include="src\Palette\EntrySelection.h" />
     <ClInclude Include="src\Palette\PaletteMirror.h" />
+    <ClInclude Include="src\Palette\MatchStartRule.h" />
     <ClInclude Include="src\Palette\PaletteRoom.h" />
     <ClInclude Include="src\Game\Files\GameLanguage.h" />
     <ClInclude Include="src\Game\Files\LanguageCodePage.h" />
@@ -1585,6 +1601,16 @@
     <ClInclude Include="src\D3D9\Draw\TargetDump.h" />
     <ClInclude Include="src\D3D9\Draw\DrawQueueProbe.h" />
     <ClInclude Include="src\D3D9\Draw\DrawQueueCensus.h" />
+    <ClInclude Include="src\D3D9\Device\AddressSpace.h" />
+    <ClInclude Include="src\D3D9\Device\DeviceCensus.h" />
+    <ClInclude Include="src\D3D9\Device\DeviceCensusTable.h" />
+    <ClInclude Include="src\D3D9\Device\DeviceMethods.h" />
+    <ClInclude Include="src\D3D9\Device\D3D9On12.h" />
+    <ClInclude Include="src\D3D9\Device\RendererChoice.h" />
+    <ClInclude Include="src\D3D9\Present12\CommandRing.h" />
+    <ClInclude Include="src\D3D9\Present12\FrameMailbox.h" />
+    <ClInclude Include="src\D3D9\Present12\OwnPresenter.h" />
+    <ClInclude Include="src\D3D9\Present12\OwnPresentRules.h" />
     <ClInclude Include="src\D3D9\Draw\ColourAlpha.h" />
     <ClInclude Include="src\D3D9\Draw\LayerFadeProbe.h" />
     <ClInclude Include="src\D3D9\Draw\QueuedItemFade.h" />
