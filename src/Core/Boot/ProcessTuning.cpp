@@ -170,6 +170,7 @@ void ProcessTuning::Initialize()
 
 	g_initialized = true;
 	Apply();
+	PumpWait::Apply();
 
 	LOG("Process tuning applied (timer period held=%d, throttling opt-out=%d)",
 		g_timerPeriodHeld ? 1 : 0, g_throttlingOptedOut ? 1 : 0);
@@ -228,8 +229,15 @@ void ProcessTuning::Reassert()
 
 	g_lastReassertTick = now;
 
-	if (g_modVals.timerResolution && !g_timerPeriodHeld)
+	if (g_modVals.timerResolution)
+	{
+		if (g_timerPeriodHeld)
+		{
+			timeEndPeriod(kTimerPeriodMs);
+			g_timerPeriodHeld = false;
+		}
 		HoldTimerPeriod();
+	}
 
 	Apply();
 }

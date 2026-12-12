@@ -2,6 +2,7 @@
 
 #include "Core/Config/interfaces.h"
 #include "Core/logger.h"
+#include "D3D9/Device/D3D9On12.h"
 #include "Hooks/GameHook.h"
 
 namespace {
@@ -111,6 +112,9 @@ void Forget()
 
 ExclusiveSupersample::Translation ExclusiveSupersample::Prepare(D3DPRESENT_PARAMETERS& parameters)
 {
+	if (D3D9On12::IsNative())
+		return {};
+
 	const ExclusivePlan::Size display = ExclusivePlan::DisplayFor(parameters, g_drawn, g_display);
 	parameters.BackBufferWidth = display.width;
 	parameters.BackBufferHeight = display.height;
@@ -128,7 +132,7 @@ ExclusiveSupersample::Translation ExclusiveSupersample::Prepare(D3DPRESENT_PARAM
 void ExclusiveSupersample::Finish(IDirect3DDevice9* device, const Translation& translation,
 	D3DPRESENT_PARAMETERS& parameters)
 {
-	if (!translation.proxied || device == nullptr)
+	if (D3D9On12::IsNative() || !translation.proxied || device == nullptr)
 	{
 		Forget();
 		return;

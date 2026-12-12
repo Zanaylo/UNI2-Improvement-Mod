@@ -1,6 +1,7 @@
 #include "D3D9/Device/ScreenSpaceShader.h"
 
 #include "Core/logger.h"
+#include "D3D9/Device/ScreenSpaceMap.h"
 #include "D3D9/Post/Shaders/ScreenSpaceShader.h"
 #include "D3D9/Post/Shaders/ScreenSpaceShader3.h"
 
@@ -216,15 +217,13 @@ bool ScreenSpaceShader::ProgramFor(IDirect3DDevice9* device, DWORD fvf, const D3
 	if (layout == nullptr)
 		return false;
 
-	const float width = static_cast<float>(viewport.Width);
-	const float height = static_cast<float>(viewport.Height);
+	const ScreenSpaceMap map = ScreenSpaceMapFor(static_cast<float>(viewport.X), static_cast<float>(viewport.Y),
+		static_cast<float>(viewport.Width), static_cast<float>(viewport.Height), scaleX, scaleY);
 
 	out.declaration = layout->declaration;
 	out.shader = shader;
-	out.constants[0][0] = 2.0f * scaleX / width;
-	out.constants[0][1] = -2.0f * scaleY / height;
-	out.constants[0][2] = -1.0f - 2.0f * static_cast<float>(viewport.X) / width;
-	out.constants[0][3] = 1.0f + 2.0f * static_cast<float>(viewport.Y) / height;
+	for (int i = 0; i < kVectorWidth; ++i)
+		out.constants[0][i] = map.values[i];
 
 	for (int i = 0; i < kVectorWidth; ++i)
 		out.constants[1][i] = layout->present[i];

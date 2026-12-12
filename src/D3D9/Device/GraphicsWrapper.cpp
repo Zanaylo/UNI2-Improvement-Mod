@@ -3,6 +3,7 @@
 #include "Core/Boot/ModuleInventory.h"
 #include "Core/logger.h"
 #include "Core/utils.h"
+#include "D3D9/Device/D3D9On12.h"
 #include "D3D9/Device/D3D9Proxy.h"
 
 #include <Windows.h>
@@ -147,6 +148,15 @@ void GraphicsWrapper::Detect(IDirect3DDevice9* device)
 	ModuleInventory::LogForeignModules("at the first frame");
 
 	g_asked = true;
+
+	if (D3D9On12::IsNative())
+	{
+		g_wrapper = false;
+		strncpy_s(g_name, "Direct3D 12 (native)", _TRUNCATE);
+		sprintf_s(g_status, "Direct3D 12 (native)");
+		LOG("GraphicsWrapper: %s", g_status);
+		return;
+	}
 
 	HMODULE owner = OwnerOfVTable(device);
 

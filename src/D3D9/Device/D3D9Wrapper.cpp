@@ -164,6 +164,8 @@ HRESULT STDMETHODCALLTYPE HookedCreateDevice(IDirect3D9* self, UINT adapter, D3D
 
 		D3D9On12::OnDeviceCreated(*ppReturnedDeviceInterface);
 		DeviceHooks::Install(*ppReturnedDeviceInterface, params, window);
+		if (presentParameters != nullptr)
+			OwnPresenter::ShowGameItsFormat(*presentParameters, asked.BackBufferFormat);
 	}
 
 	return result;

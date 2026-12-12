@@ -1,10 +1,17 @@
 #include "Core/Harness/DrawCommands.h"
 
+#include "D3D9/Batch2D/BatchProbe.h"
+#include "D3D9/Batch2D/BatchReplay.h"
 #include "D3D9/Device/DeviceCensus.h"
 #include "D3D9/Device/DeviceHooks.h"
 #include "D3D9/Draw/DrawQueueCensus.h"
 #include "D3D9/Draw/LayerFadeProbe.h"
+#include "D3D9/FrameReplay/FrameReplay.h"
+#include "D3D9/FrameList/FrameListProbe.h"
+#include "D3D9/FrameList/FrameListView.h"
 #include "D3D9/Present12/OwnPresenter.h"
+#include "D3D9/Stage3D/StageProbe.h"
+#include "D3D9/Stage3D/StageReplay.h"
 
 #include <cstdlib>
 
@@ -32,6 +39,112 @@ std::string RunDeviceCensus(const std::vector<std::string>& words)
 	}
 
 	return DeviceCensus::Report();
+}
+
+std::string RunFrameList(const std::vector<std::string>& words)
+{
+	if (words.size() >= 2 && words[1] == "start")
+		return FrameListProbe::Start() ? "ok recording" : "error " + FrameListProbe::Report();
+
+	if (words.size() >= 3 && words[1] == "view")
+	{
+		FrameListView::SetVisible(words[2] == "on");
+		return FrameListView::IsVisible() ? "ok view on" : "ok view off";
+	}
+
+	if (words.size() >= 3 && words[1] == "dump")
+		return FrameListProbe::Dump(atoi(words[2].c_str())) ? "ok dumping" : "error not recording";
+
+	if (words.size() >= 2 && words[1] == "stop")
+		FrameListProbe::Stop();
+
+	return "ok " + FrameListProbe::Report();
+}
+
+std::string RunBatches(const std::vector<std::string>& words)
+{
+	if (words.size() >= 2 && words[1] == "start")
+		return BatchProbe::Start() ? "ok recording" : "error " + BatchProbe::Report();
+
+	if (words.size() >= 2 && words[1] == "dump")
+		return BatchProbe::Dump() ? "ok dumping the next tick" : "error not recording";
+
+	if (words.size() >= 4 && words[1] == "replay")
+	{
+		const Batch2D::ReplayScope scope = Batch2D::ScopeNamed(words.size() >= 5 ? words[4] : std::string());
+		const bool started = BatchReplay::Start(atoi(words[2].c_str()), atoi(words[3].c_str()), scope);
+		return (started ? "ok " : "error ") + BatchReplay::Report();
+	}
+
+	if (words.size() >= 2 && words[1] == "replayed")
+		return "ok " + BatchReplay::Report();
+
+	if (words.size() >= 2 && words[1] == "stop")
+		BatchProbe::Stop();
+
+	return "ok " + BatchProbe::Report();
+}
+
+std::string RunStageDraws(const std::vector<std::string>& words)
+{
+	if (words.size() >= 2 && words[1] == "start")
+		return StageProbe::Start() ? "ok recording" : "error " + StageProbe::Report();
+
+	if (words.size() >= 4 && words[1] == "replay")
+	{
+		const bool started = StageReplay::Start(atoi(words[2].c_str()), atoi(words[3].c_str()));
+		return (started ? "ok " : "error ") + StageReplay::Report();
+	}
+
+	if (words.size() >= 2 && words[1] == "replayed")
+		return "ok " + StageReplay::Report();
+
+	if (words.size() >= 2 && words[1] == "stop")
+		StageProbe::Stop();
+
+	return "ok " + StageProbe::Report();
+}
+
+std::string RunFrameReplay(const std::vector<std::string>& words)
+{
+	if (words.size() >= 2 && words[1] == "stop")
+		FrameReplay::Stop();
+
+	if (words.size() >= 2 && words[1] != "stop")
+	{
+		const std::string mode = words.size() >= 3 ? words[2] : "";
+		const FrameReplay::Mode chosen = mode == "chain" ? FrameReplay::Mode::Chained :
+			mode == "check" ? FrameReplay::Mode::CheckEachEvent : mode == "time" ? FrameReplay::Mode::Timed :
+			mode == "timespan" ? FrameReplay::Mode::TimedSpan : mode == "matrices" ? FrameReplay::Mode::Matrices :
+			FrameReplay::Mode::Independent;
+		const bool started = FrameReplay::Start(atoi(words[1].c_str()), chosen);
+		return (started ? "ok " : "error ") + FrameReplay::Report();
+	}
+
+	return "ok " + FrameReplay::Report();
+}
+
+std::string RunPredict(const std::vector<std::string>& words)
+{
+	const std::string action = words.size() >= 2 ? words[1] : "";
+	if (action == "off")
+		FrameReplay::Stop();
+
+	if (action == "on")
+	{
+		const int testRate = words.size() >= 3 ? atoi(words[2].c_str()) : 0;
+		const bool started = FrameReplay::StartPredicting(testRate);
+		return (started ? "ok " : "error ") + FrameReplay::Report();
+	}
+
+	if (action == "check")
+	{
+		const int ticks = words.size() >= 3 ? atoi(words[2].c_str()) : 0;
+		const bool started = FrameReplay::Start(ticks, FrameReplay::Mode::PredictCheck);
+		return (started ? "ok " : "error ") + FrameReplay::Report();
+	}
+
+	return "ok " + FrameReplay::Report() + " | " + OwnPresenter::StatsText();
 }
 
 std::string RunFade(const std::vector<std::string>& words)
@@ -62,6 +175,36 @@ bool DrawCommands::Execute(const std::vector<std::string>& words, std::string& r
 	if (words[0] == "own")
 	{
 		reply = std::string("ok ") + OwnPresenter::StatusText() + " | " + OwnPresenter::StatsText();
+		return true;
+	}
+
+	if (words[0] == "frames")
+	{
+		reply = RunFrameList(words);
+		return true;
+	}
+
+	if (words[0] == "batches")
+	{
+		reply = RunBatches(words);
+		return true;
+	}
+
+	if (words[0] == "stage3d")
+	{
+		reply = RunStageDraws(words);
+		return true;
+	}
+
+	if (words[0] == "framereplay")
+	{
+		reply = RunFrameReplay(words);
+		return true;
+	}
+
+	if (words[0] == "predict")
+	{
+		reply = RunPredict(words);
 		return true;
 	}
 

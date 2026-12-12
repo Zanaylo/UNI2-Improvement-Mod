@@ -25,6 +25,8 @@ constexpr int kMostObservers = 4;
 uint32_t g_users = 0;
 DrawQueue::IObserver* g_observers[kMostObservers] = {};
 int g_observerCount = 0;
+uint32_t g_pushCaller = 0;
+const uint32_t* g_pushFrame = nullptr;
 
 bool Links(uint32_t queue, const void* command)
 {
@@ -46,6 +48,9 @@ uint32_t __stdcall OnPush(uint32_t layer, const uint32_t* stack, const uint32_t*
 	DrawQueueProbe::Note(queue, layer, command, stack[0], frame);
 	DrawQueueCensus::Note(layer, command, stack[0], frame);
 	LayerFadeProbe::Note(layer, command);
+
+	g_pushCaller = stack[0];
+	g_pushFrame = frame;
 
 	return Links(queue, command) ? Observed(layer, command) : layer;
 }
@@ -115,4 +120,14 @@ bool DrawQueue::AddObserver(IObserver* observer)
 
 	g_observers[g_observerCount++] = observer;
 	return true;
+}
+
+uint32_t DrawQueue::PushCaller()
+{
+	return g_pushCaller;
+}
+
+const uint32_t* DrawQueue::PushFrame()
+{
+	return g_pushFrame;
 }

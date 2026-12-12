@@ -34,11 +34,26 @@
     <Filter Include="D3D9">
       <UniqueIdentifier>{126d8768-1125-f82f-157c-9df5afd0fa57}</UniqueIdentifier>
     </Filter>
+    <Filter Include="D3D9\Batch2D">
+      <UniqueIdentifier>{2bbbd313-0040-d159-adda-d2f4eb17c559}</UniqueIdentifier>
+    </Filter>
     <Filter Include="D3D9\Device">
       <UniqueIdentifier>{6ab8651d-f0ff-7f27-72fc-2128586c4913}</UniqueIdentifier>
     </Filter>
+    <Filter Include="D3D9\Device12">
+      <UniqueIdentifier>{ad52527d-24c7-bdf0-b2b7-49b79318aa5a}</UniqueIdentifier>
+    </Filter>
     <Filter Include="D3D9\Draw">
       <UniqueIdentifier>{f86cd940-b17e-5fb7-826d-fe7710a30d2b}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="D3D9\FrameList">
+      <UniqueIdentifier>{73a776a2-cd3c-9776-cddd-3cde115784a8}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="D3D9\FrameReplay">
+      <UniqueIdentifier>{af83eca5-1a15-8c15-9426-77ad6d6dec05}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="D3D9\Overlay12">
+      <UniqueIdentifier>{75a4cf2f-ac69-81c8-4ad3-e3181ab1cbba}</UniqueIdentifier>
     </Filter>
     <Filter Include="D3D9\Post">
       <UniqueIdentifier>{55a2e3a1-41ad-d0cb-1573-fff5b90c9d3f}</UniqueIdentifier>
@@ -48,6 +63,9 @@
     </Filter>
     <Filter Include="D3D9\Present12">
       <UniqueIdentifier>{0d020c5e-a58d-513b-8ce7-d27c2c0444c3}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="D3D9\Stage3D">
+      <UniqueIdentifier>{29fcbea5-fcc3-32a6-2fcb-f0b46a873310}</UniqueIdentifier>
     </Filter>
     <Filter Include="Dependencies">
       <UniqueIdentifier>{ccfa12bb-6c45-a400-65e8-0ef99dbe8956}</UniqueIdentifier>
@@ -2319,6 +2337,18 @@
     <ClCompile Include="src\D3D9\Device\RendererChoice.cpp">
       <Filter>D3D9\Device</Filter>
     </ClCompile>
+    <ClCompile Include="src\D3D9\Device12\Direct3D12FrontEnd.cpp">
+      <Filter>D3D9\Device12</Filter>
+    </ClCompile>
+    <ClCompile Include="src\D3D9\Overlay12\OverlayCompositor.cpp">
+      <Filter>D3D9\Overlay12</Filter>
+    </ClCompile>
+    <ClCompile Include="src\D3D9\Overlay12\OverlayRenderer.cpp">
+      <Filter>D3D9\Overlay12</Filter>
+    </ClCompile>
+    <ClCompile Include="src\D3D9\Overlay12\OverlayTypes.cpp">
+      <Filter>D3D9\Overlay12</Filter>
+    </ClCompile>
     <ClCompile Include="src\D3D9\Present12\CommandRing.cpp">
       <Filter>D3D9\Present12</Filter>
     </ClCompile>
@@ -2330,6 +2360,213 @@
     </ClCompile>
     <ClCompile Include="src\D3D9\Present12\OwnPresentRules.cpp">
       <Filter>D3D9\Present12</Filter>
+    </ClCompile>
+    <ClCompile Include="src\D3D9\FrameList\FrameListProbe.cpp">
+      <Filter>D3D9\FrameList</Filter>
+    </ClCompile>
+    <ClCompile Include="src\D3D9\Batch2D\TechniqueTable.cpp">
+      <Filter>D3D9\Batch2D</Filter>
+    </ClCompile>
+    <ClCompile Include="src\D3D9\Batch2D\RegisterSnapshot.cpp">
+      <Filter>D3D9\Batch2D</Filter>
+    </ClCompile>
+    <ClCompile Include="src\D3D9\Batch2D\ScreenToClip.cpp">
+      <Filter>D3D9\Batch2D</Filter>
+    </ClCompile>
+    <ClCompile Include="src\D3D9\Batch2D\SamplerTables.cpp">
+      <Filter>D3D9\Batch2D</Filter>
+    </ClCompile>
+    <ClCompile Include="src\D3D9\FrameReplay\ProgramSlots.cpp">
+      <Filter>D3D9\FrameReplay</Filter>
+    </ClCompile>
+    <ClCompile Include="src\D3D9\FrameReplay\MatrixSites.cpp">
+      <Filter>D3D9\FrameReplay</Filter>
+    </ClCompile>
+    <ClCompile Include="src\D3D9\FrameList\WorldTags.cpp">
+      <Filter>D3D9\FrameList</Filter>
+    </ClCompile>
+    <ClCompile Include="src\D3D9\Present12\ProgramMailbox.cpp">
+      <Filter>D3D9\Present12</Filter>
+    </ClCompile>
+    <ClCompile Include="src\D3D9\Present12\PredictionClock.cpp">
+      <Filter>D3D9\Present12</Filter>
+    </ClCompile>
+    <ClCompile Include="src\D3D9\Present12\PredictionSwitch.cpp">
+      <Filter>D3D9\Present12</Filter>
+    </ClCompile>
+    <ClCompile Include="src\D3D9\Present12\FramePrediction.cpp">
+      <Filter>D3D9\Present12</Filter>
+    </ClCompile>
+    <ClCompile Include="src\D3D9\FrameReplay\TextureAges.cpp">
+      <Filter>D3D9\FrameReplay</Filter>
+    </ClCompile>
+    <ClCompile Include="src\D3D9\Device\TextureLocks.cpp">
+      <Filter>D3D9\Device</Filter>
+    </ClCompile>
+    <ClCompile Include="src\D3D9\FrameReplay\LabelCosts.cpp">
+      <Filter>D3D9\FrameReplay</Filter>
+    </ClCompile>
+    <ClCompile Include="src\D3D9\Batch2D\EffectPipelineKey.cpp">
+      <Filter>D3D9\Batch2D</Filter>
+    </ClCompile>
+    <ClCompile Include="src\D3D9\Batch2D\UploadBuffer.cpp">
+      <Filter>D3D9\Batch2D</Filter>
+    </ClCompile>
+    <ClCompile Include="src\D3D9\Batch2D\UploadArena.cpp">
+      <Filter>D3D9\Batch2D</Filter>
+    </ClCompile>
+    <ClCompile Include="src\D3D9\FrameReplay\FrameClock.cpp">
+      <Filter>D3D9\FrameReplay</Filter>
+    </ClCompile>
+    <ClCompile Include="src\D3D9\FrameReplay\RecordCost.cpp">
+      <Filter>D3D9\FrameReplay</Filter>
+    </ClCompile>
+    <ClCompile Include="src\D3D9\Batch2D\RecordClock.cpp">
+      <Filter>D3D9\Batch2D</Filter>
+    </ClCompile>
+    <ClCompile Include="src\D3D9\FrameList\FighterPrediction.cpp">
+      <Filter>D3D9\FrameList</Filter>
+    </ClCompile>
+    <ClCompile Include="src\D3D9\FrameList\PredictionError.cpp">
+      <Filter>D3D9\FrameList</Filter>
+    </ClCompile>
+    <ClCompile Include="src\D3D9\Device\ScreenSpaceMap.cpp">
+      <Filter>D3D9\Device</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Core\ModuleName.cpp">
+      <Filter>Core</Filter>
+    </ClCompile>
+    <ClCompile Include="src\D3D9\FrameReplay\FrameCompare.cpp">
+      <Filter>D3D9\FrameReplay</Filter>
+    </ClCompile>
+    <ClCompile Include="src\D3D9\FrameReplay\FrameTextures.cpp">
+      <Filter>D3D9\FrameReplay</Filter>
+    </ClCompile>
+    <ClCompile Include="src\D3D9\FrameReplay\ShadowTargets.cpp">
+      <Filter>D3D9\FrameReplay</Filter>
+    </ClCompile>
+    <ClCompile Include="src\D3D9\FrameReplay\FrameCommands.cpp">
+      <Filter>D3D9\FrameReplay</Filter>
+    </ClCompile>
+    <ClCompile Include="src\D3D9\FrameReplay\FrameReplay.cpp">
+      <Filter>D3D9\FrameReplay</Filter>
+    </ClCompile>
+    <ClCompile Include="src\D3D9\FrameReplay\FrameRules.cpp">
+      <Filter>D3D9\FrameReplay</Filter>
+    </ClCompile>
+    <ClCompile Include="src\D3D9\Stage3D\PassDraw.cpp">
+      <Filter>D3D9\Stage3D</Filter>
+    </ClCompile>
+    <ClCompile Include="src\D3D9\Batch2D\BatchDraw.cpp">
+      <Filter>D3D9\Batch2D</Filter>
+    </ClCompile>
+    <ClCompile Include="src\D3D9\Device\PipelineStream.cpp">
+      <Filter>D3D9\Device</Filter>
+    </ClCompile>
+    <ClCompile Include="src\D3D9\Device\PipelineCapture.cpp">
+      <Filter>D3D9\Device</Filter>
+    </ClCompile>
+    <ClCompile Include="src\D3D9\Stage3D\EffectPasses.cpp">
+      <Filter>D3D9\Stage3D</Filter>
+    </ClCompile>
+    <ClCompile Include="src\D3D9\Stage3D\StageProbe.cpp">
+      <Filter>D3D9\Stage3D</Filter>
+    </ClCompile>
+    <ClCompile Include="src\D3D9\Batch2D\EffectDrawParts.cpp">
+      <Filter>D3D9\Batch2D</Filter>
+    </ClCompile>
+    <ClCompile Include="src\D3D9\Stage3D\DepthState.cpp">
+      <Filter>D3D9\Stage3D</Filter>
+    </ClCompile>
+    <ClCompile Include="src\D3D9\Stage3D\StageRules.cpp">
+      <Filter>D3D9\Stage3D</Filter>
+    </ClCompile>
+    <ClCompile Include="src\D3D9\Stage3D\StageReplay.cpp">
+      <Filter>D3D9\Stage3D</Filter>
+    </ClCompile>
+    <ClCompile Include="src\D3D9\FrameList\FramePairing.cpp">
+      <Filter>D3D9\FrameList</Filter>
+    </ClCompile>
+    <ClCompile Include="src\D3D9\FrameList\ScreenProjection.cpp">
+      <Filter>D3D9\FrameList</Filter>
+    </ClCompile>
+    <ClCompile Include="src\D3D9\FrameList\EffectMatrices.cpp">
+      <Filter>D3D9\FrameList</Filter>
+    </ClCompile>
+    <ClCompile Include="src\D3D9\FrameList\FrameListView.cpp">
+      <Filter>D3D9\FrameList</Filter>
+    </ClCompile>
+    <ClCompile Include="src\D3D9\Batch2D\BatchProbe.cpp">
+      <Filter>D3D9\Batch2D</Filter>
+    </ClCompile>
+    <ClCompile Include="src\D3D9\Batch2D\BatchHooks.cpp">
+      <Filter>D3D9\Batch2D</Filter>
+    </ClCompile>
+    <ClCompile Include="src\D3D9\Batch2D\BatchReplay.cpp">
+      <Filter>D3D9\Batch2D</Filter>
+    </ClCompile>
+    <ClCompile Include="src\D3D9\Batch2D\FixedBatchRenderer.cpp">
+      <Filter>D3D9\Batch2D</Filter>
+    </ClCompile>
+    <ClCompile Include="src\D3D9\Batch2D\ScreenPassRenderer.cpp">
+      <Filter>D3D9\Batch2D</Filter>
+    </ClCompile>
+    <ClCompile Include="src\D3D9\Batch2D\FixedStateTranslation.cpp">
+      <Filter>D3D9\Batch2D</Filter>
+    </ClCompile>
+    <ClCompile Include="src\D3D9\Batch2D\PixelDiff.cpp">
+      <Filter>D3D9\Batch2D</Filter>
+    </ClCompile>
+    <ClCompile Include="src\D3D9\Batch2D\ReplayRule.cpp">
+      <Filter>D3D9\Batch2D</Filter>
+    </ClCompile>
+    <ClCompile Include="src\D3D9\Batch2D\TextureFormat.cpp">
+      <Filter>D3D9\Batch2D</Filter>
+    </ClCompile>
+    <ClCompile Include="src\D3D9\Batch2D\TextureUpload.cpp">
+      <Filter>D3D9\Batch2D</Filter>
+    </ClCompile>
+    <ClCompile Include="src\D3D9\Batch2D\EffectSource.cpp">
+      <Filter>D3D9\Batch2D</Filter>
+    </ClCompile>
+    <ClCompile Include="src\D3D9\Batch2D\ConstantPacking.cpp">
+      <Filter>D3D9\Batch2D</Filter>
+    </ClCompile>
+    <ClCompile Include="src\D3D9\Batch2D\FvfLayout.cpp">
+      <Filter>D3D9\Batch2D</Filter>
+    </ClCompile>
+    <ClCompile Include="src\D3D9\Batch2D\EffectLink.cpp">
+      <Filter>D3D9\Batch2D</Filter>
+    </ClCompile>
+    <ClCompile Include="src\D3D9\Batch2D\EffectSampler.cpp">
+      <Filter>D3D9\Batch2D</Filter>
+    </ClCompile>
+    <ClCompile Include="src\D3D9\Batch2D\EffectCalls.cpp">
+      <Filter>D3D9\Batch2D</Filter>
+    </ClCompile>
+    <ClCompile Include="src\D3D9\Batch2D\EffectSources.cpp">
+      <Filter>D3D9\Batch2D</Filter>
+    </ClCompile>
+    <ClCompile Include="src\D3D9\Batch2D\EffectProgram.cpp">
+      <Filter>D3D9\Batch2D</Filter>
+    </ClCompile>
+    <ClCompile Include="src\D3D9\Batch2D\EffectBatchRenderer.cpp">
+      <Filter>D3D9\Batch2D</Filter>
+    </ClCompile>
+    <ClCompile Include="src\D3D9\Batch2D\D3D12Resources.cpp">
+      <Filter>D3D9\Batch2D</Filter>
+    </ClCompile>
+    <ClCompile Include="src\D3D9\Batch2D\ReplayResources.cpp">
+      <Filter>D3D9\Batch2D</Filter>
+    </ClCompile>
+    <ClCompile Include="src\D3D9\Batch2D\SpriteBatcher.cpp">
+      <Filter>D3D9\Batch2D</Filter>
+    </ClCompile>
+    <ClCompile Include="src\D3D9\Draw\BitmapFile.cpp">
+      <Filter>D3D9\Draw</Filter>
+    </ClCompile>
+    <ClCompile Include="src\D3D9\Post\HlslCompiler.cpp">
+      <Filter>D3D9\Post</Filter>
     </ClCompile>
     <ClCompile Include="src\D3D9\Draw\ColourAlpha.cpp">
       <Filter>D3D9\Draw</Filter>
@@ -2446,6 +2683,9 @@
       <Filter>Overlay\Windows</Filter>
     </ClCompile>
     <ClCompile Include="src\Overlay\Panels\GraphicsPanel.cpp">
+      <Filter>Overlay\Panels</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Overlay\Panels\Direct3D12Panel.cpp">
       <Filter>Overlay\Panels</Filter>
     </ClCompile>
     <ClCompile Include="src\Core\Boot\Modules.cpp">
@@ -4646,6 +4886,42 @@
     <ClInclude Include="src\D3D9\Post\Shaders\StageDetailShader.h">
       <Filter>D3D9\Post\Shaders</Filter>
     </ClInclude>
+    <ClInclude Include="src\D3D9\Post\Shaders\ScreenPassVertex5.h">
+      <Filter>D3D9\Post\Shaders</Filter>
+    </ClInclude>
+    <ClInclude Include="src\D3D9\Post\Shaders\SceneUpscaleShader5.h">
+      <Filter>D3D9\Post\Shaders</Filter>
+    </ClInclude>
+    <ClInclude Include="src\D3D9\Post\Shaders\BicubicShader5.h">
+      <Filter>D3D9\Post\Shaders</Filter>
+    </ClInclude>
+    <ClInclude Include="src\D3D9\Post\Shaders\LanczosShader5.h">
+      <Filter>D3D9\Post\Shaders</Filter>
+    </ClInclude>
+    <ClInclude Include="src\D3D9\Post\Shaders\StageDetailShader5.h">
+      <Filter>D3D9\Post\Shaders</Filter>
+    </ClInclude>
+    <ClInclude Include="src\D3D9\Post\Shaders\FxaaShader5.h">
+      <Filter>D3D9\Post\Shaders</Filter>
+    </ClInclude>
+    <ClInclude Include="src\D3D9\Post\Shaders\SharpenShader5.h">
+      <Filter>D3D9\Post\Shaders</Filter>
+    </ClInclude>
+    <ClInclude Include="src\D3D9\Post\Shaders\RcasShader5.h">
+      <Filter>D3D9\Post\Shaders</Filter>
+    </ClInclude>
+    <ClInclude Include="src\D3D9\Post\Shaders\LookShader5.h">
+      <Filter>D3D9\Post\Shaders</Filter>
+    </ClInclude>
+    <ClInclude Include="src\D3D9\Post\Shaders\BloomBrightShader5.h">
+      <Filter>D3D9\Post\Shaders</Filter>
+    </ClInclude>
+    <ClInclude Include="src\D3D9\Post\Shaders\BloomBlurShader5.h">
+      <Filter>D3D9\Post\Shaders</Filter>
+    </ClInclude>
+    <ClInclude Include="src\D3D9\Post\Shaders\BloomMixShader5.h">
+      <Filter>D3D9\Post\Shaders</Filter>
+    </ClInclude>
     <ClInclude Include="src\D3D9\Post\Shaders\TextSharpenShader.h">
       <Filter>D3D9\Post\Shaders</Filter>
     </ClInclude>
@@ -4736,6 +5012,18 @@
     <ClInclude Include="src\D3D9\Device\RendererChoice.h">
       <Filter>D3D9\Device</Filter>
     </ClInclude>
+    <ClInclude Include="src\D3D9\Device12\Direct3D12FrontEnd.h">
+      <Filter>D3D9\Device12</Filter>
+    </ClInclude>
+    <ClInclude Include="src\D3D9\Overlay12\OverlayCompositor.h">
+      <Filter>D3D9\Overlay12</Filter>
+    </ClInclude>
+    <ClInclude Include="src\D3D9\Overlay12\OverlayRenderer.h">
+      <Filter>D3D9\Overlay12</Filter>
+    </ClInclude>
+    <ClInclude Include="src\D3D9\Overlay12\OverlayTypes.h">
+      <Filter>D3D9\Overlay12</Filter>
+    </ClInclude>
     <ClInclude Include="src\D3D9\Present12\CommandRing.h">
       <Filter>D3D9\Present12</Filter>
     </ClInclude>
@@ -4746,6 +5034,228 @@
       <Filter>D3D9\Present12</Filter>
     </ClInclude>
     <ClInclude Include="src\D3D9\Present12\OwnPresentRules.h">
+      <Filter>D3D9\Present12</Filter>
+    </ClInclude>
+    <ClInclude Include="src\D3D9\FrameList\FrameListProbe.h">
+      <Filter>D3D9\FrameList</Filter>
+    </ClInclude>
+    <ClInclude Include="src\D3D9\Batch2D\TechniqueTable.h">
+      <Filter>D3D9\Batch2D</Filter>
+    </ClInclude>
+    <ClInclude Include="src\D3D9\Batch2D\RegisterSnapshot.h">
+      <Filter>D3D9\Batch2D</Filter>
+    </ClInclude>
+    <ClInclude Include="src\D3D9\Batch2D\ScreenToClip.h">
+      <Filter>D3D9\Batch2D</Filter>
+    </ClInclude>
+    <ClInclude Include="src\D3D9\Batch2D\SamplerTables.h">
+      <Filter>D3D9\Batch2D</Filter>
+    </ClInclude>
+    <ClInclude Include="src\D3D9\FrameReplay\ProgramSlots.h">
+      <Filter>D3D9\FrameReplay</Filter>
+    </ClInclude>
+    <ClInclude Include="src\D3D9\FrameReplay\MatrixSites.h">
+      <Filter>D3D9\FrameReplay</Filter>
+    </ClInclude>
+    <ClInclude Include="src\D3D9\FrameList\WorldTags.h">
+      <Filter>D3D9\FrameList</Filter>
+    </ClInclude>
+    <ClInclude Include="src\D3D9\Present12\PicturePredictor.h">
+      <Filter>D3D9\Present12</Filter>
+    </ClInclude>
+    <ClInclude Include="src\D3D9\Present12\ProgramMailbox.h">
+      <Filter>D3D9\Present12</Filter>
+    </ClInclude>
+    <ClInclude Include="src\D3D9\Present12\PredictionClock.h">
+      <Filter>D3D9\Present12</Filter>
+    </ClInclude>
+    <ClInclude Include="src\D3D9\Present12\PredictionSwitch.h">
+      <Filter>D3D9\Present12</Filter>
+    </ClInclude>
+    <ClInclude Include="src\D3D9\Present12\FramePrediction.h">
+      <Filter>D3D9\Present12</Filter>
+    </ClInclude>
+    <ClInclude Include="src\D3D9\FrameReplay\TextureAges.h">
+      <Filter>D3D9\FrameReplay</Filter>
+    </ClInclude>
+    <ClInclude Include="src\D3D9\Device\TextureLocks.h">
+      <Filter>D3D9\Device</Filter>
+    </ClInclude>
+    <ClInclude Include="src\D3D9\FrameReplay\LabelCosts.h">
+      <Filter>D3D9\FrameReplay</Filter>
+    </ClInclude>
+    <ClInclude Include="src\D3D9\Batch2D\EffectDraw.h">
+      <Filter>D3D9\Batch2D</Filter>
+    </ClInclude>
+    <ClInclude Include="src\D3D9\Batch2D\EffectPipelineKey.h">
+      <Filter>D3D9\Batch2D</Filter>
+    </ClInclude>
+    <ClInclude Include="src\D3D9\Batch2D\UploadBuffer.h">
+      <Filter>D3D9\Batch2D</Filter>
+    </ClInclude>
+    <ClInclude Include="src\D3D9\Batch2D\UploadArena.h">
+      <Filter>D3D9\Batch2D</Filter>
+    </ClInclude>
+    <ClInclude Include="src\D3D9\FrameReplay\FrameClock.h">
+      <Filter>D3D9\FrameReplay</Filter>
+    </ClInclude>
+    <ClInclude Include="src\D3D9\FrameReplay\RecordCost.h">
+      <Filter>D3D9\FrameReplay</Filter>
+    </ClInclude>
+    <ClInclude Include="src\D3D9\Batch2D\RecordClock.h">
+      <Filter>D3D9\Batch2D</Filter>
+    </ClInclude>
+    <ClInclude Include="src\D3D9\FrameList\FighterPrediction.h">
+      <Filter>D3D9\FrameList</Filter>
+    </ClInclude>
+    <ClInclude Include="src\D3D9\FrameList\PredictionError.h">
+      <Filter>D3D9\FrameList</Filter>
+    </ClInclude>
+    <ClInclude Include="src\D3D9\Device\ScreenSpaceMap.h">
+      <Filter>D3D9\Device</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Core\ModuleName.h">
+      <Filter>Core</Filter>
+    </ClInclude>
+    <ClInclude Include="src\D3D9\FrameReplay\FrameCompare.h">
+      <Filter>D3D9\FrameReplay</Filter>
+    </ClInclude>
+    <ClInclude Include="src\D3D9\FrameReplay\FrameTextures.h">
+      <Filter>D3D9\FrameReplay</Filter>
+    </ClInclude>
+    <ClInclude Include="src\D3D9\FrameReplay\ShadowTargets.h">
+      <Filter>D3D9\FrameReplay</Filter>
+    </ClInclude>
+    <ClInclude Include="src\D3D9\FrameReplay\FrameCommands.h">
+      <Filter>D3D9\FrameReplay</Filter>
+    </ClInclude>
+    <ClInclude Include="src\D3D9\FrameReplay\FrameReplay.h">
+      <Filter>D3D9\FrameReplay</Filter>
+    </ClInclude>
+    <ClInclude Include="src\D3D9\FrameReplay\FrameRules.h">
+      <Filter>D3D9\FrameReplay</Filter>
+    </ClInclude>
+    <ClInclude Include="src\D3D9\Stage3D\PassDraw.h">
+      <Filter>D3D9\Stage3D</Filter>
+    </ClInclude>
+    <ClInclude Include="src\D3D9\Batch2D\BatchDraw.h">
+      <Filter>D3D9\Batch2D</Filter>
+    </ClInclude>
+    <ClInclude Include="src\D3D9\Device\PipelineStream.h">
+      <Filter>D3D9\Device</Filter>
+    </ClInclude>
+    <ClInclude Include="src\D3D9\Device\PipelineCapture.h">
+      <Filter>D3D9\Device</Filter>
+    </ClInclude>
+    <ClInclude Include="src\D3D9\Stage3D\EffectPasses.h">
+      <Filter>D3D9\Stage3D</Filter>
+    </ClInclude>
+    <ClInclude Include="src\D3D9\Stage3D\StageProbe.h">
+      <Filter>D3D9\Stage3D</Filter>
+    </ClInclude>
+    <ClInclude Include="src\D3D9\Batch2D\EffectDrawParts.h">
+      <Filter>D3D9\Batch2D</Filter>
+    </ClInclude>
+    <ClInclude Include="src\D3D9\Stage3D\DepthState.h">
+      <Filter>D3D9\Stage3D</Filter>
+    </ClInclude>
+    <ClInclude Include="src\D3D9\Stage3D\StageRules.h">
+      <Filter>D3D9\Stage3D</Filter>
+    </ClInclude>
+    <ClInclude Include="src\D3D9\Stage3D\StageReplay.h">
+      <Filter>D3D9\Stage3D</Filter>
+    </ClInclude>
+    <ClInclude Include="src\D3D9\Draw\DrawKinds.h">
+      <Filter>D3D9\Draw</Filter>
+    </ClInclude>
+    <ClInclude Include="src\D3D9\FrameList\FramePairing.h">
+      <Filter>D3D9\FrameList</Filter>
+    </ClInclude>
+    <ClInclude Include="src\D3D9\FrameList\ScreenProjection.h">
+      <Filter>D3D9\FrameList</Filter>
+    </ClInclude>
+    <ClInclude Include="src\D3D9\FrameList\EffectMatrices.h">
+      <Filter>D3D9\FrameList</Filter>
+    </ClInclude>
+    <ClInclude Include="src\D3D9\FrameList\FrameListView.h">
+      <Filter>D3D9\FrameList</Filter>
+    </ClInclude>
+    <ClInclude Include="src\D3D9\Batch2D\BatchKinds.h">
+      <Filter>D3D9\Batch2D</Filter>
+    </ClInclude>
+    <ClInclude Include="src\D3D9\Batch2D\BatchProbe.h">
+      <Filter>D3D9\Batch2D</Filter>
+    </ClInclude>
+    <ClInclude Include="src\D3D9\Batch2D\BatchHooks.h">
+      <Filter>D3D9\Batch2D</Filter>
+    </ClInclude>
+    <ClInclude Include="src\D3D9\Batch2D\BatchReplay.h">
+      <Filter>D3D9\Batch2D</Filter>
+    </ClInclude>
+    <ClInclude Include="src\D3D9\Batch2D\FixedBatchRenderer.h">
+      <Filter>D3D9\Batch2D</Filter>
+    </ClInclude>
+    <ClInclude Include="src\D3D9\Batch2D\ScreenPassRenderer.h">
+      <Filter>D3D9\Batch2D</Filter>
+    </ClInclude>
+    <ClInclude Include="src\D3D9\Batch2D\FixedStateTranslation.h">
+      <Filter>D3D9\Batch2D</Filter>
+    </ClInclude>
+    <ClInclude Include="src\D3D9\Batch2D\PixelDiff.h">
+      <Filter>D3D9\Batch2D</Filter>
+    </ClInclude>
+    <ClInclude Include="src\D3D9\Batch2D\ReplayRule.h">
+      <Filter>D3D9\Batch2D</Filter>
+    </ClInclude>
+    <ClInclude Include="src\D3D9\Batch2D\TextureFormat.h">
+      <Filter>D3D9\Batch2D</Filter>
+    </ClInclude>
+    <ClInclude Include="src\D3D9\Batch2D\TextureUpload.h">
+      <Filter>D3D9\Batch2D</Filter>
+    </ClInclude>
+    <ClInclude Include="src\D3D9\Batch2D\EffectSource.h">
+      <Filter>D3D9\Batch2D</Filter>
+    </ClInclude>
+    <ClInclude Include="src\D3D9\Batch2D\ConstantPacking.h">
+      <Filter>D3D9\Batch2D</Filter>
+    </ClInclude>
+    <ClInclude Include="src\D3D9\Batch2D\FvfLayout.h">
+      <Filter>D3D9\Batch2D</Filter>
+    </ClInclude>
+    <ClInclude Include="src\D3D9\Batch2D\EffectLink.h">
+      <Filter>D3D9\Batch2D</Filter>
+    </ClInclude>
+    <ClInclude Include="src\D3D9\Batch2D\EffectSampler.h">
+      <Filter>D3D9\Batch2D</Filter>
+    </ClInclude>
+    <ClInclude Include="src\D3D9\Batch2D\EffectCalls.h">
+      <Filter>D3D9\Batch2D</Filter>
+    </ClInclude>
+    <ClInclude Include="src\D3D9\Batch2D\EffectSources.h">
+      <Filter>D3D9\Batch2D</Filter>
+    </ClInclude>
+    <ClInclude Include="src\D3D9\Batch2D\EffectProgram.h">
+      <Filter>D3D9\Batch2D</Filter>
+    </ClInclude>
+    <ClInclude Include="src\D3D9\Batch2D\EffectBatchRenderer.h">
+      <Filter>D3D9\Batch2D</Filter>
+    </ClInclude>
+    <ClInclude Include="src\D3D9\Batch2D\D3D12Resources.h">
+      <Filter>D3D9\Batch2D</Filter>
+    </ClInclude>
+    <ClInclude Include="src\D3D9\Batch2D\ReplayResources.h">
+      <Filter>D3D9\Batch2D</Filter>
+    </ClInclude>
+    <ClInclude Include="src\D3D9\Batch2D\SpriteBatcher.h">
+      <Filter>D3D9\Batch2D</Filter>
+    </ClInclude>
+    <ClInclude Include="src\D3D9\Draw\BitmapFile.h">
+      <Filter>D3D9\Draw</Filter>
+    </ClInclude>
+    <ClInclude Include="src\D3D9\Post\HlslCompiler.h">
+      <Filter>D3D9\Post</Filter>
+    </ClInclude>
+    <ClInclude Include="src\D3D9\Present12\ResourceBarrier.h">
       <Filter>D3D9\Present12</Filter>
     </ClInclude>
     <ClInclude Include="src\D3D9\Draw\ColourAlpha.h">
@@ -4896,6 +5406,9 @@
       <Filter>Overlay\Windows</Filter>
     </ClInclude>
     <ClInclude Include="src\Overlay\Panels\GraphicsPanel.h">
+      <Filter>Overlay\Panels</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Overlay\Panels\Direct3D12Panel.h">
       <Filter>Overlay\Panels</Filter>
     </ClInclude>
     <ClInclude Include="src\Game\Engine\GameOffsets.h">

@@ -43,6 +43,14 @@ D3DFORMAT FormatOf(IDirect3DBaseTexture9* texture)
 
 }
 
+bool SmoothMagnification::Smooths(IDirect3DBaseTexture9* texture, DWORD magFilter)
+{
+	const D3DFORMAT format = FormatOf(texture);
+	const bool smooth = MagnifyRule::WantsLinear(format, magFilter, ScaledTargets::IsScaledTexture(texture));
+	NoteFormat(format, smooth);
+	return smooth;
+}
+
 SmoothMagnification::SmoothMagnification(IDirect3DDevice9* device)
 	: m_device(device)
 {
@@ -51,15 +59,11 @@ SmoothMagnification::SmoothMagnification(IDirect3DDevice9* device)
 	if (FAILED(device->GetTexture(kStage, &texture)) || texture == nullptr)
 		return;
 
-	const D3DFORMAT format = FormatOf(texture);
-	const bool scaled = ScaledTargets::IsScaledTexture(texture);
-	texture->Release();
-
 	DWORD filter = D3DTEXF_NONE;
 	device->GetSamplerState(kStage, D3DSAMP_MAGFILTER, &filter);
 
-	const bool smooth = MagnifyRule::WantsLinear(format, filter, scaled);
-	NoteFormat(format, smooth);
+	const bool smooth = Smooths(texture, filter);
+	texture->Release();
 
 	if (!smooth)
 		return;

@@ -164,6 +164,7 @@ const char* const kDefaultIniLines[] = {
 	"SoundStatusCache = 0",
 	"AsyncCgFree = 1",
 	"RenderTargetPool = 1",
+	"PredictFrames = 0",
 	"",
 	"[Music]",
 	"KeepMenuMusic = 1",

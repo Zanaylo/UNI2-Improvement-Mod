@@ -8,7 +8,9 @@
 #include "D3D9/Device/ScaledTargets.h"
 #include "D3D9/Device/SceneScale.h"
 #include "D3D9/Device/StageDetail.h"
+#include "D3D9/FrameReplay/FrameReplay.h"
 #include "D3D9/Post/Shaders/StageDetailShader.h"
+#include "D3D9/Post/Shaders/StageDetailShader5.h"
 #include "D3D9/Post/UpscaleFilter.h"
 
 #include <cstdarg>
@@ -154,17 +156,26 @@ bool TargetIsBackBuffer(IDirect3DDevice9* device, D3DSURFACE_DESC& outDesc)
 	return same;
 }
 
+D3D12_SHADER_BYTECODE Bytecode12(const void* data, size_t size)
+{
+	return { data, size };
+}
+
 void Upscale(IDirect3DDevice9* device, IDirect3DBaseTexture9* source, const D3DSURFACE_DESC& sourceDesc,
 	const ScratchTarget& target)
 {
 	device->SetRenderTarget(0, target.Surface());
 
-	FullScreenQuad::SetConstant(device, 0, static_cast<float>(sourceDesc.Width),
-		static_cast<float>(sourceDesc.Height), 1.0f / static_cast<float>(sourceDesc.Width),
-		1.0f / static_cast<float>(sourceDesc.Height));
+	const float width = static_cast<float>(sourceDesc.Width);
+	const float height = static_cast<float>(sourceDesc.Height);
+	const UpscaleFilter::Bytecode shader12 = UpscaleFilter::GetBytecode12(g_kind);
+	const bool linear = UpscaleFilter::WantsLinear(g_kind);
+	const FrameReplay::ScreenPass pass = { target.Surface(), Bytecode12(shader12.data, shader12.size),
+		{ source, nullptr, nullptr, nullptr }, linear, { width, height, 1.0f / width, 1.0f / height } };
+	FrameReplay::RecordedScreenPass recorded(pass);
 
-	FullScreenQuad::Draw(device, g_shader.Get(), source, target.Width(), target.Height(),
-		UpscaleFilter::WantsLinear(g_kind));
+	FullScreenQuad::SetConstant(device, 0, pass.constants[0], pass.constants[1], pass.constants[2], pass.constants[3]);
+	FullScreenQuad::Draw(device, g_shader.Get(), source, target.Width(), target.Height(), linear);
 }
 
 void BindDetailTexture(IDirect3DDevice9* device, DWORD stage, IDirect3DBaseTexture9* texture)
@@ -186,7 +197,12 @@ void Combine(IDirect3DDevice9* device, IDirect3DBaseTexture9* source)
 		BindDetailTexture(device, kFirstDetailStage + i, detail[i]);
 
 	device->SetRenderTarget(0, g_target.Surface());
-	FullScreenQuad::SetConstant(device, 0, kVisibilitySensitivity, kDarkestStage, 0.0f, 0.0f);
+	const FrameReplay::ScreenPass pass = { g_target.Surface(), Bytecode12(kStageDetailShader5, sizeof(kStageDetailShader5)),
+		{ g_upscaled.Texture(), StageDetail::Detailed(), source, StageDetail::Snapshot() }, true,
+		{ kVisibilitySensitivity, kDarkestStage, 0.0f, 0.0f } };
+	FrameReplay::RecordedScreenPass recorded(pass);
+
+	FullScreenQuad::SetConstant(device, 0, pass.constants[0], pass.constants[1], pass.constants[2], pass.constants[3]);
 	FullScreenQuad::Draw(device, g_detailShader.Get(), g_upscaled.Texture(), g_target.Width(), g_target.Height(),
 		true, StageDetail::Detailed());
 }
@@ -293,6 +309,14 @@ IDirect3DBaseTexture9* SceneUpscale::OnSetTexture(IDirect3DDevice9* device, DWOR
 		g_announced = true;
 		LOG("[SceneUpscale] %s", g_status);
 	}
+
+	return g_target.Texture();
+}
+
+IDirect3DBaseTexture9* SceneUpscale::Replacement(IDirect3DBaseTexture9* texture)
+{
+	if (texture == nullptr || texture != g_source)
+		return texture;
 
 	return g_target.Texture();
 }

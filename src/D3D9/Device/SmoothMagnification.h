@@ -8,6 +8,8 @@ public:
 	explicit SmoothMagnification(IDirect3DDevice9* device);
 	~SmoothMagnification();
 
+	static bool Smooths(IDirect3DBaseTexture9* texture, DWORD magFilter);
+
 	SmoothMagnification(const SmoothMagnification&) = delete;
 	SmoothMagnification& operator=(const SmoothMagnification&) = delete;
 

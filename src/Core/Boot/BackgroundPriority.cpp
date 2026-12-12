@@ -4,6 +4,7 @@
 #include "Core/Config/interfaces.h"
 #include "Core/logger.h"
 #include "Core/utils.h"
+#include "D3D9/Device/D3D9On12.h"
 #include "Network/NetLink.h"
 #include "Network/NetLog.h"
 
@@ -98,7 +99,7 @@ void Restore()
 
 void BackgroundPriority::Update()
 {
-	switch (g_boost.Update(g_modVals.backgroundFullSpeed, HotkeyFocus(), IsOnline()))
+	switch (g_boost.Update(g_modVals.backgroundFullSpeed, HotkeyFocus(), IsOnline() || D3D9On12::IsRunning()))
 	{
 	case BackgroundBoost::Change_Raise:
 		Raise();

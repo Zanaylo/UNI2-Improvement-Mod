@@ -396,6 +396,7 @@ void ScaledTargets::Attach(IDirect3DDevice9* device)
 	Hook(vtable, kCreateTextureIndex, g_createTextureHook, &HookedCreateTexture);
 	Hook(vtable, kCreateRenderTargetIndex, g_createRenderTargetHook, &HookedCreateRenderTarget);
 	Hook(vtable, kCreateDepthStencilSurfaceIndex, g_createDepthStencilHook, &HookedCreateDepthStencilSurface);
+	ScaledDeviceState::AttachCopies(device);
 
 	if (!g_active)
 	{

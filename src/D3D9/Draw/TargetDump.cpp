@@ -4,6 +4,7 @@
 #include "Core/utils.h"
 #include "D3D9/Device/ScaledTargets.h"
 #include "D3D9/Device/TargetSizeMask.h"
+#include "D3D9/Draw/BitmapFile.h"
 #include "D3D9/Draw/DrawTrace.h"
 
 #include <d3d9.h>
@@ -14,67 +15,14 @@
 namespace {
 
 constexpr int kMaxSurfaces = 32;
-constexpr WORD kBitmapMagic = 0x4d42;
-constexpr WORD kBitsPerPixel = 32;
 
 bool g_armed = false;
 int g_afterDraw = -1;
 constexpr int kAfterDrawSlot = 64;
 
-#pragma pack(push, 1)
-struct BitmapHeader
-{
-	WORD magic;
-	DWORD fileSize;
-	DWORD reserved;
-	DWORD dataOffset;
-	DWORD infoSize;
-	LONG width;
-	LONG height;
-	WORD planes;
-	WORD bitsPerPixel;
-	DWORD compression;
-	DWORD imageSize;
-	LONG xPerMeter;
-	LONG yPerMeter;
-	DWORD coloursUsed;
-	DWORD coloursImportant;
-};
-#pragma pack(pop)
-
 bool IsFourByteFormat(D3DFORMAT format)
 {
 	return format == D3DFMT_A8R8G8B8 || format == D3DFMT_X8R8G8B8;
-}
-
-bool WriteBitmap(const char* leaf, const D3DLOCKED_RECT& locked, UINT width, UINT height)
-{
-	const std::string path = GetModRootPath(leaf);
-	FILE* file = nullptr;
-
-	if (fopen_s(&file, path.c_str(), "wb") != 0 || file == nullptr)
-		return false;
-
-	const DWORD rowBytes = width * sizeof(DWORD);
-	BitmapHeader header = {};
-	header.magic = kBitmapMagic;
-	header.dataOffset = sizeof(BitmapHeader);
-	header.fileSize = header.dataOffset + rowBytes * height;
-	header.infoSize = sizeof(BitmapHeader) - offsetof(BitmapHeader, infoSize);
-	header.width = static_cast<LONG>(width);
-	header.height = -static_cast<LONG>(height);
-	header.planes = 1;
-	header.bitsPerPixel = kBitsPerPixel;
-	header.imageSize = rowBytes * height;
-
-	fwrite(&header, sizeof(header), 1, file);
-
-	const auto* rows = static_cast<const unsigned char*>(locked.pBits);
-	for (UINT y = 0; y < height; ++y)
-		fwrite(rows + y * locked.Pitch, rowBytes, 1, file);
-
-	fclose(file);
-	return true;
 }
 
 IDirect3DSurface9* Resolved(IDirect3DDevice9* device, IDirect3DSurface9* surface, const D3DSURFACE_DESC& desc)
@@ -127,7 +75,7 @@ void Dump(IDirect3DDevice9* device, IDirect3DSurface9* surface, int index)
 	if (SUCCEEDED(device->GetRenderTargetData(source, memory)) &&
 		SUCCEEDED(memory->LockRect(&locked, nullptr, D3DLOCK_READONLY)))
 	{
-		const bool written = WriteBitmap(leaf, locked, desc.Width, desc.Height);
+		const bool written = BitmapFile::Write(leaf, locked.pBits, locked.Pitch, desc.Width, desc.Height);
 		memory->UnlockRect();
 		LOG_RAW("dump %d %p %ux%u multisample %d -> %s%s", index, static_cast<void*>(surface), desc.Width,
 			desc.Height, static_cast<int>(desc.MultiSampleType), leaf, written ? "" : " (not written)");

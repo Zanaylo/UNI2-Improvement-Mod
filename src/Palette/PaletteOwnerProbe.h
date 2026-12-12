@@ -16,6 +16,7 @@ namespace PaletteOwnerProbe
 	};
 
 	bool Install();
+	const void* CurrentDrawObject();
 
 	void SetEnabled(bool enabled);
 	bool IsEnabled();

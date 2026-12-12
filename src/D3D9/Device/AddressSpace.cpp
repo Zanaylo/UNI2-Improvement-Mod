@@ -73,7 +73,10 @@ AddressSpace::Summary AddressSpace::Walk()
 	while (address < last && VirtualQuery(address, &region, sizeof(region)) == sizeof(region))
 	{
 		Add(summary, region);
-		address = static_cast<const uint8_t*>(region.BaseAddress) + region.RegionSize;
+		const uintptr_t next = reinterpret_cast<uintptr_t>(region.BaseAddress) + region.RegionSize;
+		if (region.RegionSize == 0 || next <= reinterpret_cast<uintptr_t>(address))
+			break;
+		address = reinterpret_cast<const uint8_t*>(next);
 	}
 
 	return summary;

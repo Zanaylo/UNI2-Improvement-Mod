@@ -40,6 +40,8 @@ namespace GameOffsets
 	constexpr uintptr_t kPlayerDataBaseY = 0x68;
 	constexpr uintptr_t kPlayerDataOffsetX = 0x70;
 	constexpr uintptr_t kPlayerDataOffsetY = 0x74;
+	constexpr uintptr_t kPlayerDataSpeedY = 0x124;
+	constexpr uintptr_t kPlayerDataSecondSpeedY = 0x13c;
 
 	constexpr uintptr_t kPlayerDataFacing = 0x644;
 
@@ -351,6 +353,8 @@ namespace GameOffsets
 	constexpr uintptr_t kFnLoadCharaPalette = 0x1c9bd0;
 
 	constexpr uintptr_t kFnSetEffectFloatParam = 0x15790;
+	constexpr uintptr_t kFnSetEffectMatrixParam = 0x156f0;
+	constexpr uintptr_t kEffectParamCursor = 0x602ff8;
 	constexpr uintptr_t kEffectTintCallSite = 0x1541d;
 	constexpr uintptr_t kFnCharaDraw = 0xbe140;
 	constexpr uintptr_t kSeatWindowStart = 0x5a5930;
@@ -817,6 +821,18 @@ namespace GameOffsets
 	constexpr uintptr_t kFnPresent = 0xafd20;
 	constexpr uintptr_t kFnDeviceReset = 0xb1210;
 	constexpr uintptr_t kFnRestoreDevice = 0x4dcc80;
+	constexpr uintptr_t kFnHan6DrawObject = 0x0bdc10;
+	constexpr uintptr_t kHan6DrawObjectUnwind = 0x507878;
+	constexpr uintptr_t kFnHan6DrawLayer = 0x0bd700;
+	constexpr uintptr_t kFnHan6DrawPart = 0x0bff20;
+	constexpr uintptr_t kHan6DrawPartUnwind = 0x50792b;
+	constexpr uintptr_t kSecurityCookie = 0x5a3bdc;
+	constexpr uintptr_t kFnSpriteBatchFlush = 0x010e50;
+	constexpr uintptr_t kSpriteBatcher = 0x43e37cc;
+	constexpr uintptr_t kEffectBindings = 0x844d30;
+	constexpr uintptr_t kFnSpriteBatchAppend = 0x010be0;
+	constexpr uintptr_t kSpriteBlendTable = 0x5a3c60;
+	constexpr uintptr_t kSpriteFilterTable = 0x5a3c20;
 
 	constexpr uintptr_t kFnFrameWait = 0xdc0b0;
 	constexpr uintptr_t kFrameWaitHasQpc = 0x848e48;

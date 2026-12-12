@@ -1,5 +1,7 @@
 #pragma once
 
+#include <cstddef>
+
 namespace AntiAlias
 {
 	enum Level
@@ -38,10 +40,17 @@ namespace SharpenMode
 		Kind_COUNT
 	};
 
+	struct Bytecode
+	{
+		const void* data;
+		size_t size;
+	};
+
 	int Clamp(int kind);
 
 	const char* GetName(int kind);
 	const char* Describe(int kind);
 
 	const void* GetBytecode(int kind);
+	Bytecode GetBytecode12(int kind);
 }

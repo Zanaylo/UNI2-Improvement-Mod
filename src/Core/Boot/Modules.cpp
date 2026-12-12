@@ -24,6 +24,14 @@
 #include "D3D9/Device/SceneScale.h"
 #include "D3D9/Post/SceneUpscale.h"
 #include "D3D9/Device/StageDetail.h"
+#include "D3D9/Batch2D/BatchProbe.h"
+#include "D3D9/Stage3D/StageProbe.h"
+#include "D3D9/Stage3D/StageReplay.h"
+#include "D3D9/Batch2D/BatchReplay.h"
+#include "D3D9/Present12/FramePrediction.h"
+#include "D3D9/Device/D3D9On12.h"
+#include "D3D9/FrameList/FrameListProbe.h"
+#include "D3D9/FrameList/FrameListView.h"
 #include "Game/Audio/AnnouncerImport.h"
 #include "Game/Audio/BgmControl.h"
 #include "Game/Audio/CharaSounds.h"
@@ -261,6 +269,13 @@ const Task kPresentBegin[] = {
 	[] { if (!ScreenDirector::kOnHold) CharaSelectProbe::OnFrame(); },
 	[] { MemoryMap::InvalidateEffectSlotCache(); },
 	[] { HitboxData::InvalidateFrameCache(); },
+	[] { FrameListProbe::OnFrame(); },
+	[] { BatchProbe::OnFrame(); },
+	[] { StageProbe::OnFrame(); },
+	[] { StageReplay::OnFrame(); },
+	[] { BatchReplay::OnFrame(); },
+	[] { FramePrediction::OnFrame(); },
+	[] { if (!D3D9On12::PresentsItself()) D3D9On12::LogDebugMessages(); },
 	[](IDirect3DDevice9* device) { StageCapture::OnPresent(device); },
 };
 
@@ -326,6 +341,7 @@ const Task kHud[] = {
 	[](IDirect3DDevice9* device) { if (Loaded(FeatureCatalog::Id_Training)) { HudOpacity::Scope scope(HudLayers::Element_Mod); HealthReadout::Render(device); } },
 	[](IDirect3DDevice9* device) { HudOpacity::Scope scope(HudLayers::Element_Menus); TrainingMenuItems::Render(device); },
 	[](IDirect3DDevice9* device) { OptionTitle::Render(device); },
+	[](IDirect3DDevice9* device) { FrameListView::Render(device); },
 };
 
 const Task kInput[] = {

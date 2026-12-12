@@ -1566,6 +1566,23 @@ const LanguageCatalog::Entry kEntries[] = {
 	{ "%s and %s use the same modifiers.", u8"%s y %s usan los mismos modificadores." },
 	{ "Add-on missions", u8"Misiones de add-ons" },
 	{ "Missions added by your add-ons.", u8"Misiones agregadas por tus add-ons." },
+	{ "Direct3D 12", u8"Direct3D 12" },
+	{ "Renderer", u8"Renderizador" },
+	{ "Direct3D 9 (the game's own)", u8"Direct3D 9 (el del juego)" },
+	{ "Direct3D 12 (test)", u8"Direct3D 12 (prueba)" },
+	{ "Direct3D 12 draws the game through the mod and shows it the way DXVK does, so in a borderless window Windows can skip its compositor. Predicted frames need it. Turns DXVK and dgVoodoo off. Restart the game to apply. Game default: Direct3D 9.", u8"Dibuja el juego a través del mod y muestra la imagen como DXVK, así que, en ventana sin bordes, Windows puede saltarse su compositor. Los frames predichos lo necesitan. Desactiva DXVK y dgVoodoo. Reinicia el juego para aplicar. Predeterminado del juego: Direct3D 9." },
+	{ "Running on Direct3D 12.", u8"Funcionando con Direct3D 12." },
+	{ "Running on Direct3D 9.", u8"Funcionando con Direct3D 9." },
+	{ "Needs Direct3D 12.", u8"Necesita Direct3D 12." },
+	{ "Your screen runs at %d Hz. Predicted frames need more than 60 Hz.", u8"Tu pantalla está a %d Hz. Los frames predichos necesitan más de 60 Hz." },
+	{ "Starting.", u8"Iniciando." },
+	{ "Not running yet: %s", u8"Todavía no funciona: %s" },
+	{ "%.0f predicted frames a second on a %d Hz screen.", u8"%.0f frames predichos por segundo en una pantalla de %d Hz." },
+	{ "Steam's FPS counter still only shows on the game's own frames, so it can flicker.", u8"El contador de FPS de Steam todavía solo aparece en los frames del propio juego, así que puede parpadear." },
+	{ "Predicted frames", u8"Frames predichos" },
+	{ "Predict frames above 60 Hz", u8"Predecir frames por encima de 60 Hz" },
+	{ "The game makes 60 frames a second. On a faster screen this fills the refreshes in between with the last frame moved ahead: characters, effects and camera. The game and your inputs do not change. Needs Direct3D 12. Game default: off.", u8"El juego genera 60 frames por segundo. En una pantalla más rápida, llena las actualizaciones intermedias con el último frame adelantado: personajes, efectos y cámara. El juego y tus inputs no cambian. Necesita Direct3D 12. Predeterminado del juego: desactivado." },
+	{ "Paused: an active shader pack or mod effect cannot be predicted yet.", u8"En pausa: un shader pack o efecto del mod activo todavía no se puede predecir." },
 };
 
 }

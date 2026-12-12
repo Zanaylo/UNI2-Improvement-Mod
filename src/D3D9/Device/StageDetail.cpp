@@ -3,6 +3,7 @@
 #include "Core/logger.h"
 #include "D3D9/Device/DeviceHooks.h"
 #include "D3D9/Device/ScaledTargets.h"
+#include "D3D9/FrameReplay/FrameReplay.h"
 #include "D3D9/Post/ScratchTarget.h"
 #include "Game/Display/InternalResolution.h"
 
@@ -89,8 +90,12 @@ void Replay(IDirect3DDevice9* device, IDirect3DSurface9* sceneLayer, const Stage
 	const float scaleX = static_cast<float>(g_detailed.Width()) / static_cast<float>(InternalResolution::kBaseWidth);
 	const float scaleY = static_cast<float>(g_detailed.Height()) / static_cast<float>(InternalResolution::kBaseHeight);
 
-	const HRESULT result = PretransformedDraws::ReplayIndexed(device, draw.type, draw.baseVertex, draw.minVertex,
-		draw.vertexCount, draw.startIndex, draw.primitiveCount, scaleX, scaleY, original);
+	HRESULT result = S_OK;
+	{
+		FrameReplay::RecordedDetailDraw recorded(device, draw, scaleX, scaleY);
+		result = PretransformedDraws::ReplayIndexed(device, draw.type, draw.baseVertex, draw.minVertex, draw.vertexCount,
+			draw.startIndex, draw.primitiveCount, scaleX, scaleY, original);
+	}
 
 	device->SetRenderTarget(0, sceneLayer);
 	device->SetViewport(&viewport);
@@ -130,6 +135,7 @@ void StageDetail::OnIndexedDraw(IDirect3DDevice9* device, const IndexedDraw& dra
 	if (FAILED(device->StretchRect(sceneLayer.Get(), nullptr, g_snapshot.Surface(), nullptr, D3DTEXF_NONE)))
 		return;
 
+	FrameReplay::OnStretchRect(sceneLayer.Get(), nullptr, g_snapshot.Surface(), nullptr);
 	Replay(device, sceneLayer.Get(), draw, original);
 }
 

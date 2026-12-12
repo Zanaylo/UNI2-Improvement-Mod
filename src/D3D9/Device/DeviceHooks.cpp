@@ -13,6 +13,7 @@
 #include "Core/Boot/Standby.h"
 #include "Game/Display/CharaSmoothing.h"
 #include "Core/Config/Features.h"
+#include "D3D9/Device/D3D9On12.h"
 #include "D3D9/Device/ExclusiveSupersample.h"
 #include "Web/UpdateInstall.h"
 #include "D3D9/Device/ResetClock.h"
@@ -25,10 +26,16 @@
 #include "D3D9/Device/ScaledDeviceState.h"
 #include "D3D9/Device/ScaledTargets.h"
 #include "D3D9/Device/StageDetail.h"
+#include "D3D9/Device/TextureLocks.h"
+#include "D3D9/Batch2D/BatchReplay.h"
+#include "D3D9/Stage3D/StageProbe.h"
+#include "D3D9/Stage3D/StageReplay.h"
+#include "D3D9/FrameReplay/FrameReplay.h"
 #include "D3D9/Post/SceneUpscale.h"
 #include "D3D9/Draw/DrawTrace.h"
 #include "D3D9/Draw/TargetDump.h"
 #include "D3D9/Post/PostChain.h"
+#include "D3D9/Overlay12/OverlayCompositor.h"
 #include "D3D9/Present12/OwnPresenter.h"
 #include "Core/Boot/BackgroundPriority.h"
 #include "Game/Display/DisplaySync.h"
@@ -99,7 +106,10 @@ volatile LONG g_watching = 0;
 bool g_setTextureActive = true;
 bool g_drawsActive = true;
 bool g_clearActive = true;
+bool g_copiesActive = false;
 bool g_inModRender = false;
+
+void SyncDrawHooks();
 
 struct ModRenderGuard
 {
@@ -187,7 +197,9 @@ HRESULT STDMETHODCALLTYPE HookedReset(IDirect3DDevice9* device, D3DPRESENT_PARAM
 		CharaSmoothing::OnDeviceLost();
 		StageDetail::OnDeviceLost();
 		ExclusiveSupersample::OnDeviceLost(device);
+		FrameReplay::OnDeviceLost();
 		OwnPresenter::OnDeviceLost();
+		Overlay12::OnDeviceLost();
 		ResetClock::OnModReleased();
 	}
 
@@ -213,6 +225,9 @@ HRESULT STDMETHODCALLTYPE HookedReset(IDirect3DDevice9* device, D3DPRESENT_PARAM
 				ExclusiveSupersample::Finish(device, translation, *presentParameters);
 				LogSwapChain(device, "after reset");
 				g_presentParameters = *presentParameters;
+				if (presentParameters->hDeviceWindow != nullptr && IsWindow(presentParameters->hDeviceWindow))
+					g_gameProc.hWndGame = presentParameters->hDeviceWindow;
+				OwnPresenter::ShowGameItsFormat(*presentParameters, asked.BackBufferFormat);
 			}
 
 			InterlockedIncrement(&g_resetGeneration);
@@ -222,6 +237,12 @@ HRESULT STDMETHODCALLTYPE HookedReset(IDirect3DDevice9* device, D3DPRESENT_PARAM
 			AddonManager::OnDeviceReset();
 			FrozenFrame::OnDeviceReset(device, g_presentParameters.BackBufferWidth,
 				g_presentParameters.BackBufferHeight, g_presentParameters.BackBufferFormat);
+			if (D3D9On12::IsNative())
+			{
+				if (!FrameReplay::StartNative(device))
+					LOG_WARN("Device hooks: FrameReplay::StartNative failed after reset");
+				SyncDrawHooks();
+			}
 		}
 		else
 		{
@@ -342,7 +363,11 @@ HRESULT STDMETHODCALLTYPE HookedClear(IDirect3DDevice9* device, DWORD count, con
 	const D3DRECT* const scaledRects = IS_GAME_CALLER() ? ScaledDeviceState::ScaleClearRects(count, rects) : rects;
 	DrawTrace::OnClear(device, count, scaledRects, flags, color);
 
-	return g_clearHook.Original()(device, count, scaledRects, flags, color, z, stencil);
+	const HRESULT result = g_clearHook.Original()(device, count, scaledRects, flags, color, z, stencil);
+	if (SUCCEEDED(result))
+		FrameReplay::OnClear(device, count, scaledRects, flags, color, z, stencil);
+
+	return result;
 }
 
 HRESULT STDMETHODCALLTYPE HookedSetTexture(IDirect3DDevice9* device, DWORD stage,
@@ -358,7 +383,10 @@ HRESULT STDMETHODCALLTYPE HookedSetTexture(IDirect3DDevice9* device, DWORD stage
 		const bool paletteShaped = PaletteTexture::OnSetTexture(device, stage, texture);
 		PaletteDrawProbe::OnSetTexture(stage, texture, paletteShaped);
 		CleanFrame::OnSetTexture(stage, paletteShaped);
-		bound = SceneUpscale::OnSetTexture(device, stage, StageCapture::OnSetTexture(texture));
+		{
+			const ModRenderGuard modRender;
+			bound = SceneUpscale::OnSetTexture(device, stage, StageCapture::OnSetTexture(texture));
+		}
 	}
 
 	Profiler::Scope scope(Profiler::Section_DrawDevice);
@@ -383,7 +411,10 @@ HRESULT STDMETHODCALLTYPE HookedDrawPrimitive(IDirect3DDevice9* device, D3DPRIMI
 	}
 
 	CharaSmoothing::BeforeDraw(device);
-	return g_drawPrimitiveHook.Original()(device, type, startVertex, primitiveCount);
+	FrameReplay::BeforeUnobservedDraw(_ReturnAddress());
+	const HRESULT result = g_drawPrimitiveHook.Original()(device, type, startVertex, primitiveCount);
+	FrameReplay::AfterUnobservedDraw(device, _ReturnAddress());
+	return result;
 }
 
 HRESULT DrawIndexed(IDirect3DDevice9* device, D3DPRIMITIVETYPE type, INT baseVertexIndex, UINT minVertexIndex,
@@ -408,6 +439,9 @@ HRESULT STDMETHODCALLTYPE HookedDrawIndexedPrimitive(IDirect3DDevice9* device,
 		Profiler::Scope scope(Profiler::Section_DrawModHooks);
 		PaletteDrawProbe::OnDraw();
 		BgVertexProbe::OnDraw(device);
+		StageProbe::OnDraw(device, primitiveCount, _ReturnAddress());
+		BatchReplay::OnDraw(device);
+		FrameReplay::OnDraw(device);
 		DrawTrace::OnIndexedDraw(device, type, primitiveCount, baseVertexIndex, minVertexIndex,
 			numVertices);
 
@@ -426,8 +460,13 @@ HRESULT STDMETHODCALLTYPE HookedDrawIndexedPrimitive(IDirect3DDevice9* device,
 	CharaSmoothing::BeforeDraw(device);
 
 	const bool smoothed = StageDetail::SmoothReducedComposite(device);
+	const StageDetail::IndexedDraw call = { type, baseVertexIndex, minVertexIndex, numVertices, startIndex, primitiveCount };
+	StageReplay::BeforeDraw(device, call);
+	FrameReplay::BeforeDraw(device, call, _ReturnAddress());
 	const HRESULT result = DrawIndexed(device, type, baseVertexIndex, minVertexIndex, numVertices, startIndex,
 		primitiveCount);
+	FrameReplay::AfterDraw();
+	StageReplay::AfterDraw(device);
 
 	if (smoothed)
 		StageDetail::EndSmoothing(device);
@@ -456,7 +495,13 @@ HRESULT STDMETHODCALLTYPE HookedDrawPrimitiveUP(IDirect3DDevice9* device, D3DPRI
 	}
 
 	CharaSmoothing::BeforeDraw(device);
-	return g_drawPrimitiveUPHook.Original()(device, type, primitiveCount, vertexData, stride);
+	const bool recorded = FrameReplay::TryRecordFixedPrimitiveUP(device, type, primitiveCount, vertexData, stride);
+	if (!recorded)
+		FrameReplay::BeforeUnobservedDraw(_ReturnAddress());
+	const HRESULT result = g_drawPrimitiveUPHook.Original()(device, type, primitiveCount, vertexData, stride);
+	if (!recorded)
+		FrameReplay::AfterUnobservedDraw(device, _ReturnAddress());
+	return result;
 }
 
 HRESULT STDMETHODCALLTYPE HookedDrawIndexedPrimitiveUP(IDirect3DDevice9* device,
@@ -481,8 +526,11 @@ HRESULT STDMETHODCALLTYPE HookedDrawIndexedPrimitiveUP(IDirect3DDevice9* device,
 	}
 
 	CharaSmoothing::BeforeDraw(device);
-	return g_drawIndexedPrimitiveUPHook.Original()(device, type, minVertexIndex, numVertices, primitiveCount,
-		indexData, indexFormat, vertexData, stride);
+	FrameReplay::BeforeUnobservedDraw(_ReturnAddress());
+	const HRESULT result = g_drawIndexedPrimitiveUPHook.Original()(device, type, minVertexIndex, numVertices,
+		primitiveCount, indexData, indexFormat, vertexData, stride);
+	FrameReplay::AfterUnobservedDraw(device, _ReturnAddress());
+	return result;
 }
 
 constexpr int kOverlayRetryFrames = 120;
@@ -493,7 +541,7 @@ int g_overlayAttempts = 0;
 
 HWND ResolveGameWindow(IDirect3DDevice9* device)
 {
-	if (g_gameProc.hWndGame != nullptr)
+	if (g_gameProc.hWndGame != nullptr && IsWindow(g_gameProc.hWndGame))
 		return g_gameProc.hWndGame;
 
 	uint32_t handle = 0;
@@ -501,15 +549,23 @@ HWND ResolveGameWindow(IDirect3DDevice9* device)
 	if (TryReadDword(reinterpret_cast<const void*>(RvaToAddress(GameOffsets::kWindowHandle)), handle) &&
 		handle != 0)
 	{
-		return reinterpret_cast<HWND>(static_cast<uintptr_t>(handle));
+		const HWND window = reinterpret_cast<HWND>(static_cast<uintptr_t>(handle));
+		if (IsWindow(window))
+			return window;
 	}
 
 	D3DDEVICE_CREATION_PARAMETERS creation = {};
 
-	if (SUCCEEDED(device->GetCreationParameters(&creation)) && creation.hFocusWindow != nullptr)
+	if (SUCCEEDED(device->GetCreationParameters(&creation)) && creation.hFocusWindow != nullptr &&
+		IsWindow(creation.hFocusWindow))
+	{
 		return creation.hFocusWindow;
+	}
 
-	return g_presentParameters.hDeviceWindow;
+	if (g_presentParameters.hDeviceWindow != nullptr && IsWindow(g_presentParameters.hDeviceWindow))
+		return g_presentParameters.hDeviceWindow;
+
+	return nullptr;
 }
 
 void RetryOverlay(IDirect3DDevice9* device)
@@ -617,6 +673,22 @@ void Adopt(IDirect3DDevice9* device)
 HRESULT PresentToScreen(IDirect3DDevice9* device, const RECT* sourceRect, const RECT* destRect,
 	HWND destWindowOverride, const RGNDATA* dirtyRegion)
 {
+	if (device == g_device && D3D9On12::IsNative())
+	{
+		if (!FrameReplay::IsActive() && InterlockedCompareExchange(&g_deviceLost, 0, 0) == 0)
+		{
+			if (FrameReplay::StartNative(device))
+				SyncDrawHooks();
+		}
+
+		uint32_t serial = 0;
+		ID3D12Resource* const picture = FrameReplay::CurrentPicture(serial);
+		if (picture != nullptr)
+			OwnPresenter::PresentNative(picture, serial, g_presentParameters, ResolveGameWindow(device));
+
+		return D3D_OK;
+	}
+
 	if (device == g_device && OwnPresenter::Present(device, g_presentParameters, ResolveGameWindow(device)))
 		return D3D_OK;
 
@@ -630,8 +702,14 @@ HRESULT PresentOnStandby(IDirect3DDevice9* device, const RECT* sourceRect, const
 	{
 		Standby::OnFrame();
 		UpdateInstall::OnFrame();
+		if (D3D9On12::IsNative())
+			FrameReplay::OnFrame();
 		RetryOverlay(device);
+		const bool recordingOverlay = Overlay12::BeginFrame(device, g_presentParameters.BackBufferWidth,
+			g_presentParameters.BackBufferHeight);
 		WindowManager::GetInstance().Render();
+		if (recordingOverlay)
+			Overlay12::EndFrame();
 	}
 
 	const HRESULT result = PresentToScreen(device, sourceRect, destRect, destWindowOverride, dirtyRegion);
@@ -655,7 +733,8 @@ void SyncDrawHooks()
 
 	const bool needDraws = ScaledTargets::IsActive() || CharaSmoothing::IsActive() || CleanFrame::IsActive() ||
 		DrawTrace::IsActive() || TargetDump::IsActive() || BgVertexProbe::IsActive() ||
-		PaletteDrawProbe::IsCapturing();
+		PaletteDrawProbe::IsCapturing() || StageProbe::IsActive() || StageReplay::IsActive() || BatchReplay::IsActive() ||
+		FrameReplay::IsActive();
 
 	if (needDraws != g_drawsActive)
 	{
@@ -667,13 +746,20 @@ void SyncDrawHooks()
 	}
 
 	const bool needClear = StageColor::IsEnabled() || BgClear::IsActive() || ScaledTargets::IsActive() ||
-		DrawTrace::IsActive() || (IsLoggerOpen() && g_clearSeenCount < kMaxClearSignatures &&
+		DrawTrace::IsActive() || FrameReplay::IsActive() || (IsLoggerOpen() && g_clearSeenCount < kMaxClearSignatures &&
 		g_clearLearnFrames < kClearLearnFrames);
 
 	if (needClear != g_clearActive)
 	{
 		g_clearActive = needClear;
 		g_clearHook.SetEnabled(needClear);
+	}
+
+	const bool needCopies = ScaledTargets::IsActive() || DrawTrace::IsActive() || FrameReplay::IsActive();
+	if (needCopies != g_copiesActive)
+	{
+		g_copiesActive = needCopies;
+		ScaledDeviceState::WatchCopies(needCopies);
 	}
 }
 
@@ -698,7 +784,7 @@ HRESULT STDMETHODCALLTYPE HookedPresent(IDirect3DDevice9* device, const RECT* so
 
 		const HRESULT lost = PresentToScreen(device, sourceRect, destRect, destWindowOverride, dirtyRegion);
 
-		if (lost != D3DERR_DEVICELOST)
+		if (lost != D3DERR_DEVICELOST && (!D3D9On12::IsNative() || FrameReplay::IsActive()))
 			InterlockedExchange(&g_deviceLost, 0);
 
 		Profiler::EndPresentFrame();
@@ -751,6 +837,14 @@ HRESULT STDMETHODCALLTYPE HookedPresent(IDirect3DDevice9* device, const RECT* so
 
 			if (Features::IsLoaded(FeatureCatalog::Id_Graphics))
 				PostChain::Apply(device);
+		}
+
+		FrameReplay::OnFrame();
+
+		{
+			const ModRenderGuard modRender;
+			const bool recordingOverlay = Overlay12::BeginFrame(device, g_presentParameters.BackBufferWidth,
+				g_presentParameters.BackBufferHeight);
 
 			{
 				Profiler::Scope scope(Profiler::Section_PresentMeterHud);
@@ -762,15 +856,15 @@ HRESULT STDMETHODCALLTYPE HookedPresent(IDirect3DDevice9* device, const RECT* so
 					Modules::Run(Modules::Group_Hud, device);
 					QuadRenderer::End();
 				}
-
-				if (AddonManager::HasD3D9Renderers())
-					AddonManager::OnD3D9Render();
 			}
 
 			{
 				Profiler::Scope scope(Profiler::Section_PresentOverlay);
 				WindowManager::GetInstance().Render();
 			}
+
+			if (recordingOverlay)
+				Overlay12::EndFrame();
 		}
 
 		if (!frozenBeforeOverlay && FrameStepper::NeedsFrozenFrameReplay() && !FrozenFrame::IsValid())
@@ -870,6 +964,7 @@ void HookDrawing(IDirect3DDevice9* device, void** vtable)
 	HookVTableEntry(vtable, kDrawIndexedPrimitiveIndex, g_drawIndexedPrimitiveHook, &HookedDrawIndexedPrimitive);
 	HookVTableEntry(vtable, kDrawPrimitiveUPIndex, g_drawPrimitiveUPHook, &HookedDrawPrimitiveUP);
 	HookVTableEntry(vtable, kDrawIndexedPrimitiveUPIndex, g_drawIndexedPrimitiveUPHook, &HookedDrawIndexedPrimitiveUP);
+	TextureLocks::AttachDevice(device, vtable);
 	SpikeWatch::AttachDevice(device, vtable);
 }
 
@@ -934,7 +1029,7 @@ bool DeviceHooks::Install(IDirect3DDevice9* device, const D3DPRESENT_PARAMETERS&
 	const bool reset = HookVTableEntry(vtable, kResetIndex, g_resetHook, &HookedReset);
 	const bool present = HookVTableEntry(vtable, kPresentIndex, g_presentHook, &HookedPresent);
 
-	if (!Standby::IsOn())
+	if (!Standby::IsOn() || D3D9On12::IsNative())
 		HookDrawing(device, vtable);
 
 	if (!reset || !present)
@@ -944,10 +1039,16 @@ bool DeviceHooks::Install(IDirect3DDevice9* device, const D3DPRESENT_PARAMETERS&
 	}
 
 	if (!Standby::IsOn())
-	{
 		AttachRendering(device);
-		SyncDrawHooks();
+
+	if (D3D9On12::IsNative())
+	{
+		if (!FrameReplay::StartNative(device))
+			LOG_WARN("Device hooks: FrameReplay::StartNative failed at install");
 	}
+
+	if (!Standby::IsOn() || D3D9On12::IsNative())
+		SyncDrawHooks();
 
 	LogSwapChain(device, "at install");
 	g_installed = true;

@@ -29,6 +29,7 @@
 #include "Game/Display/StageSteps.h"
 #include "Game/Display/PumpWait.h"
 #include "Overlay/Widgets/UiText.h"
+#include "Overlay/Panels/Direct3D12Panel.h"
 #include "Overlay/Panels/GraphicsPanel.h"
 #include "Training/Meter/InputLagMeter.h"
 #include "Training/StageColor.h"
@@ -639,6 +640,12 @@ void PerformanceWindow::Draw()
 	if (ImGui::BeginTabItem(TrLabel("DXVK")))
 	{
 		GraphicsPanel::DrawDxvk();
+		ImGui::EndTabItem();
+	}
+
+	if (ImGui::BeginTabItem(TrLabel("Direct3D 12")))
+	{
+		Direct3D12Panel::Draw();
 		ImGui::EndTabItem();
 	}
 

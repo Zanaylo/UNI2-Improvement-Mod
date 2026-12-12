@@ -3,6 +3,7 @@
 #include "Core/Formats/ImageDecode.h"
 #include "Core/logger.h"
 #include "D3D9/Device/DeviceHooks.h"
+#include "D3D9/Overlay12/OverlayCompositor.h"
 #include "Overlay/Rml/RmlConvert.h"
 
 #include <RmlUi/Core/FileInterface.h>
@@ -37,6 +38,17 @@ bool RmlRenderD3D9::BeginFrame(IDirect3DDevice9* device, int width, int height)
 		return false;
 
 	m_device = device;
+	m_hasTransform = false;
+	m_scissorEnabled = false;
+
+	if (Overlay12::IsRecording())
+	{
+		m_recording12 = true;
+		Overlay12::MakeOrtho(0.0f, static_cast<float>(width), 0.0f, static_cast<float>(height), m_ortho12);
+		return true;
+	}
+
+	m_recording12 = false;
 
 	if (FAILED(m_device->CreateStateBlock(D3DSBT_ALL, &m_saved)))
 		return false;
@@ -51,6 +63,14 @@ bool RmlRenderD3D9::BeginFrame(IDirect3DDevice9* device, int width, int height)
 
 void RmlRenderD3D9::EndFrame()
 {
+	if (m_recording12)
+	{
+		m_recording12 = false;
+		m_hasTransform = false;
+		m_scissorEnabled = false;
+		return;
+	}
+
 	if (m_saved == nullptr)
 		return;
 
@@ -150,13 +170,37 @@ void RmlRenderD3D9::RenderGeometry(Rml::CompiledGeometryHandle handle, Rml::Vect
 {
 	const auto* const geometry = reinterpret_cast<const Geometry*>(handle);
 
-	if (m_saved == nullptr || geometry == nullptr || geometry->indices.empty())
+	if (geometry == nullptr || geometry->indices.empty())
+		return;
+
+	if (m_recording12)
+	{
+		float world[16] = {};
+		float mvp[16] = {};
+		RmlConvert::World(translation.x, translation.y, m_hasTransform ? m_transform : nullptr, world);
+		Overlay12::MultiplyMatrix(world, m_ortho12, mvp);
+
+		m_scratch12.clear();
+		m_scratch12.reserve(geometry->vertices.size());
+		for (const Vertex& v : geometry->vertices)
+			m_scratch12.push_back({ v.x, v.y, v.u, v.v, v.colour });
+
+		Overlay12::AppendRmlDraw(m_scratch12.data(), static_cast<uint32_t>(m_scratch12.size()),
+			geometry->indices.data(), static_cast<uint32_t>(geometry->indices.size()),
+			static_cast<uint64_t>(texture), mvp, m_scissorEnabled, m_scissorRect);
+		return;
+	}
+
+	if (m_saved == nullptr)
 		return;
 
 	float world[16] = {};
 	RmlConvert::World(translation.x, translation.y, m_hasTransform ? m_transform : nullptr, world);
 	const D3DMATRIX matrix = ToD3D(world);
 	m_device->SetTransform(D3DTS_WORLD, &matrix);
+
+	if (Overlay12::IsNativeTexture(static_cast<uint64_t>(texture)))
+		return;
 
 	m_device->SetTexture(0, reinterpret_cast<IDirect3DTexture9*>(texture));
 	SelectTextureStage(m_device, texture != 0);
@@ -173,9 +217,19 @@ void RmlRenderD3D9::ReleaseGeometry(Rml::CompiledGeometryHandle handle)
 
 Rml::TextureHandle RmlRenderD3D9::Upload(const uint8_t* bgraPremultiplied, int width, int height)
 {
+	if (width <= 0 || height <= 0 || bgraPremultiplied == nullptr)
+		return 0;
+
+	if (Overlay12::IsEnabled())
+	{
+		const uint64_t id = Overlay12::CreateNativeTexture(static_cast<uint32_t>(width), static_cast<uint32_t>(height),
+			DXGI_FORMAT_B8G8R8A8_UNORM, bgraPremultiplied, static_cast<uint32_t>(width) * kBytesPerPixel);
+		return static_cast<Rml::TextureHandle>(id);
+	}
+
 	IDirect3DDevice9* const device = m_device != nullptr ? m_device : DeviceHooks::GetDevice();
 
-	if (device == nullptr || width <= 0 || height <= 0)
+	if (device == nullptr)
 		return 0;
 
 	IDirect3DTexture9* texture = nullptr;
@@ -249,18 +303,38 @@ Rml::TextureHandle RmlRenderD3D9::GenerateTexture(Rml::Span<const Rml::byte> sou
 
 void RmlRenderD3D9::ReleaseTexture(Rml::TextureHandle texture)
 {
-	if (texture != 0)
-		reinterpret_cast<IDirect3DTexture9*>(texture)->Release();
+	if (texture == 0)
+		return;
+
+	if (Overlay12::IsNativeTexture(static_cast<uint64_t>(texture)))
+	{
+		Overlay12::ReleaseNativeTexture(static_cast<uint64_t>(texture));
+		return;
+	}
+
+	reinterpret_cast<IDirect3DTexture9*>(texture)->Release();
 }
 
 void RmlRenderD3D9::EnableScissorRegion(bool enable)
 {
+	if (m_recording12)
+	{
+		m_scissorEnabled = enable;
+		return;
+	}
+
 	if (m_saved != nullptr)
 		m_device->SetRenderState(D3DRS_SCISSORTESTENABLE, enable ? TRUE : FALSE);
 }
 
 void RmlRenderD3D9::SetScissorRegion(Rml::Rectanglei region)
 {
+	if (m_recording12)
+	{
+		m_scissorRect = { region.Left(), region.Top(), region.Right(), region.Bottom() };
+		return;
+	}
+
 	if (m_saved == nullptr)
 		return;
 

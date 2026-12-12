@@ -5,6 +5,7 @@
 #include "D3D9/Device/ScaledTargets.h"
 #include "D3D9/Device/StageDetail.h"
 #include "D3D9/Draw/DrawTrace.h"
+#include "D3D9/FrameReplay/FrameReplay.h"
 #include "Hooks/GameHook.h"
 
 namespace {
@@ -105,6 +106,9 @@ HRESULT STDMETHODCALLTYPE HookedStretchRect(IDirect3DDevice9* device, IDirect3DS
 	const HRESULT result = g_stretchRectHook.Original()(device, source, scaledSource, destination,
 		scaledDestination, filter);
 
+	if (SUCCEEDED(result))
+		FrameReplay::OnStretchRect(source, scaledSource, destination, scaledDestination);
+
 	if (SUCCEEDED(result) && ScaledTargets::IsScaled(source) && ScaledTargets::IsScaled(destination))
 		StageDetail::OnStageResolved();
 
@@ -118,7 +122,12 @@ HRESULT STDMETHODCALLTYPE HookedColorFill(IDirect3DDevice9* device, IDirect3DSur
 		return g_colorFillHook.Original()(device, surface, rect, color);
 
 	RECT storage = {};
-	return g_colorFillHook.Original()(device, surface, RectFor(surface, rect, storage), color);
+	const RECT* const scaledRect = RectFor(surface, rect, storage);
+	const HRESULT result = g_colorFillHook.Original()(device, surface, scaledRect, color);
+	if (SUCCEEDED(result))
+		FrameReplay::OnColorFill(surface, scaledRect, color);
+
+	return result;
 }
 
 HRESULT STDMETHODCALLTYPE HookedGetRenderTargetData(IDirect3DDevice9* device,
@@ -226,12 +235,27 @@ void ScaledDeviceState::Attach(IDirect3DDevice9* device)
 
 	Hook(vtable, kUpdateSurfaceIndex, g_updateSurfaceHook, &HookedUpdateSurface);
 	Hook(vtable, kGetRenderTargetDataIndex, g_getRenderTargetDataHook, &HookedGetRenderTargetData);
-	Hook(vtable, kStretchRectIndex, g_stretchRectHook, &HookedStretchRect);
+	AttachCopies(device);
+	WatchCopies(true);
 	Hook(vtable, kColorFillIndex, g_colorFillHook, &HookedColorFill);
 	Hook(vtable, kSetViewportIndex, g_setViewportHook, &HookedSetViewport);
 	Hook(vtable, kGetViewportIndex, g_getViewportHook, &HookedGetViewport);
 	Hook(vtable, kSetScissorRectIndex, g_setScissorRectHook, &HookedSetScissorRect);
 	Hook(vtable, kGetScissorRectIndex, g_getScissorRectHook, &HookedGetScissorRect);
+}
+
+void ScaledDeviceState::AttachCopies(IDirect3DDevice9* device)
+{
+	void** const vtable = *reinterpret_cast<void***>(device);
+	if (g_stretchRectHook.IsLive() || g_stretchRectHook.Create(vtable[kStretchRectIndex], &HookedStretchRect))
+		return;
+
+	LOG("[InternalResolution] could not hook %s", g_stretchRectHook.Label());
+}
+
+void ScaledDeviceState::WatchCopies(bool on)
+{
+	g_stretchRectHook.SetEnabled(on);
 }
 
 const D3DRECT* ScaledDeviceState::ScaleClearRects(DWORD count, const D3DRECT* rects)

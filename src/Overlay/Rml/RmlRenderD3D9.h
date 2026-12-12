@@ -1,7 +1,10 @@
 #pragma once
 
+#include "D3D9/Overlay12/OverlayTypes.h"
+
 #include <RmlUi/Core/RenderInterface.h>
 
+#include <d3d12.h>
 #include <d3d9.h>
 
 #include <cstdint>
@@ -54,4 +57,9 @@ private:
 	D3DMATRIX m_savedProjection = {};
 	float m_transform[16] = {};
 	bool m_hasTransform = false;
+	bool m_recording12 = false;
+	float m_ortho12[16] = {};
+	bool m_scissorEnabled = false;
+	D3D12_RECT m_scissorRect = {};
+	std::vector<Overlay12::OverlayVertex> m_scratch12;
 };

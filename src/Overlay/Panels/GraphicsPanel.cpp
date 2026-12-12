@@ -4,6 +4,7 @@
 #include "Core/DpiScaling.h"
 #include "Core/Config/Settings.h"
 #include "Core/Config/interfaces.h"
+#include "D3D9/Device/D3D9On12.h"
 #include "D3D9/Device/DeviceHooks.h"
 #include "D3D9/Device/DgVoodoo.h"
 #include "D3D9/Device/Dxvk.h"
@@ -472,7 +473,10 @@ void GraphicsPanel::DrawDgVoodoo()
 		DgVoodoo::SetEnabled(enabled);
 
 		if (enabled)
+		{
 			Dxvk::SetEnabled(false);
+			D3D9On12::Choose(RendererChoice::Renderer_D3D9);
+		}
 	}
 
 	ImGui::EndDisabled();
@@ -523,7 +527,10 @@ void GraphicsPanel::DrawDxvk()
 		Dxvk::SetEnabled(enabled);
 
 		if (enabled)
+		{
 			DgVoodoo::SetEnabled(false);
+			D3D9On12::Choose(RendererChoice::Renderer_D3D9);
+		}
 	}
 
 	ImGui::EndDisabled();

@@ -21,6 +21,7 @@
 #include "Core/logger.h"
 #include "Core/utils.h"
 #include "D3D9/Device/DeviceHooks.h"
+#include "D3D9/Overlay12/OverlayCompositor.h"
 #include "Core/Boot/Standby.h"
 #include "D3D9/Device/ResetClock.h"
 #include "Game/Patches/GamePatches.h"
@@ -258,6 +259,7 @@ void WindowManager::Shutdown()
 	m_container.reset();
 
 	RmlHost::Shutdown();
+	Overlay12::InvalidateImGuiTextures();
 	ImGui_ImplDX9_Shutdown();
 	ImGui_ImplWin32_Shutdown();
 	ImGui::DestroyContext();
@@ -970,9 +972,32 @@ void WindowManager::Render()
 
 	ImGui::Render();
 
-	if (SUCCEEDED(m_device->BeginScene()))
+	if (Overlay12::IsRecording())
 	{
-		ImGui_ImplDX9_RenderDrawData(ImGui::GetDrawData());
+		Overlay12::RecordImGui(ImGui::GetDrawData());
+	}
+	else if (SUCCEEDED(m_device->BeginScene()))
+	{
+		bool hasNativeTex = false;
+		for (ImTextureData* tex : ImGui::GetPlatformIO().Textures)
+		{
+			if (tex != nullptr && tex->TexID != ImTextureID_Invalid &&
+				Overlay12::IsNativeTexture(static_cast<uint64_t>(tex->TexID)))
+			{
+				hasNativeTex = true;
+				break;
+			}
+		}
+
+		if (hasNativeTex)
+		{
+			Overlay12::InvalidateImGuiTextures();
+			RmlHost::OnDeviceLost();
+		}
+		else
+		{
+			ImGui_ImplDX9_RenderDrawData(ImGui::GetDrawData());
+		}
 		m_device->EndScene();
 	}
 
@@ -984,8 +1009,8 @@ void WindowManager::OnDeviceLost()
 	if (!m_initialized)
 		return;
 
-	AddonManager::OnDeviceLost();
 	RmlHost::OnDeviceLost();
+	Overlay12::InvalidateImGuiTextures();
 	ImGui_ImplDX9_InvalidateDeviceObjects();
 	m_deviceObjectsValid = false;
 }
@@ -998,7 +1023,6 @@ void WindowManager::OnDeviceReset()
 	if (ImGui_ImplDX9_CreateDeviceObjects())
 	{
 		m_deviceObjectsValid = true;
-		AddonManager::OnDeviceReset();
 	}
 	else
 	{

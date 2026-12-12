@@ -59,25 +59,52 @@ ID3D12GraphicsCommandList* CommandRing::Begin()
 
 UINT64 CommandRing::Submit(ID3D12CommandQueue* queue)
 {
-	if (!m_recording || queue == nullptr)
+	return SubmitAfter(queue, nullptr, 0);
+}
+
+UINT64 CommandRing::SubmitAfter(ID3D12CommandQueue* queue, ID3D12CommandList* const* before, UINT beforeCount)
+{
+	if (!m_recording)
 		return 0;
 
 	m_recording = false;
 
-	if (FAILED(m_list->Close()))
+	if (FAILED(m_list->Close()) || queue == nullptr || beforeCount > kMostBefore)
 		return 0;
 
-	ID3D12CommandList* const lists[] = { m_list.Get() };
-	queue->ExecuteCommandLists(1, lists);
+	ID3D12CommandList* lists[kMostBefore + 1] = {};
+	for (UINT index = 0; index < beforeCount; ++index)
+		lists[index] = before[index];
 
+	lists[beforeCount] = m_list.Get();
+	queue->ExecuteCommandLists(beforeCount + 1, lists);
+
+	const UINT64 value = SignalNext(queue);
+
+	if (value == 0)
+	{
+		m_next = (m_next + 1) % kDepth;
+		return 0;
+	}
+
+	m_allocatorValues[m_next] = value;
+	m_next = (m_next + 1) % kDepth;
+	return value;
+}
+
+UINT64 CommandRing::Signal(ID3D12CommandQueue* queue)
+{
+	return queue != nullptr && m_fence ? SignalNext(queue) : 0;
+}
+
+UINT64 CommandRing::SignalNext(ID3D12CommandQueue* queue)
+{
 	const UINT64 value = m_lastValue + 1;
 
 	if (FAILED(queue->Signal(m_fence.Get(), value)))
 		return 0;
 
 	m_lastValue = value;
-	m_allocatorValues[m_next] = value;
-	m_next = (m_next + 1) % kDepth;
 	return value;
 }
 

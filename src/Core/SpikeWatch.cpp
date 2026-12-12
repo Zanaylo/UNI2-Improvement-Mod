@@ -6,6 +6,7 @@
 #include "Core/StallSampler.h"
 #include "Core/ThreadRole.h"
 #include "Core/logger.h"
+#include "D3D9/Device/TextureLocks.h"
 #include "Hooks/GameHook.h"
 
 #include <Windows.h>
@@ -21,9 +22,6 @@ constexpr int kCreateVertexBufferIndex = 26;
 constexpr int kCreateIndexBufferIndex = 27;
 constexpr int kCreateVertexShaderIndex = 91;
 constexpr int kCreatePixelShaderIndex = 106;
-constexpr int kCreateTextureIndex = 23;
-constexpr int kTextureLockRectIndex = 19;
-constexpr int kTextureUnlockRectIndex = 20;
 
 using ReadFile_t = BOOL(WINAPI*)(HANDLE, LPVOID, DWORD, LPDWORD, LPOVERLAPPED);
 using CreateVertexBuffer_t = HRESULT(STDMETHODCALLTYPE*)(IDirect3DDevice9*, UINT, DWORD, DWORD, D3DPOOL,
@@ -34,8 +32,6 @@ using CreateVertexShader_t = HRESULT(STDMETHODCALLTYPE*)(IDirect3DDevice9*, cons
 using CreatePixelShader_t = HRESULT(STDMETHODCALLTYPE*)(IDirect3DDevice9*, const DWORD*, IDirect3DPixelShader9**);
 using WaitForSingleObject_t = DWORD(WINAPI*)(HANDLE, DWORD);
 using WaitForSingleObjectEx_t = DWORD(WINAPI*)(HANDLE, DWORD, BOOL);
-using LockRect_t = HRESULT(STDMETHODCALLTYPE*)(IDirect3DTexture9*, UINT, D3DLOCKED_RECT*, const RECT*, DWORD);
-using UnlockRect_t = HRESULT(STDMETHODCALLTYPE*)(IDirect3DTexture9*, UINT);
 
 GameHook<ReadFile_t> g_readFileHook("ReadFile");
 GameHook<CreateVertexBuffer_t> g_vertexBufferHook("IDirect3DDevice9::CreateVertexBuffer");
@@ -44,8 +40,6 @@ GameHook<CreateVertexShader_t> g_vertexShaderHook("IDirect3DDevice9::CreateVerte
 GameHook<CreatePixelShader_t> g_pixelShaderHook("IDirect3DDevice9::CreatePixelShader");
 GameHook<WaitForSingleObject_t> g_waitHook("WaitForSingleObject");
 GameHook<WaitForSingleObjectEx_t> g_waitExHook("WaitForSingleObjectEx");
-GameHook<LockRect_t> g_lockRectHook("IDirect3DTexture9::LockRect");
-GameHook<UnlockRect_t> g_unlockRectHook("IDirect3DTexture9::UnlockRect");
 
 struct Counter
 {
@@ -125,17 +119,16 @@ DWORD WINAPI HookedWaitForSingleObjectEx(HANDLE handle, DWORD milliseconds, BOOL
 		[&]() { return g_waitExHook.Original()(handle, milliseconds, alertable); });
 }
 
-HRESULT STDMETHODCALLTYPE HookedLockRect(IDirect3DTexture9* texture, UINT level, D3DLOCKED_RECT* locked,
-	const RECT* rect, DWORD flags)
+class LockTiming : public TextureLocks::IObserver
 {
-	return Timed(SpikeReport::Cost_TextureLock,
-		[&]() { return g_lockRectHook.Original()(texture, level, locked, rect, flags); });
-}
+public:
+	void OnLockCall(const TextureLocks::LockCall& call) override
+	{
+		SpikeWatch::Add(SpikeReport::Cost_TextureLock, call.ticks);
+	}
+};
 
-HRESULT STDMETHODCALLTYPE HookedUnlockRect(IDirect3DTexture9* texture, UINT level)
-{
-	return Timed(SpikeReport::Cost_TextureLock, [&]() { return g_unlockRectHook.Original()(texture, level); });
-}
+LockTiming g_lockTiming;
 
 HRESULT STDMETHODCALLTYPE HookedCreateVertexBuffer(IDirect3DDevice9* device, UINT length, DWORD usage, DWORD fvf,
 	D3DPOOL pool, IDirect3DVertexBuffer9** out, HANDLE* shared)
@@ -170,29 +163,6 @@ void HookSlot(void** vtable, int index, GameHook<Fn>& hook, Handler handler)
 		return;
 
 	LOG("SpikeWatch: could not hook %s", hook.Label());
-}
-
-void AttachTexture(IDirect3DDevice9* device, void** deviceVtable)
-{
-	if (device == nullptr || g_lockRectHook.IsLive())
-		return;
-
-	using CreateTexture_t = HRESULT(STDMETHODCALLTYPE*)(IDirect3DDevice9*, UINT, UINT, UINT, DWORD, D3DFORMAT,
-		D3DPOOL, IDirect3DTexture9**, HANDLE*);
-	const CreateTexture_t create = reinterpret_cast<CreateTexture_t>(deviceVtable[kCreateTextureIndex]);
-
-	IDirect3DTexture9* probe = nullptr;
-
-	if (FAILED(create(device, 1, 1, 1, 0, D3DFMT_A8R8G8B8, D3DPOOL_SYSTEMMEM, &probe, nullptr)) || probe == nullptr)
-	{
-		LOG("SpikeWatch: no texture to find LockRect on, texture locks are not timed");
-		return;
-	}
-
-	void** const vtable = *reinterpret_cast<void***>(probe);
-	HookSlot(vtable, kTextureLockRectIndex, g_lockRectHook, &HookedLockRect);
-	HookSlot(vtable, kTextureUnlockRectIndex, g_unlockRectHook, &HookedUnlockRect);
-	probe->Release();
 }
 
 SpikeReport::Spent Take(Counter& counter)
@@ -266,7 +236,7 @@ void AttachDeviceHooks()
 	HookSlot(g_deviceVtable, kCreateIndexBufferIndex, g_indexBufferHook, &HookedCreateIndexBuffer);
 	HookSlot(g_deviceVtable, kCreateVertexShaderIndex, g_vertexShaderHook, &HookedCreateVertexShader);
 	HookSlot(g_deviceVtable, kCreatePixelShaderIndex, g_pixelShaderHook, &HookedCreatePixelShader);
-	AttachTexture(g_device, g_deviceVtable);
+	TextureLocks::AddObserver(&g_lockTiming);
 }
 
 void SetHooksEnabled(bool enabled)
@@ -283,8 +253,10 @@ void SetHooksEnabled(bool enabled)
 	g_indexBufferHook.SetEnabled(enabled);
 	g_vertexShaderHook.SetEnabled(enabled);
 	g_pixelShaderHook.SetEnabled(enabled);
-	g_lockRectHook.SetEnabled(enabled);
-	g_unlockRectHook.SetEnabled(enabled);
+	if (enabled)
+		TextureLocks::AddObserver(&g_lockTiming);
+	else
+		TextureLocks::RemoveObserver(&g_lockTiming);
 }
 
 void ResetCounters()

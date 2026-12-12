@@ -3,6 +3,7 @@
 #include "Core/Boot/Compat.h"
 #include "Core/Config/interfaces.h"
 #include "Core/logger.h"
+#include "D3D9/Device/D3D9On12.h"
 #include "Hooks/GameHook.h"
 
 #include <Windows.h>
@@ -78,7 +79,7 @@ char g_status[160] = "on: 0 reused, 0 pooled";
 
 bool Enabled()
 {
-	return g_modVals.renderTargetPool && !Compat::SafeMode();
+	return g_modVals.renderTargetPool && !Compat::SafeMode() && !D3D9On12::IsNative();
 }
 
 int FindLocked(const IUnknown* object)
@@ -380,7 +381,7 @@ HRESULT RenderTargetPool::AcquireDepthStencil(CreateSurface_t original, IDirect3
 
 void RenderTargetPool::Attach(IDirect3DDevice9* device)
 {
-	if (device == nullptr || Compat::SafeMode())
+	if (device == nullptr || Compat::SafeMode() || D3D9On12::IsNative())
 		return;
 
 	IDirect3DTexture9* probeTexture = nullptr;

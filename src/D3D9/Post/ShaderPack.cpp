@@ -6,9 +6,8 @@
 #include "Core/logger.h"
 #include "Core/utils.h"
 #include "D3D9/Post/BundledShaders.h"
+#include "D3D9/Post/HlslCompiler.h"
 #include "D3D9/Post/ShaderSource.h"
-
-#include <d3dcompiler.h>
 
 #include <algorithm>
 #include <cstdarg>
@@ -22,22 +21,20 @@ namespace {
 constexpr int kMaxPacks = 64;
 constexpr const char* kEntryPoint = "main";
 constexpr const char* kTarget = "ps_3_0";
+constexpr const char* kTarget12 = "ps_5_0";
+constexpr uint64_t kFirstDynamicKey = uint64_t{ 1 } << 32;
 constexpr const char* kReadmeName = "README.txt";
 constexpr const char* kInstallMarker = "installed.txt";
 constexpr const char* kInstallStamp = UNI2_IM_VERSION " packs 3";
-
-using D3DCompile_t = HRESULT(WINAPI*)(LPCVOID, SIZE_T, LPCSTR, const D3D_SHADER_MACRO*,
-	ID3DInclude*, LPCSTR, LPCSTR, UINT, UINT, ID3DBlob**, ID3DBlob**);
-
-HMODULE g_compilerModule = nullptr;
-D3DCompile_t g_compile = nullptr;
-bool g_compilerTried = false;
 
 std::vector<std::string> g_names;
 std::string g_folder;
 int g_selected = -1;
 
 IDirect3DPixelShader9* g_shader = nullptr;
+std::vector<uint8_t> g_shader12;
+uint64_t g_shader12Key = 0;
+uint64_t g_nextShader12Key = kFirstDynamicKey;
 int g_compiled = -1;
 bool g_compileFailed = false;
 
@@ -54,27 +51,7 @@ void Report(const char* format, ...)
 
 bool EnsureCompiler()
 {
-	if (g_compilerTried)
-		return g_compile != nullptr;
-
-	g_compilerTried = true;
-	g_compilerModule = LoadLibraryA("d3dcompiler_47.dll");
-
-	if (g_compilerModule == nullptr)
-		g_compilerModule = LoadLibraryA("d3dcompiler_43.dll");
-
-	if (g_compilerModule == nullptr)
-	{
-		LOG("[ShaderPack] no d3dcompiler on this system, user shaders are unavailable");
-		return false;
-	}
-
-	g_compile = reinterpret_cast<D3DCompile_t>(GetProcAddress(g_compilerModule, "D3DCompile"));
-
-	if (g_compile == nullptr)
-		LOG("[ShaderPack] d3dcompiler loaded but has no D3DCompile export");
-
-	return g_compile != nullptr;
+	return HlslCompiler::Compile() != nullptr;
 }
 
 void ReleaseShader()
@@ -83,8 +60,39 @@ void ReleaseShader()
 		g_shader->Release();
 
 	g_shader = nullptr;
+	g_shader12.clear();
+	g_shader12Key = 0;
 	g_compiled = -1;
 	g_compileFailed = false;
+}
+
+void CompileForD3D12(const std::string& hlsl, const std::string& path, const std::string& name)
+{
+	g_shader12.clear();
+	g_shader12Key = 0;
+
+	ID3DBlob* bytecode = nullptr;
+	ID3DBlob* errors = nullptr;
+	const UINT flags = D3DCOMPILE_OPTIMIZATION_LEVEL3 | D3DCOMPILE_ENABLE_BACKWARDS_COMPATIBILITY;
+	const HRESULT compiled = HlslCompiler::Compile()(hlsl.data(), hlsl.size(), path.c_str(), nullptr,
+		nullptr, kEntryPoint, kTarget12, flags, 0, &bytecode, &errors);
+
+	if (errors != nullptr)
+		errors->Release();
+
+	if (FAILED(compiled) || bytecode == nullptr)
+	{
+		if (bytecode != nullptr)
+			bytecode->Release();
+
+		LOG("[ShaderPack] %s did not compile for D3D12; frame prediction pauses while it is active", name.c_str());
+		return;
+	}
+
+	const uint8_t* const bytes = static_cast<const uint8_t*>(bytecode->GetBufferPointer());
+	g_shader12.assign(bytes, bytes + bytecode->GetBufferSize());
+	g_shader12Key = g_nextShader12Key++;
+	bytecode->Release();
 }
 
 int IndexOf(const std::string& name)
@@ -181,7 +189,7 @@ bool CompileSelected(IDirect3DDevice9* device)
 	ID3DBlob* bytecode = nullptr;
 	ID3DBlob* errors = nullptr;
 
-	const HRESULT compiled = g_compile(hlsl.data(), hlsl.size(), path.c_str(), nullptr,
+	const HRESULT compiled = HlslCompiler::Compile()(hlsl.data(), hlsl.size(), path.c_str(), nullptr,
 		nullptr, kEntryPoint, kTarget, D3DCOMPILE_OPTIMIZATION_LEVEL3, 0, &bytecode, &errors);
 
 	if (FAILED(compiled) || bytecode == nullptr)
@@ -221,6 +229,7 @@ bool CompileSelected(IDirect3DDevice9* device)
 	}
 
 	g_compiled = g_selected;
+	CompileForD3D12(hlsl, path, name);
 
 	if (ShaderSource::IsNative(format))
 		Report("%s is running", name.c_str());
@@ -566,6 +575,14 @@ IDirect3DPixelShader9* ShaderPack::Acquire(IDirect3DDevice9* device)
 	return nullptr;
 }
 
+ShaderPack::Bytecode ShaderPack::GetBytecode12()
+{
+	if (g_shader12.empty())
+		return { nullptr, 0, 0 };
+
+	return { g_shader12.data(), g_shader12.size(), g_shader12Key };
+}
+
 void ShaderPack::OnDeviceLost()
 {
 	ReleaseShader();
@@ -574,14 +591,7 @@ void ShaderPack::OnDeviceLost()
 void ShaderPack::Shutdown()
 {
 	ReleaseShader();
-
-	if (g_compilerModule == nullptr)
-		return;
-
-	FreeLibrary(g_compilerModule);
-	g_compilerModule = nullptr;
-	g_compile = nullptr;
-	g_compilerTried = false;
+	HlslCompiler::Unload();
 }
 
 bool ShaderPack::IsCompilerAvailable()

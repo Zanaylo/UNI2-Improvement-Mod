@@ -4,6 +4,7 @@
 #include "Core/SpikeWatch.h"
 #include "Core/logger.h"
 #include "Core/utils.h"
+#include "D3D9/Batch2D/EffectSources.h"
 #include "D3D9/Device/DeviceHooks.h"
 #include "Game/Display/CharaSmoothing.h"
 #include "Game/Stages/Bbtag/BbtagDefaults.h"
@@ -583,6 +584,17 @@ bool Rewrite(const char* source, size_t bytes, std::string& out)
 	return true;
 }
 
+HRESULT CompileEffect(void* device, const void* source, UINT bytes, const void* defines, void* include, DWORD flags,
+	void* pool, void** effect, void** errors)
+{
+	const HRESULT result = g_createEffectHook.Original()(device, source, bytes, defines, include, flags, pool, effect, errors);
+
+	if (SUCCEEDED(result) && effect != nullptr)
+		EffectSources::Note(*effect, source, bytes, defines);
+
+	return result;
+}
+
 HRESULT CreateEffectGraded(void* device, const void* source, UINT bytes,
 	const void* defines, void* include, DWORD flags, void* pool, void** effect, void** errors)
 {
@@ -596,7 +608,7 @@ HRESULT CreateEffectGraded(void* device, const void* source, UINT bytes,
 	if (source != nullptr && bytes != 0
 		&& Rewrite(static_cast<const char*>(source), bytes, rewritten))
 	{
-		const HRESULT graded = g_createEffectHook.Original()(device, rewritten.data(),
+		const HRESULT graded = CompileEffect(device, rewritten.data(),
 			static_cast<UINT>(rewritten.size()), defines, include, flags, pool, effect, errors);
 
 		if (SUCCEEDED(graded))
@@ -613,7 +625,7 @@ HRESULT CreateEffectGraded(void* device, const void* source, UINT bytes,
 
 	if (source != nullptr && bytes != 0 && CharaSmoothing::Rewrite(static_cast<const char*>(source), bytes, rewritten))
 	{
-		const HRESULT smoothed = g_createEffectHook.Original()(device, rewritten.data(),
+		const HRESULT smoothed = CompileEffect(device, rewritten.data(),
 			static_cast<UINT>(rewritten.size()), defines, include, flags, pool, effect, errors);
 
 		CharaSmoothing::NoteCompiled(SUCCEEDED(smoothed));
@@ -622,7 +634,7 @@ HRESULT CreateEffectGraded(void* device, const void* source, UINT bytes,
 			return smoothed;
 	}
 
-	return g_createEffectHook.Original()(device, source, bytes, defines, include, flags, pool, effect, errors);
+	return CompileEffect(device, source, bytes, defines, include, flags, pool, effect, errors);
 }
 
 HRESULT WINAPI HookedCreateEffect(void* device, const void* source, UINT bytes,

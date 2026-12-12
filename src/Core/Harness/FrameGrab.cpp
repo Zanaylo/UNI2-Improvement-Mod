@@ -2,6 +2,12 @@
 
 #include "Core/ComRef.h"
 #include "Core/Formats/PngImage.h"
+#include "D3D9/Batch2D/D3D12Resources.h"
+#include "D3D9/Device/D3D9On12.h"
+#include "D3D9/FrameReplay/FrameReplay.h"
+#include "D3D9/Present12/ResourceBarrier.h"
+
+#include <d3d12.h>
 
 #include <atomic>
 #include <chrono>
@@ -174,13 +180,135 @@ bool FrameGrab::Capture(const std::string& path, DWORD timeoutMs, std::string& o
 	return WritePng(path, frame, outReply);
 }
 
+bool ReadBackD3D12(Frame& frame)
+{
+	ID3D12Device* const device = D3D9On12::Device();
+	ID3D12CommandQueue* const queue = D3D9On12::Queue();
+	uint32_t serial = 0;
+	ID3D12Resource* const picture = FrameReplay::CurrentPicture(serial);
+	if (device == nullptr || queue == nullptr || picture == nullptr)
+	{
+		frame.error = "no native D3D12 frame is available yet";
+		return false;
+	}
+
+	const D3D12_RESOURCE_DESC desc = picture->GetDesc();
+	D3D12_RESOURCE_DESC resolvedDesc = desc;
+	resolvedDesc.SampleDesc.Count = 1;
+	resolvedDesc.SampleDesc.Quality = 0;
+	resolvedDesc.Flags = D3D12_RESOURCE_FLAG_NONE;
+
+	D3D12_PLACED_SUBRESOURCE_FOOTPRINT footprint = {};
+	UINT rows = 0;
+	UINT64 rowBytes = 0;
+	UINT64 totalBytes = 0;
+	device->GetCopyableFootprints(&resolvedDesc, 0, 1, 0, &footprint, &rows, &rowBytes, &totalBytes);
+
+	ComRef<ID3D12Resource> readback;
+	HRESULT result = Batch2D::CreateBuffer(device, D3D12_HEAP_TYPE_READBACK, totalBytes,
+		D3D12_RESOURCE_STATE_COPY_DEST, readback);
+	if (FAILED(result))
+		return Fail(frame, "CreateReadbackBuffer", result);
+
+	ComRef<ID3D12Resource> resolved;
+	const bool multisampled = desc.SampleDesc.Count > 1;
+	if (multisampled)
+	{
+		result = Batch2D::CreateTexture(device, resolvedDesc, D3D12_RESOURCE_STATE_RESOLVE_DEST, resolved);
+		if (FAILED(result))
+			return Fail(frame, "CreateResolveTexture", result);
+	}
+
+	ComRef<ID3D12CommandAllocator> allocator;
+	ComRef<ID3D12GraphicsCommandList> list;
+	ComRef<ID3D12Fence> fence;
+	if (FAILED(result = device->CreateCommandAllocator(D3D12_COMMAND_LIST_TYPE_DIRECT, __uuidof(ID3D12CommandAllocator), allocator.OutVoid())) ||
+		FAILED(result = device->CreateCommandList(0, D3D12_COMMAND_LIST_TYPE_DIRECT, allocator.Get(), nullptr, __uuidof(ID3D12GraphicsCommandList), list.OutVoid())) ||
+		FAILED(result = device->CreateFence(0, D3D12_FENCE_FLAG_NONE, __uuidof(ID3D12Fence), fence.OutVoid())))
+	{
+		return Fail(frame, "CreateReadbackCommands", result);
+	}
+
+	ID3D12Resource* copySource = picture;
+	if (multisampled)
+	{
+		const D3D12_RESOURCE_BARRIER toResolve = Transition(picture, D3D12_RESOURCE_STATE_COMMON, D3D12_RESOURCE_STATE_RESOLVE_SOURCE);
+		list->ResourceBarrier(1, &toResolve);
+		list->ResolveSubresource(resolved.Get(), 0, picture, 0, resolvedDesc.Format);
+		const D3D12_RESOURCE_BARRIER afterResolve[] = {
+			Transition(picture, D3D12_RESOURCE_STATE_RESOLVE_SOURCE, D3D12_RESOURCE_STATE_COMMON),
+			Transition(resolved.Get(), D3D12_RESOURCE_STATE_RESOLVE_DEST, D3D12_RESOURCE_STATE_COPY_SOURCE)
+		};
+		list->ResourceBarrier(2, afterResolve);
+		copySource = resolved.Get();
+	}
+	else
+	{
+		const D3D12_RESOURCE_BARRIER toCopy = Transition(picture, D3D12_RESOURCE_STATE_COMMON, D3D12_RESOURCE_STATE_COPY_SOURCE);
+		list->ResourceBarrier(1, &toCopy);
+	}
+
+	D3D12_TEXTURE_COPY_LOCATION dst = {};
+	dst.pResource = readback.Get();
+	dst.Type = D3D12_TEXTURE_COPY_TYPE_PLACED_FOOTPRINT;
+	dst.PlacedFootprint = footprint;
+
+	D3D12_TEXTURE_COPY_LOCATION src = {};
+	src.pResource = copySource;
+	src.Type = D3D12_TEXTURE_COPY_TYPE_SUBRESOURCE_INDEX;
+
+	list->CopyTextureRegion(&dst, 0, 0, 0, &src, nullptr);
+
+	if (!multisampled)
+	{
+		const D3D12_RESOURCE_BARRIER toCommon = Transition(picture, D3D12_RESOURCE_STATE_COPY_SOURCE, D3D12_RESOURCE_STATE_COMMON);
+		list->ResourceBarrier(1, &toCommon);
+	}
+
+	list->Close();
+	ID3D12CommandList* lists[] = { list.Get() };
+	queue->ExecuteCommandLists(1, lists);
+	queue->Signal(fence.Get(), 1);
+	if (fence->GetCompletedValue() < 1)
+	{
+		HANDLE ev = CreateEventA(nullptr, FALSE, FALSE, nullptr);
+		if (ev != nullptr)
+		{
+			fence->SetEventOnCompletion(1, ev);
+			WaitForSingleObject(ev, 5000);
+			CloseHandle(ev);
+		}
+	}
+
+	uint8_t* mapped = nullptr;
+	result = readback->Map(0, nullptr, reinterpret_cast<void**>(&mapped));
+	if (FAILED(result))
+		return Fail(frame, "MapReadback", result);
+
+	frame.width = static_cast<int>(desc.Width);
+	frame.height = static_cast<int>(desc.Height);
+	const size_t dstPitch = static_cast<size_t>(desc.Width) * 4;
+	frame.bgra.resize(dstPitch * desc.Height);
+	for (UINT row = 0; row < desc.Height; ++row)
+	{
+		memcpy(&frame.bgra[row * dstPitch],
+			mapped + footprint.Offset + static_cast<size_t>(row) * footprint.Footprint.RowPitch, dstPitch);
+	}
+
+	readback->Unmap(0, nullptr);
+	return true;
+}
+
 void FrameGrab::OnPresent(IDirect3DDevice9* device)
 {
 	if (!g_wanted.exchange(false, std::memory_order_acq_rel))
 		return;
 
 	Frame frame;
-	ReadBackBuffer(device, frame);
+	if (D3D9On12::IsNative())
+		ReadBackD3D12(frame);
+	else
+		ReadBackBuffer(device, frame);
 
 	{
 		std::lock_guard<std::mutex> lock(g_lock);

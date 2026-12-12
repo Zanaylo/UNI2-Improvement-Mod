@@ -1,5 +1,7 @@
 #pragma once
 
+#include "D3D9/Device/RendererChoice.h"
+
 #include <Windows.h>
 
 struct IDirect3D9;
@@ -16,7 +18,10 @@ namespace D3D9On12
 	HMODULE LoadSystemModule(const char* name);
 
 	bool IsRunning();
+	bool IsNative();
 	bool PresentsItself();
+	RendererChoice::Renderer Chosen();
+	void Choose(RendererChoice::Renderer renderer);
 	void LogDebugMessages();
 	const char* StatusText();
 

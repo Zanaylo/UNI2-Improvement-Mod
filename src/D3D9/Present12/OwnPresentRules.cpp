@@ -34,3 +34,11 @@ D3DFORMAT OwnPresentRules::BackBufferFormat(D3DFORMAT asked, BOOL windowed)
 
 	return D3DFMT_A8R8G8B8;
 }
+
+// The game creates its text and menu layers in this format; given the alpha one, they were taken for stage targets,
+// scaled and magnified with a linear filter, which blurred text and button art.
+D3DFORMAT OwnPresentRules::FormatShownToGame(D3DFORMAT asked, D3DFORMAT used)
+{
+	const bool alphaAdded = used == D3DFMT_A8R8G8B8 && (asked == D3DFMT_UNKNOWN || asked == D3DFMT_X8R8G8B8);
+	return alphaAdded ? D3DFMT_X8R8G8B8 : used;
+}

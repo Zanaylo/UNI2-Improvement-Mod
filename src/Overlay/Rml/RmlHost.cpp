@@ -6,6 +6,7 @@
 #include "Core/logger.h"
 #include "Core/utils.h"
 #include "D3D9/Device/DeviceHooks.h"
+#include "D3D9/Overlay12/OverlayCompositor.h"
 #include "Overlay/Rml/RmlConvert.h"
 #include "Overlay/Rml/RmlFocus.h"
 #include "Overlay/Rml/RmlInput.h"
@@ -320,7 +321,15 @@ void RmlHost::OnRender(IDirect3DDevice9* device)
 	FitContext(width, height);
 	g_context->Update();
 
-	if (SUCCEEDED(device->BeginScene()))
+	if (Overlay12::IsRecording())
+	{
+		if (g_render.BeginFrame(device, width, height))
+		{
+			g_context->Render();
+			g_render.EndFrame();
+		}
+	}
+	else if (SUCCEEDED(device->BeginScene()))
 	{
 		if (g_render.BeginFrame(device, width, height))
 		{

@@ -139,14 +139,15 @@ extern "C" IDirect3D9* WINAPI Direct3DCreate9(UINT sdkVersion)
 	using Fn = IDirect3D9*(WINAPI*)(UINT);
 	static Fn cache = nullptr;
 
-	const Fn real = RealFunction("Direct3DCreate9", cache);
-	if (real == nullptr)
-		return nullptr;
-
 	IDirect3D9* d3d9 = Compat::StoodDown() ? nullptr : D3D9On12::Create(sdkVersion);
 
 	if (d3d9 == nullptr)
+	{
+		const Fn real = RealFunction("Direct3DCreate9", cache);
+		if (real == nullptr)
+			return nullptr;
 		d3d9 = real(sdkVersion);
+	}
 
 	LOG("d3d9 proxy: Direct3DCreate9(sdk %u) -> 0x%p", sdkVersion, (void*)d3d9);
 

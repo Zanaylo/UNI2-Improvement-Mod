@@ -13,7 +13,23 @@
 namespace {
 
 constexpr size_t kQuakeListSize = 0x44;
+constexpr int kQuakeSlots = 8;
 constexpr int kSilent = -100;
+
+struct QuakeSlot
+{
+	int32_t value;
+	int16_t time;
+	int16_t type;
+};
+
+struct QuakeList
+{
+	int32_t count;
+	QuakeSlot slots[kQuakeSlots];
+};
+
+static_assert(sizeof(QuakeList) == kQuakeListSize, "camera quake list size mismatch");
 
 typedef int(__fastcall* CameraQuakeFn)(void* self, void* unused, int time, int type, int value);
 
@@ -115,6 +131,29 @@ bool ScreenShake::Install()
 bool ScreenShake::IsAvailable()
 {
 	return g_cameraQuakeHook.IsLive();
+}
+
+bool ScreenShake::IsShaking()
+{
+	if (g_percent <= 0)
+		return false;
+
+	const void* const address = reinterpret_cast<const void*>(
+		RvaToAddress(GameOffsets::kCameraObject + GameOffsets::kCameraQuakeList));
+	if (!IsAddressInGameModule(reinterpret_cast<uintptr_t>(address)))
+		return false;
+
+	QuakeList list = {};
+	if (!TryReadMemory(&list, address, sizeof(list)))
+		return false;
+
+	for (const QuakeSlot& slot : list.slots)
+	{
+		if (slot.time > 0 && slot.value > kSilent)
+			return true;
+	}
+
+	return false;
 }
 
 int ScreenShake::GetIntensity()

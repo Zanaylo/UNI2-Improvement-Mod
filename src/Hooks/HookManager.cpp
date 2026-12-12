@@ -5,6 +5,7 @@
 #include "Core/logger.h"
 #include "Core/utils.h"
 #include "D3D9/Device/DeviceHooks.h"
+#include "D3D9/Device12/Direct3D12FrontEnd.h"
 #include "Hooks/HookStub.h"
 
 #include <MinHook.h>
@@ -404,7 +405,7 @@ namespace {
 
 bool HookTargetIsAvailable(void* requested, void* resolved, const char* label)
 {
-	if (AddressIsInModModule(resolved) || IsCountingStub(resolved))
+	if ((AddressIsInModModule(resolved) && !Device12::OwnsVTableEntry(resolved)) || IsCountingStub(resolved))
 	{
 		LOG("CreateHook '%s' refused: 0x%p already ends in this mod's handler", label, requested);
 		return false;

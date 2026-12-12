@@ -7,6 +7,7 @@ namespace ScreenShake
 	bool Install();
 
 	bool IsAvailable();
+	bool IsShaking();
 
 	int GetIntensity();
 	void SetIntensity(int percent);

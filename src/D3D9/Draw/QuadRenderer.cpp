@@ -1,6 +1,7 @@
 #include "D3D9/Draw/QuadRenderer.h"
 
 #include "D3D9/Draw/ColourAlpha.h"
+#include "D3D9/Overlay12/OverlayCompositor.h"
 
 #include <cmath>
 #include <vector>
@@ -32,6 +33,7 @@ int g_blend = QuadRenderer::Blend_Normal;
 int g_opacity = ColourAlpha::kOpaque;
 
 std::vector<Vertex> g_batch;
+std::vector<Overlay12::OverlayVertex> g_overlayBatch;
 IDirect3DTexture9* g_batchTexture = nullptr;
 
 bool EnsureWhiteTexture(IDirect3DDevice9* device)
@@ -138,6 +140,20 @@ void Flush()
 {
 	if (g_device == nullptr || g_batch.empty())
 		return;
+
+	if (Overlay12::IsRecording())
+	{
+		g_overlayBatch.clear();
+		g_overlayBatch.reserve(g_batch.size());
+
+		for (const Vertex& v : g_batch)
+			g_overlayBatch.push_back({ v.x, v.y, v.u, v.v, v.color });
+
+		Overlay12::AppendQuads(g_overlayBatch.data(), static_cast<uint32_t>(g_overlayBatch.size()),
+			g_batchTexture, g_blend);
+		g_batch.clear();
+		return;
+	}
 
 	if (!EnsureGpuActive())
 	{

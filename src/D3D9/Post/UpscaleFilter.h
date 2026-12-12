@@ -1,5 +1,7 @@
 #pragma once
 
+#include <cstddef>
+
 namespace UpscaleFilter
 {
 	enum Kind
@@ -11,11 +13,18 @@ namespace UpscaleFilter
 		Kind_COUNT
 	};
 
+	struct Bytecode
+	{
+		const void* data;
+		size_t size;
+	};
+
 	int Clamp(int kind);
 
 	const char* GetName(int kind);
 	const char* Describe(int kind);
 
 	const void* GetBytecode(int kind);
+	Bytecode GetBytecode12(int kind);
 	bool WantsLinear(int kind);
 }

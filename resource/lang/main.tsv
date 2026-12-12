@@ -1517,3 +1517,20 @@ This copy of UNI2 is older than the version the mod supports. Update the game in
 UNI2 was updated. The mod is off until its update for this game version comes out.	O UNI2 foi atualizado. O mod fica desligado até sair a atualização dele para esta versão do jogo.	UNI2 se actualizó. El mod queda desactivado hasta que salga su actualización para esta versión del juego.
 Waiting for a mod update	Aguardando a atualização do mod	Esperando la actualización del mod
 Review the pending repo.txt package below before installing.	Revise o pacote pendente do repo.txt abaixo antes de instalar.	Revisa el paquete pendiente de repo.txt abajo antes de instalar.
+Direct3D 12	Direct3D 12	Direct3D 12
+Renderer	Renderizador	Renderizador
+Direct3D 9 (the game's own)	Direct3D 9 (o do jogo)	Direct3D 9 (el del juego)
+Direct3D 12 (test)	Direct3D 12 (teste)	Direct3D 12 (prueba)
+Direct3D 12 draws the game through the mod and shows it the way DXVK does, so in a borderless window Windows can skip its compositor. Predicted frames need it. Turns DXVK and dgVoodoo off. Restart the game to apply. Game default: Direct3D 9.	Desenha o jogo pelo mod e mostra a imagem como o DXVK, então, em janela sem bordas, o Windows pode pular o compositor. Os frames previstos precisam dele. Desliga o DXVK e o dgVoodoo. Reinicie o jogo para aplicar. Padrão do jogo: Direct3D 9.	Dibuja el juego a través del mod y muestra la imagen como DXVK, así que, en ventana sin bordes, Windows puede saltarse su compositor. Los frames predichos lo necesitan. Desactiva DXVK y dgVoodoo. Reinicia el juego para aplicar. Predeterminado del juego: Direct3D 9.
+Running on Direct3D 12.	Rodando em Direct3D 12.	Funcionando con Direct3D 12.
+Running on Direct3D 9.	Rodando em Direct3D 9.	Funcionando con Direct3D 9.
+Needs Direct3D 12.	Precisa do Direct3D 12.	Necesita Direct3D 12.
+Your screen runs at %d Hz. Predicted frames need more than 60 Hz.	Sua tela está em %d Hz. Os frames previstos precisam de mais de 60 Hz.	Tu pantalla está a %d Hz. Los frames predichos necesitan más de 60 Hz.
+Starting.	Iniciando.	Iniciando.
+Not running yet: %s	Ainda não está rodando: %s	Todavía no funciona: %s
+%.0f predicted frames a second on a %d Hz screen.	%.0f frames previstos por segundo numa tela de %d Hz.	%.0f frames predichos por segundo en una pantalla de %d Hz.
+Steam's FPS counter still only shows on the game's own frames, so it can flicker.	O contador de FPS da Steam ainda só aparece nos frames do próprio jogo, então pode piscar.	El contador de FPS de Steam todavía solo aparece en los frames del propio juego, así que puede parpadear.
+Predicted frames	Frames previstos	Frames predichos
+Predict frames above 60 Hz	Prever frames acima de 60 Hz	Predecir frames por encima de 60 Hz
+The game makes 60 frames a second. On a faster screen this fills the refreshes in between with the last frame moved ahead: characters, effects and camera. The game and your inputs do not change. Needs Direct3D 12. Game default: off.	O jogo gera 60 frames por segundo. Numa tela mais rápida, preenche as atualizações intermediárias com o último frame adiantado: personagens, efeitos e câmera. O jogo e seus inputs não mudam. Precisa do Direct3D 12. Padrão do jogo: desligado.	El juego genera 60 frames por segundo. En una pantalla más rápida, llena las actualizaciones intermedias con el último frame adelantado: personajes, efectos y cámara. El juego y tus inputs no cambian. Necesita Direct3D 12. Predeterminado del juego: desactivado.
+Paused: an active shader pack or mod effect cannot be predicted yet.	Pausado: um shader pack ou efeito do mod ativo ainda não pode ser previsto.	En pausa: un shader pack o efecto del mod activo todavía no se puede predecir.

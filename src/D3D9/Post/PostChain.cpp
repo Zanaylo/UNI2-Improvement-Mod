@@ -3,13 +3,20 @@
 #include "Core/Config/Settings.h"
 #include "Core/Config/interfaces.h"
 #include "Core/logger.h"
+#include "D3D9/Device/D3D9On12.h"
+#include "D3D9/FrameReplay/FrameReplay.h"
 #include "D3D9/Post/Shaders/BloomBlurShader.h"
+#include "D3D9/Post/Shaders/BloomBlurShader5.h"
 #include "D3D9/Post/Shaders/BloomBrightShader.h"
+#include "D3D9/Post/Shaders/BloomBrightShader5.h"
 #include "D3D9/Post/Shaders/BloomMixShader.h"
+#include "D3D9/Post/Shaders/BloomMixShader5.h"
 #include "D3D9/Post/DeviceState.h"
 #include "D3D9/Post/FullScreenPass.h"
 #include "D3D9/Post/Shaders/FxaaShader.h"
+#include "D3D9/Post/Shaders/FxaaShader5.h"
 #include "D3D9/Post/Shaders/LookShader.h"
+#include "D3D9/Post/Shaders/LookShader5.h"
 #include "D3D9/Post/PostOptions.h"
 #include "D3D9/Post/PostStages.h"
 #include "D3D9/Post/ScratchTarget.h"
@@ -127,7 +134,12 @@ IDirect3DPixelShader9* ShaderFor(IDirect3DDevice9* device, int stage)
 			? g_sharpen.Get() : nullptr;
 
 	case Stage_Pack:
-		return ShaderPack::Acquire(device);
+	{
+		IDirect3DPixelShader9* const shader = ShaderPack::Acquire(device);
+		if (D3D9On12::IsNative() && ShaderPack::GetBytecode12().data == nullptr)
+			return nullptr;
+		return shader;
+	}
 
 	default:
 		return nullptr;
@@ -139,8 +151,42 @@ bool StageWantsLinear(int stage)
 	return stage == Stage_Fxaa;
 }
 
-void SetStageConstants(IDirect3DDevice9* device, int stage, unsigned width, unsigned height)
+D3D12_SHADER_BYTECODE Bytecode12(const void* data, size_t size)
 {
+	return { data, size };
+}
+
+void SetConstants(float* out, unsigned slot, float x, float y, float z, float w)
+{
+	float* const dst = out + slot * 4;
+	dst[0] = x;
+	dst[1] = y;
+	dst[2] = z;
+	dst[3] = w;
+}
+
+void RunScreenPass(IDirect3DDevice9* device, IDirect3DPixelShader9* shader9, const FrameReplay::ScreenPass& pass,
+	unsigned width, unsigned height, unsigned registers)
+{
+	FrameReplay::RecordedScreenPass recorded(pass);
+
+	for (unsigned slot = 0; slot < registers; ++slot)
+	{
+		const float* const c = pass.constants + slot * 4;
+		FullScreenQuad::SetConstant(device, slot, c[0], c[1], c[2], c[3]);
+	}
+
+	FullScreenQuad::Draw(device, shader9, pass.textures[0], width, height, pass.linearFirst, pass.textures[1]);
+}
+
+unsigned BuildStagePass(int stage, IDirect3DBaseTexture9* source, IDirect3DSurface9* destination,
+	unsigned width, unsigned height, FrameReplay::ScreenPass& out)
+{
+	out = {};
+	out.target = destination;
+	out.textures[0] = source;
+	out.linearFirst = StageWantsLinear(stage);
+
 	const float texelX = 1.0f / static_cast<float>(width);
 	const float texelY = 1.0f / static_cast<float>(height);
 
@@ -149,40 +195,43 @@ void SetStageConstants(IDirect3DDevice9* device, int stage, unsigned width, unsi
 	case Stage_Fxaa:
 	{
 		const AntiAlias::Tuning tuning = AntiAlias::GetTuning(g_modVals.antiAliasing);
-
-		FullScreenQuad::SetConstant(device, 0, texelX, texelY, static_cast<float>(width),
-			static_cast<float>(height));
-		FullScreenQuad::SetConstant(device, 1, tuning.edgeThreshold, tuning.edgeThresholdMin,
-			tuning.subpixel, tuning.steps);
-		return;
+		out.shader = Bytecode12(kFxaaShader5, sizeof(kFxaaShader5));
+		SetConstants(out.constants, 0, texelX, texelY, static_cast<float>(width), static_cast<float>(height));
+		SetConstants(out.constants, 1, tuning.edgeThreshold, tuning.edgeThresholdMin, tuning.subpixel, tuning.steps);
+		return 2;
 	}
 
 	case Stage_Sharpen:
-		FullScreenQuad::SetConstant(device, 0, texelX, texelY, 0.0f, 0.0f);
-		FullScreenQuad::SetConstant(device, 1, Positive(g_modVals.sharpenStrength), 0.0f, 0.0f,
-			0.0f);
-		return;
+	{
+		const SharpenMode::Bytecode shader12 = SharpenMode::GetBytecode12(g_modVals.sharpenMode);
+		out.shader = Bytecode12(shader12.data, shader12.size);
+		SetConstants(out.constants, 0, texelX, texelY, 0.0f, 0.0f);
+		SetConstants(out.constants, 1, Positive(g_modVals.sharpenStrength), 0.0f, 0.0f, 0.0f);
+		return 2;
+	}
 
 	case Stage_Look:
-		FullScreenQuad::SetConstant(device, 0, Signed(g_modVals.lookBrightness),
-			Signed(g_modVals.lookContrast), static_cast<float>(g_modVals.lookGamma) / 100.0f,
-			Signed(g_modVals.lookSaturation));
-		FullScreenQuad::SetConstant(device, 1, Signed(g_modVals.lookVibrance),
-			Signed(g_modVals.lookTemperature), Positive(g_modVals.lookVignette),
-			Positive(g_modVals.lookScanlines));
-		FullScreenQuad::SetConstant(device, 2, static_cast<float>(width),
-			static_cast<float>(height), g_modVals.lookDither ? 1.0f : 0.0f, 0.0f);
-		return;
+		out.shader = Bytecode12(kLookShader5, sizeof(kLookShader5));
+		SetConstants(out.constants, 0, Signed(g_modVals.lookBrightness), Signed(g_modVals.lookContrast),
+			static_cast<float>(g_modVals.lookGamma) / 100.0f, Signed(g_modVals.lookSaturation));
+		SetConstants(out.constants, 1, Signed(g_modVals.lookVibrance), Signed(g_modVals.lookTemperature),
+			Positive(g_modVals.lookVignette), Positive(g_modVals.lookScanlines));
+		SetConstants(out.constants, 2, static_cast<float>(width), static_cast<float>(height),
+			g_modVals.lookDither ? 1.0f : 0.0f, 0.0f);
+		return 3;
 
 	case Stage_Pack:
-		FullScreenQuad::SetConstant(device, 0, texelX, texelY, static_cast<float>(width),
-			static_cast<float>(height));
-		FullScreenQuad::SetConstant(device, 1, static_cast<float>(g_frames) / 60.0f,
-			static_cast<float>(g_frames), 0.0f, 0.0f);
-		return;
+	{
+		const ShaderPack::Bytecode shader12 = ShaderPack::GetBytecode12();
+		out.shader = Bytecode12(shader12.data, shader12.size);
+		out.shaderKey = shader12.key;
+		SetConstants(out.constants, 0, texelX, texelY, static_cast<float>(width), static_cast<float>(height));
+		SetConstants(out.constants, 1, static_cast<float>(g_frames) / 60.0f, static_cast<float>(g_frames), 0.0f, 0.0f);
+		return 2;
+	}
 
 	default:
-		return;
+		return 0;
 	}
 }
 
@@ -217,25 +266,44 @@ void RunBloom(IDirect3DDevice9* device, ScratchTarget& source, IDirect3DSurface9
 	const float texelX = 1.0f / static_cast<float>(width);
 	const float texelY = 1.0f / static_cast<float>(height);
 
-	device->SetRenderTarget(0, g_bloomFront.Surface());
-	FullScreenQuad::SetConstant(device, 0, 1.0f / static_cast<float>(desc.Width),
+	FrameReplay::ScreenPass bright = {};
+	bright.target = g_bloomFront.Surface();
+	bright.shader = Bytecode12(kBloomBrightShader5, sizeof(kBloomBrightShader5));
+	bright.textures[0] = source.Texture();
+	bright.linearFirst = true;
+	SetConstants(bright.constants, 0, 1.0f / static_cast<float>(desc.Width),
 		1.0f / static_cast<float>(desc.Height), 0.0f, 0.0f);
-	FullScreenQuad::SetConstant(device, 1, Positive(g_modVals.bloomThreshold), 0.25f, 0.0f, 0.0f);
-	FullScreenQuad::Draw(device, g_bloomBright.Get(), source.Texture(), width, height, true);
+	SetConstants(bright.constants, 1, Positive(g_modVals.bloomThreshold), 0.25f, 0.0f, 0.0f);
+	device->SetRenderTarget(0, bright.target);
+	RunScreenPass(device, g_bloomBright.Get(), bright, width, height, 2);
 
-	device->SetRenderTarget(0, g_bloomBack.Surface());
-	FullScreenQuad::SetConstant(device, 0, texelX, 0.0f, 0.0f, 0.0f);
-	FullScreenQuad::Draw(device, g_bloomBlur.Get(), g_bloomFront.Texture(), width, height, true);
+	FrameReplay::ScreenPass blurH = {};
+	blurH.target = g_bloomBack.Surface();
+	blurH.shader = Bytecode12(kBloomBlurShader5, sizeof(kBloomBlurShader5));
+	blurH.textures[0] = g_bloomFront.Texture();
+	blurH.linearFirst = true;
+	SetConstants(blurH.constants, 0, texelX, 0.0f, 0.0f, 0.0f);
+	device->SetRenderTarget(0, blurH.target);
+	RunScreenPass(device, g_bloomBlur.Get(), blurH, width, height, 1);
 
-	device->SetRenderTarget(0, g_bloomFront.Surface());
-	FullScreenQuad::SetConstant(device, 0, 0.0f, texelY, 0.0f, 0.0f);
-	FullScreenQuad::Draw(device, g_bloomBlur.Get(), g_bloomBack.Texture(), width, height, true);
+	FrameReplay::ScreenPass blurV = {};
+	blurV.target = g_bloomFront.Surface();
+	blurV.shader = Bytecode12(kBloomBlurShader5, sizeof(kBloomBlurShader5));
+	blurV.textures[0] = g_bloomBack.Texture();
+	blurV.linearFirst = true;
+	SetConstants(blurV.constants, 0, 0.0f, texelY, 0.0f, 0.0f);
+	device->SetRenderTarget(0, blurV.target);
+	RunScreenPass(device, g_bloomBlur.Get(), blurV, width, height, 1);
 
-	device->SetRenderTarget(0, destination);
-	FullScreenQuad::SetConstant(device, 0,
-		static_cast<float>(g_modVals.bloomIntensity) / 50.0f, 0.0f, 0.0f, 0.0f);
-	FullScreenQuad::Draw(device, g_bloomMix.Get(), source.Texture(), desc.Width, desc.Height, true,
-		g_bloomFront.Texture());
+	FrameReplay::ScreenPass mix = {};
+	mix.target = destination;
+	mix.shader = Bytecode12(kBloomMixShader5, sizeof(kBloomMixShader5));
+	mix.textures[0] = source.Texture();
+	mix.textures[1] = g_bloomFront.Texture();
+	mix.linearFirst = true;
+	SetConstants(mix.constants, 0, static_cast<float>(g_modVals.bloomIntensity) / 50.0f, 0.0f, 0.0f, 0.0f);
+	device->SetRenderTarget(0, mix.target);
+	RunScreenPass(device, g_bloomMix.Get(), mix, desc.Width, desc.Height, 1);
 }
 
 void RunStage(IDirect3DDevice9* device, int stage, IDirect3DPixelShader9* shader,
@@ -249,11 +317,10 @@ void RunStage(IDirect3DDevice9* device, int stage, IDirect3DPixelShader9* shader
 		return;
 	}
 
+	FrameReplay::ScreenPass pass = {};
+	const unsigned registers = BuildStagePass(stage, source.Texture(), destination, desc.Width, desc.Height, pass);
 	device->SetRenderTarget(0, destination);
-	SetStageConstants(device, stage, desc.Width, desc.Height);
-
-	FullScreenQuad::Draw(device, shader, source.Texture(), desc.Width, desc.Height,
-		StageWantsLinear(stage));
+	RunScreenPass(device, shader, pass, desc.Width, desc.Height, registers);
 }
 
 bool EnsureTargets(IDirect3DDevice9* device, const D3DSURFACE_DESC& desc, int stageCount,
@@ -424,6 +491,8 @@ void PostChain::Apply(IDirect3DDevice9* device)
 		LOG("[PostChain] %s", g_status);
 		return;
 	}
+
+	FrameReplay::OnStretchRect(backBuffer, nullptr, g_front.Surface(), nullptr);
 
 	if (!g_state.Capture(device))
 	{

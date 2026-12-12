@@ -3,7 +3,9 @@
 #include <d3d9.h>
 
 #include "D3D9/Post/Shaders/RcasShader.h"
+#include "D3D9/Post/Shaders/RcasShader5.h"
 #include "D3D9/Post/Shaders/SharpenShader.h"
+#include "D3D9/Post/Shaders/SharpenShader5.h"
 
 namespace {
 
@@ -47,6 +49,7 @@ struct Kernel
 	const char* name;
 	const char* description;
 	const void* bytecode;
+	SharpenMode::Bytecode bytecode12;
 };
 
 const Kernel kKernels[SharpenMode::Kind_COUNT] = {
@@ -54,18 +57,21 @@ const Kernel kKernels[SharpenMode::Kind_COUNT] = {
 		"Off",
 		"No filter. You see UNI2's picture.",
 		nullptr,
+		{ nullptr, 0 },
 	},
 	{
 		"Contrast adaptive",
 		"AMD CAS. Sharpens less where the picture is already detailed, so it leaves no halos. "
 		"The safe choice.",
 		kSharpenShader,
+		{ kSharpenShader5, sizeof(kSharpenShader5) },
 	},
 	{
 		"FSR (RCAS)",
 		"The sharpening part of AMD FSR, made to follow an upscale. Stronger on edges, gentler "
 		"on flat colour. Use it with the FSR upscale filter.",
 		kRcasShader,
+		{ kRcasShader5, sizeof(kRcasShader5) },
 	},
 };
 
@@ -121,4 +127,9 @@ const char* SharpenMode::Describe(int kind)
 const void* SharpenMode::GetBytecode(int kind)
 {
 	return kKernels[Clamp(kind)].bytecode;
+}
+
+SharpenMode::Bytecode SharpenMode::GetBytecode12(int kind)
+{
+	return kKernels[Clamp(kind)].bytecode12;
 }

@@ -1,5 +1,7 @@
 #include "D3D9/Draw/TextureGraveyard.h"
 
+#include "D3D9/Overlay12/OverlayCompositor.h"
+
 #include <d3d9.h>
 
 #include <vector>
@@ -13,7 +15,10 @@ std::vector<IDirect3DTexture9*> g_buried;
 void TextureGraveyard::Bury(IDirect3DTexture9* texture)
 {
 	if (texture != nullptr)
+	{
+		Overlay12::OnTextureBuried(texture);
 		g_buried.push_back(texture);
+	}
 }
 
 void TextureGraveyard::AfterRender()

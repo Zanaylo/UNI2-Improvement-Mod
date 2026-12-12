@@ -1,6 +1,8 @@
 #include "D3D9/Draw/FrozenFrame.h"
 
 #include "Core/logger.h"
+#include "D3D9/Device/D3D9On12.h"
+#include "D3D9/FrameReplay/FrameReplay.h"
 
 namespace {
 
@@ -124,8 +126,15 @@ void FrozenFrame::Capture(IDirect3DDevice9* device)
 	IDirect3DSurface9* destination = nullptr;
 	if (SUCCEEDED(g_texture->GetSurfaceLevel(0, &destination)))
 	{
-		if (SUCCEEDED(device->StretchRect(backBuffer, nullptr, destination, nullptr, D3DTEXF_NONE)))
+		if (D3D9On12::IsNative())
+		{
+			FrameReplay::OnStretchRect(backBuffer, nullptr, destination, nullptr);
 			g_hasContent = true;
+		}
+		else if (SUCCEEDED(device->StretchRect(backBuffer, nullptr, destination, nullptr, D3DTEXF_NONE)))
+		{
+			g_hasContent = true;
+		}
 
 		destination->Release();
 	}
@@ -137,6 +146,22 @@ bool FrozenFrame::Draw(IDirect3DDevice9* device)
 {
 	if (device == nullptr || !IsValid())
 		return false;
+
+	if (D3D9On12::IsNative())
+	{
+		IDirect3DSurface9* backBuffer = nullptr;
+		IDirect3DSurface9* source = nullptr;
+		if (SUCCEEDED(device->GetBackBuffer(0, 0, D3DBACKBUFFER_TYPE_MONO, &backBuffer)) &&
+			SUCCEEDED(g_texture->GetSurfaceLevel(0, &source)))
+		{
+			FrameReplay::OnStretchRect(source, nullptr, backBuffer, nullptr);
+		}
+		if (source != nullptr)
+			source->Release();
+		if (backBuffer != nullptr)
+			backBuffer->Release();
+		return true;
+	}
 
 	if (!CaptureState(device))
 		return false;

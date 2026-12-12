@@ -30,6 +30,7 @@ PaletteOwnerProbe::Row g_rows[kMaxRows] = {};
 int g_count = 0;
 
 volatile long g_enabled = 0;
+const void* g_drawing = nullptr;
 
 bool ReadInt(uintptr_t address, int& out)
 {
@@ -180,7 +181,10 @@ void __fastcall Detour(void* self, void* unused)
 		}
 	}
 
+	const void* const outer = g_drawing;
+	g_drawing = self;
 	g_charaDrawHook.Original()(self, unused);
+	g_drawing = outer;
 }
 
 }
@@ -192,6 +196,11 @@ bool PaletteOwnerProbe::Install()
 		return false;
 
 	return g_charaDrawHook.Install(target, &Detour);
+}
+
+const void* PaletteOwnerProbe::CurrentDrawObject()
+{
+	return g_drawing;
 }
 
 void PaletteOwnerProbe::SetEnabled(bool enabled)
