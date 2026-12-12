@@ -36,7 +36,7 @@
 #include "D3D9/Draw/TargetDump.h"
 #include "D3D9/Post/PostChain.h"
 #include "D3D9/Overlay12/OverlayCompositor.h"
-#include "D3D9/Present12/OwnPresenter.h"
+#include "D3D9/Present12/Presenter.h"
 #include "Core/Boot/BackgroundPriority.h"
 #include "Game/Display/DisplaySync.h"
 #include "Network/SpectatorCatchUp.h"
@@ -171,7 +171,7 @@ HRESULT STDMETHODCALLTYPE HookedReset(IDirect3DDevice9* device, D3DPRESENT_PARAM
 		translation = ExclusiveSupersample::Prepare(*presentParameters);
 		asked = *presentParameters;
 		PresentTuning::Apply(device, *presentParameters);
-		OwnPresenter::PrepareParameters(*presentParameters);
+		Presenter::PrepareParameters(*presentParameters);
 	}
 
 	if (isTrackedDevice)
@@ -198,7 +198,7 @@ HRESULT STDMETHODCALLTYPE HookedReset(IDirect3DDevice9* device, D3DPRESENT_PARAM
 		StageDetail::OnDeviceLost();
 		ExclusiveSupersample::OnDeviceLost(device);
 		FrameReplay::OnDeviceLost();
-		OwnPresenter::OnDeviceLost();
+		Presenter::OnDeviceLost();
 		Overlay12::OnDeviceLost();
 		ResetClock::OnModReleased();
 	}
@@ -227,7 +227,7 @@ HRESULT STDMETHODCALLTYPE HookedReset(IDirect3DDevice9* device, D3DPRESENT_PARAM
 				g_presentParameters = *presentParameters;
 				if (presentParameters->hDeviceWindow != nullptr && IsWindow(presentParameters->hDeviceWindow))
 					g_gameProc.hWndGame = presentParameters->hDeviceWindow;
-				OwnPresenter::ShowGameItsFormat(*presentParameters, asked.BackBufferFormat);
+				Presenter::ShowGameItsFormat(*presentParameters, asked.BackBufferFormat);
 			}
 
 			InterlockedIncrement(&g_resetGeneration);
@@ -684,12 +684,12 @@ HRESULT PresentToScreen(IDirect3DDevice9* device, const RECT* sourceRect, const 
 		uint32_t serial = 0;
 		ID3D12Resource* const picture = FrameReplay::CurrentPicture(serial);
 		if (picture != nullptr)
-			OwnPresenter::PresentNative(picture, serial, g_presentParameters, ResolveGameWindow(device));
+			Presenter::PresentNative(picture, serial, g_presentParameters, ResolveGameWindow(device));
 
 		return D3D_OK;
 	}
 
-	if (device == g_device && OwnPresenter::Present(device, g_presentParameters, ResolveGameWindow(device)))
+	if (device == g_device && Presenter::Present(device, g_presentParameters, ResolveGameWindow(device)))
 		return D3D_OK;
 
 	return g_presentHook.Original()(device, sourceRect, destRect, destWindowOverride, dirtyRegion);

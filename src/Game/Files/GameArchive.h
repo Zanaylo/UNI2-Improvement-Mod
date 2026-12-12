@@ -37,6 +37,7 @@ private:
 	};
 
 	bool TakeIndex(const std::vector<uint8_t>& data);
+	const Entry* FindIn(const Folder& folder, const char* file, std::string& outArchive) const;
 	const Entry* Find(const char* folder, const char* file, std::string& outArchive) const;
 	const Folder* FolderFor(const char* folder) const;
 

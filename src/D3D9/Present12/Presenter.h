@@ -7,7 +7,7 @@
 
 #include <string>
 
-namespace OwnPresenter
+namespace Presenter
 {
 	struct Counts
 	{

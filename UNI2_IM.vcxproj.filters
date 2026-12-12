@@ -109,6 +109,9 @@
     <Filter Include="Game\Battle">
       <UniqueIdentifier>{fcf9d911-4456-2113-6ebb-148176f19eeb}</UniqueIdentifier>
     </Filter>
+    <Filter Include="Game\Characters">
+      <UniqueIdentifier>{0103a577-d560-1545-9768-9b997ef3b951}</UniqueIdentifier>
+    </Filter>
     <Filter Include="Game\Customize">
       <UniqueIdentifier>{24d751bc-9847-8364-096a-ccda9036303e}</UniqueIdentifier>
     </Filter>
@@ -836,6 +839,30 @@
     </ClCompile>
     <ClCompile Include="src\Game\Audio\BgmOverride.cpp">
       <Filter>Game\Audio</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Game\Characters\CharaCeiling.cpp">
+      <Filter>Game\Characters</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Game\Characters\CharaCeilingPatch.cpp">
+      <Filter>Game\Characters</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Game\Characters\CharaCeilingSites.cpp">
+      <Filter>Game\Characters</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Game\Characters\CharaRoster.cpp">
+      <Filter>Game\Characters</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Game\Characters\CharaSlots.cpp">
+      <Filter>Game\Characters</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Game\Characters\RosterDeclarations.cpp">
+      <Filter>Game\Characters</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Game\Characters\RosterText.cpp">
+      <Filter>Game\Characters</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Game\Characters\ScriptCapacity.cpp">
+      <Filter>Game\Characters</Filter>
     </ClCompile>
     <ClCompile Include="src\Game\Audio\BgmSelectFile.cpp">
       <Filter>Game\Audio</Filter>
@@ -2355,10 +2382,10 @@
     <ClCompile Include="src\D3D9\Present12\FrameMailbox.cpp">
       <Filter>D3D9\Present12</Filter>
     </ClCompile>
-    <ClCompile Include="src\D3D9\Present12\OwnPresenter.cpp">
+    <ClCompile Include="src\D3D9\Present12\Presenter.cpp">
       <Filter>D3D9\Present12</Filter>
     </ClCompile>
-    <ClCompile Include="src\D3D9\Present12\OwnPresentRules.cpp">
+    <ClCompile Include="src\D3D9\Present12\PresentRules.cpp">
       <Filter>D3D9\Present12</Filter>
     </ClCompile>
     <ClCompile Include="src\D3D9\FrameList\FrameListProbe.cpp">
@@ -3538,6 +3565,30 @@
     </ClInclude>
     <ClInclude Include="src\Game\Audio\BgmOverride.h">
       <Filter>Game\Audio</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Game\Characters\CharaRoster.h">
+      <Filter>Game\Characters</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Game\Characters\CharaCeiling.h">
+      <Filter>Game\Characters</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Game\Characters\CharaCeilingPatch.h">
+      <Filter>Game\Characters</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Game\Characters\CharaCeilingSites.h">
+      <Filter>Game\Characters</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Game\Characters\CharaSlots.h">
+      <Filter>Game\Characters</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Game\Characters\RosterDeclarations.h">
+      <Filter>Game\Characters</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Game\Characters\RosterText.h">
+      <Filter>Game\Characters</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Game\Characters\ScriptCapacity.h">
+      <Filter>Game\Characters</Filter>
     </ClInclude>
     <ClInclude Include="src\Game\Audio\BgmSelectFile.h">
       <Filter>Game\Audio</Filter>
@@ -5030,10 +5081,10 @@
     <ClInclude Include="src\D3D9\Present12\FrameMailbox.h">
       <Filter>D3D9\Present12</Filter>
     </ClInclude>
-    <ClInclude Include="src\D3D9\Present12\OwnPresenter.h">
+    <ClInclude Include="src\D3D9\Present12\Presenter.h">
       <Filter>D3D9\Present12</Filter>
     </ClInclude>
-    <ClInclude Include="src\D3D9\Present12\OwnPresentRules.h">
+    <ClInclude Include="src\D3D9\Present12\PresentRules.h">
       <Filter>D3D9\Present12</Filter>
     </ClInclude>
     <ClInclude Include="src\D3D9\FrameList\FrameListProbe.h">

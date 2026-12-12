@@ -539,6 +539,16 @@ void MainWindow::DrawLogSection()
 	ImGui::EndDisabled();
 	Description(forced ? "Always on in this build." :
 		"Keeps the full log in the Logs folder. Turn it on before sending a bug report. Default: off.");
+
+	bool detailed = IsLogDetailed();
+
+	ImGui::BeginDisabled(!logging);
+
+	if (ImGui::Checkbox(TrLabel("Add detail lines"), &detailed))
+		SetLogDetail(detailed);
+
+	ImGui::EndDisabled();
+	Description("Also writes the lines for every frame and every file. Turn it on only when asked: the log gets much bigger. Default: off.");
 }
 
 void MainWindow::DrawDebugViewSection()

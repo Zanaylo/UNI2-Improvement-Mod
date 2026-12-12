@@ -4,7 +4,7 @@
 #include "Core/logger.h"
 #include "D3D9/Device/D3D9On12.h"
 #include "D3D9/FrameReplay/FrameReplay.h"
-#include "D3D9/Present12/OwnPresenter.h"
+#include "D3D9/Present12/Presenter.h"
 #include "D3D9/Present12/PredictionSwitch.h"
 
 #include <cstdio>
@@ -20,7 +20,7 @@ void Start()
 	{
 		g_switch.OnStarted();
 		g_failure[0] = '\0';
-		LOG("[FramePrediction] predicting pictures between ticks on a %d Hz screen", OwnPresenter::RefreshRate());
+		LOG("[FramePrediction] predicting pictures between ticks on a %d Hz screen", Presenter::RefreshRate());
 		return;
 	}
 
@@ -33,7 +33,7 @@ void Start()
 
 void FramePrediction::OnFrame()
 {
-	const bool ready = OwnPresenter::IsRunning() && OwnPresenter::ScreenOutrunsTicks();
+	const bool ready = Presenter::IsRunning() && Presenter::ScreenOutrunsTicks();
 
 	if (D3D9On12::IsNative())
 	{
@@ -43,7 +43,7 @@ void FramePrediction::OnFrame()
 			FrameReplay::SetPredictionEnabled(true, 0);
 			g_switch.OnStarted();
 			g_failure[0] = '\0';
-			LOG("[FramePrediction] predicting pictures between ticks on a %d Hz screen", OwnPresenter::RefreshRate());
+			LOG("[FramePrediction] predicting pictures between ticks on a %d Hz screen", Presenter::RefreshRate());
 		}
 		else if (!want && g_switch.Owns())
 		{

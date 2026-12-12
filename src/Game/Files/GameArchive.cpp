@@ -210,22 +210,39 @@ const GameArchive::Folder* GameArchive::FolderFor(const char* folder) const
 	return nullptr;
 }
 
+const GameArchive::Entry* GameArchive::FindIn(const Folder& folder, const char* file, std::string& outArchive) const
+{
+	for (const Entry& entry : folder.files)
+	{
+		if (!EqualsNoCase(entry.name.c_str(), file))
+			continue;
+
+		outArchive = m_archives[entry.archive];
+		return &entry;
+	}
+
+	return nullptr;
+}
+
 const GameArchive::Entry* GameArchive::Find(const char* folder, const char* file,
 	std::string& outArchive) const
 {
 	for (const Folder& candidate : m_folders)
 	{
+		if (!EqualsNoCase(candidate.name.c_str(), folder))
+			continue;
+
+		if (const Entry* const exact = FindIn(candidate, file, outArchive))
+			return exact;
+	}
+
+	for (const Folder& candidate : m_folders)
+	{
 		if (!EndsWithNoCase(candidate.name, folder))
 			continue;
 
-		for (const Entry& entry : candidate.files)
-		{
-			if (!EqualsNoCase(entry.name.c_str(), file))
-				continue;
-
-			outArchive = m_archives[entry.archive];
-			return &entry;
-		}
+		if (const Entry* const found = FindIn(candidate, file, outArchive))
+			return found;
 	}
 
 	return nullptr;

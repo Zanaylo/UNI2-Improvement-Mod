@@ -22,6 +22,8 @@ void FlushLogger();
 bool IsLoggerOpen();
 bool IsLoggingForced();
 void SetLogging(bool enabled);
+void SetLogDetail(bool detailed);
+bool IsLogDetailed();
 void WriteLog(const char* format, ...);
 void WriteLogAt(LogLevel level, const char* format, ...);
 void WriteLogPrefixed(const char* prefix, const char* format, va_list args);

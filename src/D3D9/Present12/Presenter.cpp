@@ -1,4 +1,4 @@
-#include "D3D9/Present12/OwnPresenter.h"
+#include "D3D9/Present12/Presenter.h"
 
 #include "Core/ComRef.h"
 #include "Core/logger.h"
@@ -7,7 +7,7 @@
 #include "D3D9/Overlay12/OverlayCompositor.h"
 #include "D3D9/Present12/CommandRing.h"
 #include "D3D9/Present12/FrameMailbox.h"
-#include "D3D9/Present12/OwnPresentRules.h"
+#include "D3D9/Present12/PresentRules.h"
 #include "D3D9/Present12/PredictionClock.h"
 #include "D3D9/Present12/ResourceBarrier.h"
 
@@ -17,6 +17,7 @@
 
 #include <atomic>
 #include <cstdio>
+#include <string>
 
 namespace {
 
@@ -31,6 +32,7 @@ constexpr LONG kReportEvery = 3600;
 constexpr int kTickRate = 60;
 constexpr int kLeastPredictedRate = 62;
 constexpr DWORD kMillisecondsPerSecond = 1000;
+constexpr DWORD kLongHideMs = 10000;
 
 using CreateDXGIFactory2_t = HRESULT(WINAPI*)(UINT, REFIID, void**);
 using AvSetMmThreadCharacteristicsW_t = HANDLE(WINAPI*)(LPCWSTR, LPDWORD);
@@ -82,6 +84,19 @@ bool g_loggedFormat = false;
 bool g_tearingSupported = false;
 bool g_hasLatencyToken = false;
 std::atomic<bool> g_occluded{ false };
+
+enum class Visibility : uint8_t
+{
+	Shown,
+	Minimized,
+	Covered
+};
+
+Visibility g_visibility = Visibility::Shown;
+DWORD g_hiddenAt = 0;
+LONG g_hiddenTicks = 0;
+bool g_longHideLogged = false;
+bool g_waitLogged = false;
 SRWLOCK g_statusLock = SRWLOCK_INIT;
 char g_status[200] = "Off: the device presents its own frames.";
 
@@ -90,7 +105,7 @@ void SetStatus(const char* text)
 	AcquireSRWLockExclusive(&g_statusLock);
 	sprintf_s(g_status, "%s", text);
 	ReleaseSRWLockExclusive(&g_statusLock);
-	LOG("[OwnPresenter] %s", text);
+	LOG("[Presenter] %s", text);
 }
 
 void Fail(const char* what, HRESULT result)
@@ -127,7 +142,7 @@ void ReportPresent()
 	if (presented % kReportEvery != 0)
 		return;
 
-	LOG("[OwnPresenter] %s", OwnPresenter::StatsText().c_str());
+	LOG_DEBUG("[Presenter] %s", Presenter::StatsText().c_str());
 }
 
 bool PresentSlot(int slotIndex)
@@ -262,6 +277,80 @@ void AcquireLatencyToken(bool testing)
 		g_hasLatencyToken = true;
 }
 
+std::string DescribeWindow(HWND window)
+{
+	PresentRules::WindowState state = {};
+
+	if (window == nullptr)
+		return "no window";
+
+	state.minimized = IsIconic(window) != FALSE;
+	state.visible = IsWindowVisible(window) != FALSE;
+	state.inFront = GetForegroundWindow() == window;
+	GetWindowRect(window, &state.frame);
+	GetClientRect(window, &state.client);
+
+	return PresentRules::DescribeWindow(state);
+}
+
+const char* HiddenReason(Visibility visibility)
+{
+	return visibility == Visibility::Minimized ? "the window is minimized" : "DXGI reports the window as covered";
+}
+
+void NoteShown()
+{
+	if (g_visibility == Visibility::Shown)
+		return;
+
+	g_visibility = Visibility::Shown;
+	LOG("[Presenter] showing frames again after %lu ms, %ld game frame(s) not shown | %s",
+		static_cast<unsigned long>(GetTickCount() - g_hiddenAt), g_hiddenTicks, DescribeWindow(g_window).c_str());
+}
+
+void NoteStillHidden(HRESULT result)
+{
+	++g_hiddenTicks;
+
+	if (g_longHideLogged || GetTickCount() - g_hiddenAt < kLongHideMs)
+		return;
+
+	g_longHideLogged = true;
+	LOG("[Presenter] still not showing after %lu ms, %s (0x%08lx) | %s",
+		static_cast<unsigned long>(GetTickCount() - g_hiddenAt), HiddenReason(g_visibility),
+		static_cast<unsigned long>(result), DescribeWindow(g_window).c_str());
+}
+
+void NoteHidden(Visibility visibility, HRESULT result)
+{
+	if (visibility == g_visibility)
+	{
+		NoteStillHidden(result);
+		return;
+	}
+
+	if (g_visibility == Visibility::Shown)
+	{
+		g_hiddenAt = GetTickCount();
+		g_hiddenTicks = 0;
+		g_longHideLogged = false;
+	}
+
+	++g_hiddenTicks;
+	g_visibility = visibility;
+	LOG("[Presenter] frames stopped, %s (0x%08lx) | %s", HiddenReason(visibility),
+		static_cast<unsigned long>(result), DescribeWindow(g_window).c_str());
+}
+
+void NoteWaitingForWindow(HWND window)
+{
+	if (g_waitLogged)
+		return;
+
+	g_waitLogged = true;
+	LOG("[Presenter] not starting while the window is minimized | %s", DescribeWindow(window).c_str());
+}
+
 bool ShowTick(PredictionClock& clock, bool testing)
 {
 	const int slot = g_mailbox.BeginRead();
@@ -273,14 +362,18 @@ bool ShowTick(PredictionClock& clock, bool testing)
 	{
 		g_mailbox.EndRead();
 		g_occluded.store(true, std::memory_order_release);
+		NoteHidden(Visibility::Minimized, S_OK);
 		return false;
 	}
 
 	if (g_occluded.load(std::memory_order_acquire))
 	{
-		if (g_swapChain->Present(0, DXGI_PRESENT_TEST) == DXGI_STATUS_OCCLUDED)
+		const HRESULT test = g_swapChain->Present(0, DXGI_PRESENT_TEST);
+
+		if (test == DXGI_STATUS_OCCLUDED)
 		{
 			g_mailbox.EndRead();
+			NoteHidden(Visibility::Covered, test);
 			return false;
 		}
 		g_occluded.store(false, std::memory_order_release);
@@ -345,14 +438,16 @@ void PresentShown()
 	{
 		g_hasLatencyToken = false;
 		g_occluded.store(false, std::memory_order_release);
+		NoteShown();
 	}
 	else if (result == DXGI_STATUS_OCCLUDED)
 	{
 		g_occluded.store(true, std::memory_order_release);
+		NoteHidden(Visibility::Covered, result);
 	}
 
 	if (FAILED(result) && InterlockedIncrement(&g_presentFailures) == 1)
-		LOG("[OwnPresenter] the swap chain refused a frame (0x%08lx)", static_cast<unsigned long>(result));
+		LOG("[Presenter] the swap chain refused a frame (0x%08lx)", static_cast<unsigned long>(result));
 
 	ReportPresent();
 	D3D9On12::LogDebugMessages();
@@ -587,7 +682,7 @@ bool ResizeSwapChain()
 		kFormat, SwapChainFlags());
 	if (FAILED(result))
 	{
-		LOG("[OwnPresenter] ResizeBuffers(%llux%u) failed (0x%08lx), recreating swap chain",
+		LOG("[Presenter] ResizeBuffers(%llux%u) failed (0x%08lx), recreating swap chain",
 			static_cast<unsigned long long>(g_width), g_height, static_cast<unsigned long>(result));
 		return false;
 	}
@@ -819,7 +914,7 @@ bool Ready(HWND window, const D3D12_RESOURCE_DESC& source)
 	{
 		if (!g_loggedFormat)
 		{
-			LOG("[OwnPresenter] the back buffer is DXGI format %d, not B8G8R8A8, so the device presents its own "
+			LOG("[Presenter] the back buffer is DXGI format %d, not B8G8R8A8, so the device presents its own "
 				"frames", static_cast<int>(source.Format));
 			g_loggedFormat = true;
 		}
@@ -891,30 +986,30 @@ UINT64 CopyToSlot(const Handoff& handoff)
 
 }
 
-void OwnPresenter::PrepareParameters(D3DPRESENT_PARAMETERS& parameters)
+void Presenter::PrepareParameters(D3DPRESENT_PARAMETERS& parameters)
 {
 	if (!D3D9On12::PresentsItself())
 		return;
 
-	const D3DFORMAT format = OwnPresentRules::BackBufferFormat(parameters.BackBufferFormat, parameters.Windowed);
+	const D3DFORMAT format = PresentRules::BackBufferFormat(parameters.BackBufferFormat, parameters.Windowed);
 
 	if (format == parameters.BackBufferFormat)
 		return;
 
-	LOG("[OwnPresenter] back buffer format %d -> %d, so the mod's flip swap chain can take it as is",
+	LOG("[Presenter] back buffer format %d -> %d, so the mod's flip swap chain can take it as is",
 		static_cast<int>(parameters.BackBufferFormat), static_cast<int>(format));
 	parameters.BackBufferFormat = format;
 }
 
-void OwnPresenter::ShowGameItsFormat(D3DPRESENT_PARAMETERS& parameters, D3DFORMAT asked)
+void Presenter::ShowGameItsFormat(D3DPRESENT_PARAMETERS& parameters, D3DFORMAT asked)
 {
 	if (!D3D9On12::PresentsItself())
 		return;
 
-	parameters.BackBufferFormat = OwnPresentRules::FormatShownToGame(asked, parameters.BackBufferFormat);
+	parameters.BackBufferFormat = PresentRules::FormatShownToGame(asked, parameters.BackBufferFormat);
 }
 
-bool OwnPresenter::Present(IDirect3DDevice9* device, const D3DPRESENT_PARAMETERS& parameters, HWND window)
+bool Presenter::Present(IDirect3DDevice9* device, const D3DPRESENT_PARAMETERS& parameters, HWND window)
 {
 	if (!D3D9On12::PresentsItself() || g_failed || device == nullptr || window == nullptr)
 		return false;
@@ -939,7 +1034,7 @@ bool OwnPresenter::Present(IDirect3DDevice9* device, const D3DPRESENT_PARAMETERS
 		return false;
 	}
 
-	InterlockedExchange(&g_syncInterval, static_cast<LONG>(OwnPresentRules::SyncInterval(parameters.PresentationInterval)));
+	InterlockedExchange(&g_syncInterval, static_cast<LONG>(PresentRules::SyncInterval(parameters.PresentationInterval)));
 
 	const UINT64 copied = CopyToSlot(handoff);
 	GiveBack(handoff, copied);
@@ -955,7 +1050,7 @@ bool OwnPresenter::Present(IDirect3DDevice9* device, const D3DPRESENT_PARAMETERS
 	return true;
 }
 
-bool OwnPresenter::PresentNative(ID3D12Resource* picture, uint32_t serial, const D3DPRESENT_PARAMETERS& parameters,
+bool Presenter::PresentNative(ID3D12Resource* picture, uint32_t serial, const D3DPRESENT_PARAMETERS& parameters,
 	HWND window)
 {
 	if (!D3D9On12::IsNative() || g_failed || picture == nullptr || window == nullptr)
@@ -968,13 +1063,18 @@ bool OwnPresenter::PresentNative(ID3D12Resource* picture, uint32_t serial, const
 	}
 
 	if (!g_running && IsIconic(window))
+	{
+		NoteWaitingForWindow(window);
 		return false;
+	}
+
+	g_waitLogged = false;
 
 	const D3D12_RESOURCE_DESC desc = picture->GetDesc();
 	if (!Ready(window, desc))
 		return false;
 
-	InterlockedExchange(&g_syncInterval, static_cast<LONG>(OwnPresentRules::SyncInterval(parameters.PresentationInterval)));
+	InterlockedExchange(&g_syncInterval, static_cast<LONG>(PresentRules::SyncInterval(parameters.PresentationInterval)));
 
 	const UINT64 copied = CopyResourceToSlot(picture, desc, serial);
 	if (copied == 0)
@@ -988,14 +1088,14 @@ bool OwnPresenter::PresentNative(ID3D12Resource* picture, uint32_t serial, const
 	return true;
 }
 
-void OwnPresenter::OnDeviceLost()
+void Presenter::OnDeviceLost()
 {
 	g_failed = false;
 	g_retryCountdown = 0;
 	Stop("Stopped for a device reset; it restarts on the next frame.", D3D9On12::IsNative());
 }
 
-void OwnPresenter::SetPredictor(IPicturePredictor* predictor, int testRate)
+void Presenter::SetPredictor(IPicturePredictor* predictor, int testRate)
 {
 	AcquireSRWLockExclusive(&g_predictorLock);
 	g_predictor.store(predictor, std::memory_order_release);
@@ -1003,17 +1103,17 @@ void OwnPresenter::SetPredictor(IPicturePredictor* predictor, int testRate)
 	ReleaseSRWLockExclusive(&g_predictorLock);
 }
 
-int OwnPresenter::RefreshRate()
+int Presenter::RefreshRate()
 {
 	return static_cast<int>(InterlockedCompareExchange(&g_refreshRate, 0, 0));
 }
 
-bool OwnPresenter::IsRunning()
+bool Presenter::IsRunning()
 {
 	return g_running;
 }
 
-bool OwnPresenter::WillPresent()
+bool Presenter::WillPresent()
 {
 	if (!D3D9On12::PresentsItself() || g_failed)
 		return false;
@@ -1021,23 +1121,23 @@ bool OwnPresenter::WillPresent()
 	return D3D9On12::IsNative() || DeviceHooks::GetPresentParameters().Windowed != FALSE;
 }
 
-bool OwnPresenter::ScreenOutrunsTicks()
+bool Presenter::ScreenOutrunsTicks()
 {
 	return PredictableRefreshRate() != 0;
 }
 
-OwnPresenter::Counts OwnPresenter::PictureCounts()
+Presenter::Counts Presenter::PictureCounts()
 {
 	return { InterlockedCompareExchange(&g_presented, 0, 0), InterlockedCompareExchange(&g_predicted, 0, 0),
 		InterlockedCompareExchange(&g_notPredicted, 0, 0) };
 }
 
-const char* OwnPresenter::StatusText()
+const char* Presenter::StatusText()
 {
 	return g_status;
 }
 
-std::string OwnPresenter::StatsText()
+std::string Presenter::StatsText()
 {
 	char text[300] = {};
 	sprintf_s(text, "%ld frames handed over, %ld presented, %ld replaced before being shown, %ld present failures, "

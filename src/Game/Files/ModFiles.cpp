@@ -12,6 +12,7 @@
 #include "Game/Files/ModPacks.h"
 #include "Game/Audio/BgmOverride.h"
 #include "Game/Audio/BgmPicker.h"
+#include "Game/Characters/CharaRoster.h"
 #include "Game/Audio/SoundPacks.h"
 #include "Game/Audio/UserMusic.h"
 #include "Game/Missions/Missions.h"
@@ -167,7 +168,7 @@ void CloseLoad()
 	sprintf_s(g_loadStatus, "bg%03ld read %ld file(s) in %lu ms", stage, g_loadFiles,
 		static_cast<unsigned long>(g_loadLast - g_loadFirst));
 
-	LOG("ModFiles: %s", g_loadStatus);
+	LOG_DEBUG("ModFiles: %s", g_loadStatus);
 }
 
 void NoteLoad(int number)
@@ -208,7 +209,7 @@ bool NoteStage(const char* path, const std::string& key, const char* answer)
 		return true;
 
 	if (InterlockedIncrement(&g_stageLines) <= kLoggedStages)
-		LOG("ModFiles: stage file %s - %s", path, answer);
+		LOG_DEBUG("ModFiles: stage file %s - %s", path, answer);
 
 	return true;
 }
@@ -486,7 +487,10 @@ bool Rebuild()
 		BgListOverride::Layer(built);
 
 	if (Features::IsLoaded(FeatureCatalog::Id_ModPacks))
+	{
 		BgmOverride::Layer(built);
+		CharaRoster::Layer(built);
+	}
 
 	BgmPicker::Layer(built);
 	Missions::Layer(built);

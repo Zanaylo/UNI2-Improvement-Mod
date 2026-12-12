@@ -22,6 +22,7 @@ private:
 	bool DrawIssue(const ModRules::Issue& issue);
 	void DrawStages(int index, const ModPacks::Pack& pack, char* status, int statusSize);
 	void DrawMusic(const ModPacks::Pack& pack);
+	void DrawCharacters(const ModPacks::Pack& pack);
 	bool DrawRemove(int index, const ModPacks::Pack& pack, char* status, int statusSize);
 	void DrawFiles();
 	void DrawConflicts();

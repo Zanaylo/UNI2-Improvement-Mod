@@ -12,7 +12,7 @@
 #include "D3D9/Device/ExclusiveSupersample.h"
 #include "D3D9/Device/GameCaller.h"
 #include "D3D9/Device/PresentTuning.h"
-#include "D3D9/Present12/OwnPresenter.h"
+#include "D3D9/Present12/Presenter.h"
 #include "Hooks/GameHook.h"
 #include "Hooks/HookManager.h"
 
@@ -101,7 +101,7 @@ HRESULT STDMETHODCALLTYPE HookedCreateDevice(IDirect3D9* self, UINT adapter, D3D
 		{
 			translation = ExclusiveSupersample::Prepare(*presentParameters);
 			PresentTuning::Apply(self, adapter, *presentParameters);
-			OwnPresenter::PrepareParameters(*presentParameters);
+			Presenter::PrepareParameters(*presentParameters);
 		}
 	}
 
@@ -165,7 +165,7 @@ HRESULT STDMETHODCALLTYPE HookedCreateDevice(IDirect3D9* self, UINT adapter, D3D
 		D3D9On12::OnDeviceCreated(*ppReturnedDeviceInterface);
 		DeviceHooks::Install(*ppReturnedDeviceInterface, params, window);
 		if (presentParameters != nullptr)
-			OwnPresenter::ShowGameItsFormat(*presentParameters, asked.BackBufferFormat);
+			Presenter::ShowGameItsFormat(*presentParameters, asked.BackBufferFormat);
 	}
 
 	return result;

@@ -788,7 +788,7 @@ void CloseTick()
 	if (g_line.ticks < kTicksPerLine)
 		return;
 
-	LOG("[FrameList] scene %u: %s", SceneWatch::Current(), Describe(g_line).c_str());
+	LOG_DEBUG("[FrameList] scene %u: %s", SceneWatch::Current(), Describe(g_line).c_str());
 	Add(g_total, g_line);
 	ResetWindow(g_line);
 }

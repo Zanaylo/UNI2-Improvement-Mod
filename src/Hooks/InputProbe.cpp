@@ -174,7 +174,7 @@ void InputProbe::OnFrame()
 
 	g_lastReport = now;
 
-	LOG("input probe: dinput %d device(s) state x%ld data x%ld | user32 keyboardState x%ld keyState x%ld "
+	LOG_DEBUG("input probe: dinput %d device(s) state x%ld data x%ld | user32 keyboardState x%ld keyState x%ld "
 		"asyncKeyState x%ld rawInputData x%ld | messages key x%ld raw x%ld",
 		g_devicesCreated, g_stateCalls, g_dataCalls,
 		g_keyboardStateCalls, g_keyStateCalls, g_asyncCalls, g_rawCalls,

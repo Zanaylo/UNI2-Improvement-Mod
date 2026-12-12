@@ -52,7 +52,7 @@ bool DataArchive::Read(const char* folder, const char* file, std::vector<uint8_t
 	if (!Opened().Read(folder, file, out))
 		return false;
 
-	LOG("archive: %s\\%s is %d bytes", folder, file, static_cast<int>(out.size()));
+	LOG_DEBUG("archive: %s\\%s is %d bytes", folder, file, static_cast<int>(out.size()));
 	return true;
 }
 

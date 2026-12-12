@@ -4,6 +4,8 @@
 #include "Core/Text/Language.h"
 #include "Core/Text/TextList.h"
 #include "Game/Audio/BgmOverride.h"
+#include "Game/Characters/CharaRoster.h"
+#include "Game/Characters/CharaSlots.h"
 #include "Game/Files/ModLayout.h"
 #include "Game/Stages/StageImport.h"
 #include "Game/Stages/StageLibrary.h"
@@ -26,6 +28,26 @@ std::string OptionValueOf(const ModPacks::Pack& pack, const ModOption& option)
 }
 
 const ImVec4 kGameplayColour(0.95f, 0.70f, 0.35f, 1.0f);
+
+void WarnRefused(const RosterDeclarations::Refused& refused)
+{
+	const std::string folder = CharaSlots::FolderName(refused.number);
+
+	switch (refused.why)
+	{
+	case RosterDeclarations::Refusal::OutOfRange:
+		UiText::Warn("%s is left out: the game has room for characters up to %s.", folder.c_str(),
+			CharaSlots::FolderName(CharaSlots::Count() - 1).c_str());
+		return;
+	case RosterDeclarations::Refusal::OwnedByGame:
+		UiText::Warn("%s is left out: that number belongs to one of the game's characters.", folder.c_str());
+		return;
+	case RosterDeclarations::Refusal::TakenHigher:
+		UiText::Warn("%s is left out: %s, higher in the list, already uses that number.", folder.c_str(),
+			CharaRoster::PackName(refused.holder).c_str());
+		return;
+	}
+}
 
 void WarnIssue(const ModRules::Issue& issue)
 {
@@ -102,6 +124,7 @@ bool ModDetails::Draw(int index, char* status, int statusSize)
 		changed = DrawProblems(index, *pack, status, statusSize) || changed;
 		DrawStages(index, *pack, status, statusSize);
 		DrawMusic(*pack);
+		DrawCharacters(*pack);
 		changed = DrawRemove(index, *pack, status, statusSize) || changed;
 		ImGui::EndTabItem();
 	}
@@ -366,6 +389,25 @@ void ModDetails::DrawMusic(const ModPacks::Pack& pack)
 
 	if (music.dropped > 0)
 		UiText::Warn("%d music track(s) are left out: every music slot is in use.", music.dropped);
+}
+
+void ModDetails::DrawCharacters(const ModPacks::Pack& pack)
+{
+	CharaRoster::PackCharacters characters;
+
+	if (!CharaRoster::Report(pack.path, characters))
+		return;
+
+	std::vector<std::string> added;
+
+	for (const int number : characters.added)
+		added.push_back(CharaSlots::FolderName(number) + " " + CharaRoster::Name(number));
+
+	if (!added.empty())
+		UiText::Muted("Characters %s join the roster when the game starts.", Joined(added).c_str());
+
+	for (const RosterDeclarations::Refused& refused : characters.refused)
+		WarnRefused(refused);
 }
 
 bool ModDetails::DrawRemove(int index, const ModPacks::Pack& pack, char* status, int statusSize)

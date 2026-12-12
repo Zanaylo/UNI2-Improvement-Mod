@@ -6,6 +6,7 @@
 #include "Game/Engine/GameOffsets.h"
 #include "Game/Patches/GamePatches.h"
 #include "Game/Battle/GameRestart.h"
+#include "Game/Characters/CharaSlots.h"
 #include "Game/Engine/SceneWatch.h"
 #include "Game/Engine/GameState.h"
 #include "Game/Replays/CompactReplay.h"
@@ -23,6 +24,8 @@
 #include <algorithm>
 #include <cstdio>
 #include <cstring>
+#include <string>
+#include <vector>
 
 namespace {
 
@@ -70,6 +73,7 @@ const char* const kShortNames[] = {
 };
 
 constexpr int kCharaCount = static_cast<int>(sizeof(kShortNames) / sizeof(kShortNames[0]));
+constexpr const char* kUnknownShortName = "UNK";
 
 struct FileHeader
 {
@@ -445,9 +449,26 @@ std::string Sanitise(const std::string& text)
 	return out;
 }
 
+const char* AddedShortName(int chara)
+{
+	static const std::vector<std::string> names = [] {
+		std::vector<std::string> folders;
+
+		for (int slot = 0; slot < CharaSlots::Count(); ++slot)
+			folders.push_back(CharaSlots::FolderName(slot));
+
+		return folders;
+	}();
+
+	return names[static_cast<size_t>(chara)].c_str();
+}
+
 const char* ShortName(int chara)
 {
-	return chara >= 0 && chara < kCharaCount ? kShortNames[chara] : "???";
+	if (chara >= 0 && chara < kCharaCount)
+		return kShortNames[chara];
+
+	return CharaSlots::IsSlot(chara) ? AddedShortName(chara) : kUnknownShortName;
 }
 
 bool EnsureFolder()

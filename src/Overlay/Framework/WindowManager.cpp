@@ -469,7 +469,7 @@ void WindowManager::ReportHotkeyGate(DWORD now)
 
 	const int key = g_modVals.toggleOverlayKey;
 
-	LOG("[Hotkeys] focus=%d poll=%d activation=%s keyEvidence=%d foreground=0x%p(%s) capture=%d "
+	LOG_DEBUG("[Hotkeys] focus=%d poll=%d activation=%s keyEvidence=%d foreground=0x%p(%s) capture=%d "
 		"%s seenByPoll=%d seenByMessage=%d wndproc=%s",
 		m_hasFocus ? 1 : 0, ForegroundIsThisProcess() ? 1 : 0,
 		m_focusFromSystem ? (m_hasFocus ? "active" : "inactive") : "never seen",
@@ -851,7 +851,7 @@ void WindowManager::ReportOverlayMouse(const ImVec2& position, const char* sourc
 	GetClientRect(m_window, &client);
 	GetCursorPos(&cursor);
 
-	LOG("[Overlay mouse] display=%.0fx%.0f client=%ldx%ld screen=%ld,%ld fed=%.0f,%.0f from=%s "
+	LOG_DEBUG("[Overlay mouse] display=%.0fx%.0f client=%ldx%ld screen=%ld,%ld fed=%.0f,%.0f from=%s "
 		"window=0x%p foreground=0x%p(%s) software=%d capture=%d",
 		io.DisplaySize.x, io.DisplaySize.y, client.right, client.bottom, cursor.x, cursor.y,
 		position.x, position.y, source != nullptr ? source : "nothing",

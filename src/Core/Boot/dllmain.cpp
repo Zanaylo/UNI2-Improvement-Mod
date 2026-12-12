@@ -35,6 +35,7 @@
 #include "Game/Audio/BgmPicker.h"
 #include "Game/Engine/AsyncCgFree.h"
 #include "Game/Engine/GameOffsets.h"
+#include "Game/Characters/CharaCeiling.h"
 #include "Game/Stages/BgCeiling.h"
 #include "Game/Files/InstallCheck.h"
 #include "Game/Files/ModFiles.h"
@@ -225,6 +226,7 @@ void Stage_Netplay()
 
 void Stage_FileOverrides()
 {
+	CharaCeiling::Report();
 	BgCeiling::Initialize();
 	BgmCeiling::Initialize();
 	BgmPicker::Initialize();
@@ -480,6 +482,8 @@ BOOL APIENTRY DllMain(HMODULE hModule, DWORD reasonForCall, LPVOID reserved)
 
 		Harness::InstallEarly();
 		SteamCallbackGate::InstallEarly();
+		// The game builds these tables in its own static initialisers, which run after this returns.
+		CharaCeiling::InstallEarly();
 
 		g_shutdownEvent = CreateEventA(nullptr, TRUE, FALSE, nullptr);
 

@@ -11,7 +11,9 @@ constexpr const char* kErrorWord = "error";
 constexpr size_t kErrorLength = 5;
 constexpr int kMostSpaces = 1;
 
-const char* const kWarnPhrases[] = { "could not", "cannot", "can't", "failed", "failure", "unable to" };
+const char* const kWarnPhrases[] = { "could not", "cannot", "can't", "unable to" };
+const char* const kCountedPhrases[] = { "failed", "failure" };
+const char* const kClauseBreaks = ",|;(";
 const char* const kHarmlessBeforeError[] = { "no ", "0 " };
 
 const char* const kLevelNames[] = { "Debug", "Info", "Warning", "Error" };
@@ -132,6 +134,47 @@ bool MentionsError(const char* line)
 	return false;
 }
 
+size_t ClauseStart(const char* line, size_t at)
+{
+	while (at > 0 && strchr(kClauseBreaks, line[at - 1]) == nullptr)
+		--at;
+
+	while (line[at] == ' ')
+		++at;
+
+	return at;
+}
+
+bool CountsZero(const char* line, size_t phraseAt)
+{
+	const size_t start = ClauseStart(line, phraseAt);
+
+	if (line[start] != '0' || line[start + 1] != ' ')
+		return false;
+
+	for (size_t at = start + 2; at < phraseAt; ++at)
+	{
+		if (!IsAlpha(line[at]) && line[at] != ' ')
+			return false;
+	}
+
+	return true;
+}
+
+bool MentionsCountedFailure(const char* line)
+{
+	for (const char* phrase : kCountedPhrases)
+	{
+		for (size_t at = 0; line[at] != '\0'; ++at)
+		{
+			if (LowerAscii(line[at]) == phrase[0] && MatchLower(line + at + 1, phrase + 1) && !CountsZero(line, at))
+				return true;
+		}
+	}
+
+	return false;
+}
+
 bool MentionsFailure(const char* line)
 {
 	for (const char* phrase : kWarnPhrases)
@@ -140,7 +183,7 @@ bool MentionsFailure(const char* line)
 			return true;
 	}
 
-	return false;
+	return MentionsCountedFailure(line);
 }
 
 }

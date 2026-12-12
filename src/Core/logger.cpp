@@ -51,6 +51,7 @@ std::atomic<unsigned> g_totalDropped{ 0 };
 HANDLE g_wake = nullptr;
 std::atomic<bool> g_open{ false };
 std::atomic<bool> g_captureAll{ false };
+std::atomic<bool> g_detail{ false };
 
 char g_lastLine[kLineBytes] = {};
 LogLevel g_lastLevel = LogLevel::Info;
@@ -89,9 +90,23 @@ void FlushRepeats()
 	g_repeats = 0;
 }
 
+constexpr const char* kDebugSection = "Debug";
+constexpr const char* kLoggingKey = "Logging";
+constexpr const char* kDetailKey = "LogDetail";
+
 bool LoggingEnabledInIni()
 {
-	return Ini::GetInt("Debug", "Logging", 0, Settings::GetIniPath().c_str()) != 0;
+	return Ini::GetInt(kDebugSection, kLoggingKey, 0, Settings::GetIniPath().c_str()) != 0;
+}
+
+bool DetailEnabledInIni()
+{
+	return Ini::GetInt(kDebugSection, kDetailKey, 0, Settings::GetIniPath().c_str()) != 0;
+}
+
+bool KeptOutOfTheFile(LogLevel level)
+{
+	return level == LogLevel::Debug && !g_detail.load(std::memory_order_relaxed);
 }
 
 void PruneOldFiles(const char* pattern, int keep)
@@ -240,7 +255,7 @@ void Record(LogLevel level, const char* line)
 	else
 		History().Push(level, MsOfDay(time), thread, LogText::Category(line), line);
 
-	if (!g_open.load())
+	if (!g_open.load() || KeptOutOfTheFile(level))
 		return;
 
 	char stamp[32] = {};
@@ -281,6 +296,7 @@ void OpenLoggerInternal(bool forceOpen)
 #endif
 
 	g_sessionStamp = LocalTimeStamp();
+	g_detail.store(DetailEnabledInIni(), std::memory_order_relaxed);
 
 	PruneOldFiles("UNI2_IM_*.log", kMaxSessionLogs);
 
@@ -388,7 +404,7 @@ bool IsLoggingForced()
 
 void SetLogging(bool enabled)
 {
-	Settings::SaveInt("Debug", "Logging", enabled ? 1 : 0);
+	Settings::SaveInt(kDebugSection, kLoggingKey, enabled ? 1 : 0);
 
 	if (enabled)
 	{
@@ -399,6 +415,17 @@ void SetLogging(bool enabled)
 
 	LOG("logging turned off from the overlay");
 	CloseLogger();
+}
+
+void SetLogDetail(bool detailed)
+{
+	Settings::SaveInt(kDebugSection, kDetailKey, detailed ? 1 : 0);
+	g_detail.store(detailed, std::memory_order_relaxed);
+}
+
+bool IsLogDetailed()
+{
+	return g_detail.load(std::memory_order_relaxed);
 }
 
 void SetLogCaptureAll(bool capture)

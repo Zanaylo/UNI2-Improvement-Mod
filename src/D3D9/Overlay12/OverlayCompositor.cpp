@@ -6,7 +6,7 @@
 #include "D3D9/Device/TextureLocks.h"
 #include "D3D9/Draw/QuadRenderer.h"
 #include "D3D9/Overlay12/OverlayRenderer.h"
-#include "D3D9/Present12/OwnPresenter.h"
+#include "D3D9/Present12/Presenter.h"
 
 #include <imgui.h>
 
@@ -536,7 +536,7 @@ void FlushStagedOpsToMailbox()
 bool IsEnabled()
 {
 	return !g_rendererFailed.load(std::memory_order_acquire) &&
-		D3D9On12::Device() != nullptr && OwnPresenter::WillPresent();
+		D3D9On12::Device() != nullptr && Presenter::WillPresent();
 }
 
 bool BeginFrame(IDirect3DDevice9* device, uint32_t width, uint32_t height)

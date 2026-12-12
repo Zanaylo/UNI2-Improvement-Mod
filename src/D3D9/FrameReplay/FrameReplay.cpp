@@ -28,7 +28,7 @@
 #include "D3D9/FrameReplay/RecordCost.h"
 #include "D3D9/FrameReplay/ShadowTargets.h"
 #include "D3D9/Present12/CommandRing.h"
-#include "D3D9/Present12/OwnPresenter.h"
+#include "D3D9/Present12/Presenter.h"
 #include "D3D9/Present12/PicturePredictor.h"
 #include "D3D9/Post/HlslCompiler.h"
 #include "D3D9/Post/SceneUpscale.h"
@@ -842,7 +842,7 @@ void LogUploads()
 
 	LARGE_INTEGER frequency = {};
 	QueryPerformanceFrequency(&frequency);
-	LOG("[FrameReplay] tick %d: %d textures uploaded, %.2f Mtexels, %.3f ms, %d resident", g_totals.ticks, spent.uploads, spent.texels / 1e6,
+	LOG_DEBUG("[FrameReplay] tick %d: %d textures uploaded, %.2f Mtexels, %.3f ms, %d resident", g_totals.ticks, spent.uploads, spent.texels / 1e6,
 		spent.ticks * 1000.0 / frequency.QuadPart, g_textures.ResidentCount());
 }
 
@@ -1080,7 +1080,7 @@ void LogLive()
 		return;
 
 	LOG("[FrameReplay] %s", FrameReplay::Report().c_str());
-	LOG("[OwnPresenter] %s", OwnPresenter::StatsText().c_str());
+	LOG("[Presenter] %s", Presenter::StatsText().c_str());
 }
 
 template <typename T>
@@ -1289,7 +1289,7 @@ Predictor g_predictor;
 
 void StopLive()
 {
-	OwnPresenter::SetPredictor(nullptr, 0);
+	Presenter::SetPredictor(nullptr, 0);
 	g_slots.Release();
 	g_predictor.Release();
 	g_setup.WaitIdle();
@@ -1684,7 +1684,7 @@ void FrameReplay::Stop()
 {
 	if (g_nativeMode)
 	{
-		OwnPresenter::SetPredictor(nullptr, 0);
+		Presenter::SetPredictor(nullptr, 0);
 		return;
 	}
 
@@ -1712,7 +1712,7 @@ bool FrameReplay::StartPredicting(int testRate)
 	if (!Start(INT_MAX, Mode::Predict))
 		return false;
 
-	OwnPresenter::SetPredictor(&g_predictor, testRate);
+	Presenter::SetPredictor(&g_predictor, testRate);
 	return true;
 }
 
@@ -1785,7 +1785,7 @@ void FrameReplay::SetPredictionEnabled(bool on, int testRate)
 		return;
 
 	g_wantProbe.store(on, std::memory_order_release);
-	OwnPresenter::SetPredictor(on ? &g_predictor : nullptr, on ? testRate : 0);
+	Presenter::SetPredictor(on ? &g_predictor : nullptr, on ? testRate : 0);
 	if (!on)
 		g_slots.ReleaseHeld();
 }

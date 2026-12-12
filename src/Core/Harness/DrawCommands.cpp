@@ -9,7 +9,7 @@
 #include "D3D9/FrameReplay/FrameReplay.h"
 #include "D3D9/FrameList/FrameListProbe.h"
 #include "D3D9/FrameList/FrameListView.h"
-#include "D3D9/Present12/OwnPresenter.h"
+#include "D3D9/Present12/Presenter.h"
 #include "D3D9/Stage3D/StageProbe.h"
 #include "D3D9/Stage3D/StageReplay.h"
 
@@ -144,7 +144,7 @@ std::string RunPredict(const std::vector<std::string>& words)
 		return (started ? "ok " : "error ") + FrameReplay::Report();
 	}
 
-	return "ok " + FrameReplay::Report() + " | " + OwnPresenter::StatsText();
+	return "ok " + FrameReplay::Report() + " | " + Presenter::StatsText();
 }
 
 std::string RunFade(const std::vector<std::string>& words)
@@ -174,7 +174,7 @@ bool DrawCommands::Execute(const std::vector<std::string>& words, std::string& r
 
 	if (words[0] == "own")
 	{
-		reply = std::string("ok ") + OwnPresenter::StatusText() + " | " + OwnPresenter::StatsText();
+		reply = std::string("ok ") + Presenter::StatusText() + " | " + Presenter::StatsText();
 		return true;
 	}
 

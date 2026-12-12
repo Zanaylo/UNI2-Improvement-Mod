@@ -8,7 +8,7 @@
 #include "D3D9/Device/Dxvk.h"
 #include "D3D9/FrameReplay/FrameReplay.h"
 #include "D3D9/Present12/FramePrediction.h"
-#include "D3D9/Present12/OwnPresenter.h"
+#include "D3D9/Present12/Presenter.h"
 #include "Overlay/Widgets/UiText.h"
 
 #include <Windows.h>
@@ -77,7 +77,7 @@ void DrawRendererChoice()
 void UpdateRate()
 {
 	const DWORD now = GetTickCount();
-	const long predicted = OwnPresenter::PictureCounts().predicted;
+	const long predicted = Presenter::PictureCounts().predicted;
 	const DWORD elapsed = now - g_rate.measuredAt;
 
 	if (g_rate.measuredAt != 0 && elapsed < kRateWindowMs)
@@ -108,9 +108,9 @@ void DrawPredictionState()
 		return;
 	}
 
-	if (!OwnPresenter::ScreenOutrunsTicks())
+	if (!Presenter::ScreenOutrunsTicks())
 	{
-		Muted("Your screen runs at %d Hz. Predicted frames need more than 60 Hz.", OwnPresenter::RefreshRate());
+		Muted("Your screen runs at %d Hz. Predicted frames need more than 60 Hz.", Presenter::RefreshRate());
 		return;
 	}
 
@@ -130,7 +130,7 @@ void DrawPredictionState()
 	}
 
 	UpdateRate();
-	Good("%.0f predicted frames a second on a %d Hz screen.", g_rate.perSecond, OwnPresenter::RefreshRate());
+	Good("%.0f predicted frames a second on a %d Hz screen.", g_rate.perSecond, Presenter::RefreshRate());
 	if (!D3D9On12::IsNative())
 		Muted("Steam's FPS counter still only shows on the game's own frames, so it can flicker.");
 }

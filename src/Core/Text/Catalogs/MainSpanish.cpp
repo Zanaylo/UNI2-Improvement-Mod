@@ -876,6 +876,8 @@ const LanguageCatalog::Entry kEntries[] = {
 	{ "Worn by your room avatar and in your next online match. The next and previous palette hotkeys change it too.", u8"La usa tu avatar en la sala y en tu próxima partida online. Los atajos de paleta anterior y siguiente también la cambian." },
 	{ "Worst", u8"Peor" },
 	{ "Write the mod's log", u8"Escribir el log del mod" },
+	{ "Add detail lines", u8"Incluir líneas de detalle" },
+	{ "Also writes the lines for every frame and every file. Turn it on only when asked: the log gets much bigger. Default: off.", u8"También escribe en el log las líneas de cada frame y de cada archivo. Actívalo solo cuando te lo pidan: el log crece mucho. Predeterminado: desactivado." },
 	{ "Write to log", u8"Escribir en el log" },
 	{ "Write to slot", u8"Escribir en el slot" },
 	{ "Writes a snapshot of the next frame to the log: render sizes, the picture the game is drawing inside the window, the camera matrices, each player's position and every draw call. Press it when something looks out of place, then send the newest file in UNI2-IM\\Logs.", u8"Escribe en el log una captura del siguiente frame: tamaños de renderizado, la imagen que el juego dibuja en la ventana, las matrices de la cámara, la posición de cada jugador y cada llamada de dibujo. Presiónalo cuando algo se vea fuera de lugar y envía el archivo más nuevo de UNI2-IM\\Logs." },
@@ -1583,6 +1585,10 @@ const LanguageCatalog::Entry kEntries[] = {
 	{ "Predict frames above 60 Hz", u8"Predecir frames por encima de 60 Hz" },
 	{ "The game makes 60 frames a second. On a faster screen this fills the refreshes in between with the last frame moved ahead: characters, effects and camera. The game and your inputs do not change. Needs Direct3D 12. Game default: off.", u8"El juego genera 60 frames por segundo. En una pantalla más rápida, llena las actualizaciones intermedias con el último frame adelantado: personajes, efectos y cámara. El juego y tus inputs no cambian. Necesita Direct3D 12. Predeterminado del juego: desactivado." },
 	{ "Paused: an active shader pack or mod effect cannot be predicted yet.", u8"En pausa: un shader pack o efecto del mod activo todavía no se puede predecir." },
+	{ "Characters %s join the roster when the game starts.", u8"Los personajes %s se suman al plantel al iniciar el juego." },
+	{ "%s is left out: the game has room for characters up to %s.", u8"%s quedó fuera: el juego solo tiene espacio para personajes hasta el %s." },
+	{ "%s is left out: that number belongs to one of the game's characters.", u8"%s quedó fuera: ese número es de un personaje del juego." },
+	{ "%s is left out: %s, higher in the list, already uses that number.", u8"%s quedó fuera: %s, más arriba en la lista, ya usa ese número." },
 };
 
 }

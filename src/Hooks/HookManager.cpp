@@ -441,7 +441,7 @@ void LogHookCreated(const char* label, void* requested, void* resolved, int hops
 
 	if (hops == 0)
 	{
-		LOG("Hook created: %s at 0x%p in %s", label, resolved, resolvedModule);
+		LOG_DEBUG("Hook created: %s at 0x%p in %s", label, resolved, resolvedModule);
 		return;
 	}
 

@@ -196,7 +196,7 @@ bool BgRecord::Apply(int slot, int id, const std::string& block, const std::stri
 	TryWriteDword(reinterpret_cast<void*>(record + kThumbnail),
 		static_cast<uint32_t>(static_cast<int32_t>(thumbnail)));
 
-	LOG("BgRecord: stage %d points at %s now, %d of %d field(s) carried", slot, folder, carried,
+	LOG_DEBUG("BgRecord: stage %d points at %s now, %d of %d field(s) carried", slot, folder, carried,
 		static_cast<int>(sizeof(kFields) / sizeof(kFields[0])));
 
 	return true;
