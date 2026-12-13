@@ -18,7 +18,7 @@ namespace {
 
 constexpr int kPlayers = 2;
 
-constexpr float kPanelWidth = 264.0f;
+constexpr float kPanelWidth = 286.0f;
 constexpr float kPaddingX = 8.0f;
 constexpr float kPaddingY = 7.0f;
 constexpr float kHeaderHeight = 15.0f;
@@ -30,10 +30,11 @@ constexpr float kBarWidth = 136.0f;
 constexpr float kSubBarGap = 2.0f;
 constexpr float kSubBarHeight = 3.0f;
 constexpr float kRowGap = 5.0f;
+constexpr float kSectionGap = 8.0f;
 constexpr float kRowStep = kBarHeight + kSubBarGap + kSubBarHeight + kRowGap;
 
 constexpr float kColGap = 6.0f;
-constexpr float kCountWidth = 44.0f;
+constexpr float kCountWidth = 54.0f;
 constexpr float kStatusGap = 4.0f;
 
 constexpr float kHeaderTextScale = 0.50f;
@@ -45,17 +46,20 @@ constexpr float kAnchorTopY = 0.135f;
 
 constexpr uint32_t kPanelBg = 0xCC11131A;
 constexpr uint32_t kPanelBorder = 0x70A8B4CC;
+constexpr uint32_t kSectionDivider = 0x48A8B4CC;
 constexpr uint32_t kHeaderText = 0xFFD8E0F0;
 constexpr uint32_t kSideText = 0xFF8C98B0;
 
 constexpr uint32_t kDirIdleBg = 0xD01C202C;
 constexpr uint32_t kDirHeldBg = 0xFF2878B8;
 constexpr uint32_t kDirReadyBg = 0xFF228A4C;
+constexpr uint32_t kDirMaxBg = 0xFFB88A1C;
 constexpr uint32_t kDirBorder = 0x60FFFFFF;
 
 constexpr uint32_t kBarBg = 0xE00C0E14;
 constexpr uint32_t kBarBorderIdle = 0x48FFFFFF;
 constexpr uint32_t kBarBorderReady = 0xFFFFFFFF;
+constexpr uint32_t kBarBorderMax = 0xFFFFE070;
 constexpr uint32_t kBarBorderOvercharge = 0xFFFF6868;
 
 constexpr uint32_t kFillActive = 0xFF42B8FF;
@@ -66,6 +70,8 @@ constexpr uint32_t kFillBankedOdd = 0xFFAE7826;
 constexpr uint32_t kFillSecondary = 0xFFB4E648;
 constexpr uint32_t kFillReady = 0xFF3CE078;
 constexpr uint32_t kFillReadyPart = 0xFF60F0A4;
+constexpr uint32_t kFillTierBase = 0xFF1F6A3C;
+constexpr uint32_t kFillTierMax = 0xFFFFD84A;
 constexpr uint32_t kFillOvercharge = 0xFFD0444C;
 
 constexpr uint32_t kPartitionDivider = 0xFFFFE060;
@@ -79,6 +85,7 @@ constexpr uint32_t kSubBarPartition = 0xFFFFA830;
 constexpr uint32_t kTextPrimary = 0xFFFFFFFF;
 constexpr uint32_t kTextMuted = 0xFF9AA4B8;
 constexpr uint32_t kTextReady = 0xFF68F098;
+constexpr uint32_t kTextMax = 0xFFFFE068;
 constexpr uint32_t kTextSecondary = 0xFFC8F060;
 constexpr uint32_t kTextPartition = 0xFFFFC048;
 constexpr uint32_t kTextOvercharge = 0xFFFF6E74;
@@ -96,6 +103,12 @@ const char* DirectionLabel(ChargeMeter::Direction dir)
 		return "6";
 	case ChargeMeter::Dir_Up:
 		return "8";
+	case ChargeMeter::Dir_ButtonA:
+		return "A";
+	case ChargeMeter::Dir_ButtonB:
+		return "B";
+	case ChargeMeter::Dir_ButtonC:
+		return "C";
 	}
 
 	return "?";
@@ -108,6 +121,12 @@ const char* CharacterLabel(int charaId)
 
 	if (charaId == ChargeMeter::kCharaWaldstein)
 		return "WALDSTEIN";
+
+	if (charaId == ChargeMeter::kCharaHilda)
+		return "HILDA";
+
+	if (charaId == ChargeMeter::kCharaKuon)
+		return "KUON";
 
 	return "CHARGE";
 }
@@ -149,6 +168,28 @@ uint32_t SegmentColor(const ChargeMeter::SlotState& slot, int index, int count)
 void DrawProgressBar(const ChargeMeter::SlotState& slot, float x, float y, float w, float h, float s)
 {
 	QuadRenderer::FillRect(x, y, w, h, kBarBg);
+
+	if (slot.tierCount > 0 && slot.tierLevel > 0)
+	{
+		const bool isMax = slot.tierLevel >= slot.tierCount;
+		if (isMax)
+		{
+			QuadRenderer::FillRect(x, y, w, h, kFillTierMax);
+			QuadRenderer::StrokeRect(x, y, w, h, (std::max)(1.0f, 1.0f * s), kBarBorderMax);
+			return;
+		}
+
+		QuadRenderer::FillRect(x, y, w, h, kFillTierBase);
+		const int span = slot.tierTargetFrames - slot.tierStartFrames;
+		const float ratio = span > 0
+			? (std::min)(1.0f, static_cast<float>(slot.totalFrames - slot.tierStartFrames) / span)
+			: 1.0f;
+		if (ratio > 0.0f)
+			QuadRenderer::FillRect(x, y, w * ratio, h, kFillReady);
+
+		QuadRenderer::StrokeRect(x, y, w, h, (std::max)(1.0f, 1.0f * s), kBarBorderReady);
+		return;
+	}
 
 	const int required = slot.requiredFrames > 0 ? slot.requiredFrames : 1;
 	int displayCount = slot.segmentCount;
@@ -243,6 +284,28 @@ void FormatStatus(const ChargeMeter::SlotState& slot, char* out, size_t size, ui
 		return;
 	}
 
+	if (slot.tierCount > 0 && slot.tierLevel > 0)
+	{
+		const bool isMax = slot.tierLevel >= slot.tierCount;
+		outColor = isMax ? kTextMax : kTextReady;
+		if (slot.graceRemaining > 0)
+		{
+			if (isMax)
+				sprintf_s(out, size, "MAX G%d", slot.graceRemaining);
+			else
+				sprintf_s(out, size, "L%d G%d", slot.tierLevel, slot.graceRemaining);
+		}
+		else if (isMax)
+		{
+			sprintf_s(out, size, "MAX");
+		}
+		else
+		{
+			sprintf_s(out, size, "LV%d", slot.tierLevel);
+		}
+		return;
+	}
+
 	if (slot.ready)
 	{
 		outColor = kTextReady;
@@ -289,7 +352,10 @@ void DrawRow(const ChargeMeter::SlotState& slot, float x, float y, float s)
 	const float colGap = kColGap * s;
 
 	uint32_t dirBg = kDirIdleBg;
-	if (slot.ready)
+	const bool isMaxTier = slot.tierCount > 0 && slot.tierLevel >= slot.tierCount;
+	if (isMaxTier)
+		dirBg = kDirMaxBg;
+	else if (slot.ready)
 		dirBg = kDirReadyBg;
 	else if (slot.holding)
 		dirBg = kDirHeldBg;
@@ -315,7 +381,9 @@ void DrawRow(const ChargeMeter::SlotState& slot, float x, float y, float s)
 	const float textH = GameFont::GetLineHeight() * textScale;
 	const float textY = y + (barH - textH) * 0.5f;
 	const float countX = barX + barW + colGap;
-	const uint32_t countColor = slot.ready ? kTextReady : (slot.totalFrames > 0 ? kTextPrimary : kTextMuted);
+	const uint32_t countColor = isMaxTier
+		? kTextMax
+		: (slot.ready ? kTextReady : (slot.totalFrames > 0 ? kTextPrimary : kTextMuted));
 	DrawShadowText(countText, countX, textY, textScale, countColor);
 
 	char statusText[16] = {};
@@ -334,9 +402,21 @@ void DrawPanel(int player, const ChargeReader::PlayerState& state, float viewW, 
 	const float headerH = kHeaderHeight * s;
 	const float headerGap = kHeaderGap * s;
 	const float rowStep = kRowStep * s;
+	const float sectionGap = kSectionGap * s;
+
+	int buttonSplit = -1;
+	for (int i = 1; i < state.slotCount; ++i)
+	{
+		if (ChargeMeter::IsButtonDirection(state.slots[i].direction) &&
+			!ChargeMeter::IsButtonDirection(state.slots[i - 1].direction))
+		{
+			buttonSplit = i;
+			break;
+		}
+	}
 
 	const float rowsHeight = state.slotCount > 0
-		? state.slotCount * rowStep - kRowGap * s
+		? state.slotCount * rowStep - kRowGap * s + (buttonSplit > 0 ? sectionGap : 0.0f)
 		: 0.0f;
 	const float panelH = padY * 2.0f + headerH + headerGap + rowsHeight;
 
@@ -358,9 +438,20 @@ void DrawPanel(int player, const ChargeReader::PlayerState& state, float viewW, 
 	const float sideW = GameFont::MeasureWidth(sideLabel, headerScale);
 	DrawShadowText(sideLabel, panelX + panelW - padX - sideW, headerY, headerScale, kSideText);
 
-	const float firstRowY = panelY + padY + headerH + headerGap;
+	float rowY = panelY + padY + headerH + headerGap;
 	for (int i = 0; i < state.slotCount; ++i)
-		DrawRow(state.slots[i], panelX + padX, firstRowY + i * rowStep, s);
+	{
+		if (i == buttonSplit)
+		{
+			const float lineH = (std::max)(1.0f, 1.0f * s);
+			const float lineY = rowY - kRowGap * s + (kRowGap * s + sectionGap - lineH) * 0.5f;
+			QuadRenderer::FillRect(panelX + padX, lineY, panelW - padX * 2.0f, lineH, kSectionDivider);
+			rowY += sectionGap;
+		}
+
+		DrawRow(state.slots[i], panelX + padX, rowY, s);
+		rowY += rowStep;
+	}
 }
 
 }

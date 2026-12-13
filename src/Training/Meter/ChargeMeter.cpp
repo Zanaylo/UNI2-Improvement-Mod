@@ -5,24 +5,54 @@
 
 namespace {
 
-constexpr uint32_t kMaskBackRight = (1u << 1) | (1u << 4) | (1u << 7);
-constexpr uint32_t kMaskForwardRight = (1u << 3) | (1u << 6) | (1u << 9);
-constexpr uint32_t kMaskDown = (1u << 1) | (1u << 2) | (1u << 3);
-constexpr uint32_t kMaskUp = (1u << 7) | (1u << 8) | (1u << 9);
+constexpr uint32_t kMaskBackRight = ((1u << 1) | (1u << 4) | (1u << 7)) << 20;
+constexpr uint32_t kMaskForwardRight = ((1u << 3) | (1u << 6) | (1u << 9)) << 20;
+constexpr uint32_t kMaskDown = ((1u << 1) | (1u << 2) | (1u << 3)) << 20;
+constexpr uint32_t kMaskUp = ((1u << 7) | (1u << 8) | (1u << 9)) << 20;
+constexpr uint32_t kMaskButtonA = 1u << 0;
+constexpr uint32_t kMaskButtonB = 1u << 1;
+constexpr uint32_t kMaskButtonC = 1u << 2;
 
-constexpr int kStickShift = 20;
 constexpr int kOverchargeExtraLimit = 10;
 
 const ChargeMeter::MoveSpec kWaldsteinSpecs[] = {
-	{ ChargeMeter::Dir_Back, 37, 0, 7, 7, false },
+	{ ChargeMeter::Dir_Back, 37, 0, 7, 7, false, 0, {} },
 };
 
 const ChargeMeter::MoveSpec kVatistaSpecs[] = {
-	{ ChargeMeter::Dir_Back, 52, 0, 10, 6, true },
-	{ ChargeMeter::Dir_Down, 52, 37, 10, 10, true },
-	{ ChargeMeter::Dir_Forward, 52, 0, 10, 6, true },
-	{ ChargeMeter::Dir_Up, 42, 0, 7, 7, true },
+	{ ChargeMeter::Dir_Back, 52, 0, 10, 6, true, 0, {} },
+	{ ChargeMeter::Dir_Down, 52, 37, 10, 10, true, 0, {} },
+	{ ChargeMeter::Dir_Forward, 52, 0, 10, 6, true, 0, {} },
+	{ ChargeMeter::Dir_Up, 42, 0, 7, 7, true, 0, {} },
+	{ ChargeMeter::Dir_ButtonA, 60, 0, 7, 7, false, 0, {} },
+	{ ChargeMeter::Dir_ButtonB, 60, 0, 7, 7, false, 0, {} },
+	{ ChargeMeter::Dir_ButtonC, 60, 0, 7, 7, false, 0, {} },
 };
+
+const ChargeMeter::MoveSpec kHildaSpecs[] = {
+	{ ChargeMeter::Dir_ButtonA, 45, 0, 7, 7, false, 5, { 45, 100, 160, 220, 480 } },
+	{ ChargeMeter::Dir_ButtonB, 45, 0, 7, 7, false, 5, { 45, 110, 170, 230, 480 } },
+	{ ChargeMeter::Dir_ButtonC, 45, 0, 7, 7, false, 5, { 45, 120, 180, 240, 480 } },
+};
+
+const ChargeMeter::MoveSpec kKuonSpecs[] = {
+	{ ChargeMeter::Dir_Down, 52, 37, 10, 10, true, 0, {} },
+};
+
+int ButtonIndex(ChargeMeter::Direction direction)
+{
+	switch (direction)
+	{
+	case ChargeMeter::Dir_ButtonA:
+		return 0;
+	case ChargeMeter::Dir_ButtonB:
+		return 1;
+	case ChargeMeter::Dir_ButtonC:
+		return 2;
+	default:
+		return -1;
+	}
+}
 
 struct Cursor
 {
@@ -48,9 +78,9 @@ struct Cursor
 		valid = duration > 0;
 	}
 
-	uint32_t StickMask() const
+	uint32_t HeldMask() const
 	{
-		return ring.entries[index].held >> kStickShift;
+		return ring.entries[index].held;
 	}
 
 	bool Step()
@@ -87,13 +117,13 @@ bool RejectsPartition(Cursor& cursor, uint32_t targetMask, int chargeParam)
 
 	while (cursor.valid)
 	{
-		const bool match = (cursor.StickMask() & targetMask) != 0;
+		const bool match = (cursor.HeldMask() & targetMask) != 0;
 		if (!match)
 		{
 			int prevHeld = 0;
 			while (cursor.valid)
 			{
-				const bool m2 = (cursor.StickMask() & targetMask) != 0;
+				const bool m2 = (cursor.HeldMask() & targetMask) != 0;
 				if (!m2)
 				{
 					if (phase2Gap > ChargeMeter::kMaxPartitionGap - 1)
@@ -157,7 +187,7 @@ int EffectiveReleaseWindow(const ChargeMeter::KeyRing& ring, ChargeMeter::Direct
 	if (head < 0 || head >= ChargeMeter::kRingCapacity)
 		return graceFrames;
 
-	if (((probe.entries[head].held >> kStickShift) & mask) == 0 && probe.entries[head].frames > 0)
+	if ((probe.entries[head].held & mask) == 0 && probe.entries[head].frames > 0)
 	{
 		probe.entries[head].frames += needed;
 		const ChargeMeter::EngineCheck check = ChargeMeter::CheckReady(
@@ -182,6 +212,12 @@ uint32_t ChargeMeter::DirectionMask(Direction direction, bool facingLeft)
 		return kMaskDown;
 	case Dir_Up:
 		return kMaskUp;
+	case Dir_ButtonA:
+		return kMaskButtonA;
+	case Dir_ButtonB:
+		return kMaskButtonB;
+	case Dir_ButtonC:
+		return kMaskButtonC;
 	}
 
 	return 0;
@@ -203,6 +239,20 @@ bool ChargeMeter::GetCharacterSpecs(int charaId, const MoveSpec*& outSpecs, int&
 		return true;
 	}
 
+	if (charaId == kCharaHilda)
+	{
+		outSpecs = kHildaSpecs;
+		outCount = static_cast<int>(sizeof(kHildaSpecs) / sizeof(kHildaSpecs[0]));
+		return true;
+	}
+
+	if (charaId == kCharaKuon)
+	{
+		outSpecs = kKuonSpecs;
+		outCount = static_cast<int>(sizeof(kKuonSpecs) / sizeof(kKuonSpecs[0]));
+		return true;
+	}
+
 	outSpecs = nullptr;
 	outCount = 0;
 	return false;
@@ -215,6 +265,31 @@ ChargeMeter::EngineCheck ChargeMeter::CheckReady(const KeyRing& ring, Direction 
 	if (targetMask == 0 || chargeParam < 0)
 		return { false, false, false };
 
+	const int buttonIdx = ButtonIndex(direction);
+	if (buttonIdx >= 0 && !allowPartition)
+	{
+		Cursor cursor(ring);
+		int graceLeft = graceFrames;
+		while (cursor.valid)
+		{
+			if ((cursor.HeldMask() & targetMask) != 0)
+			{
+				const int engineHold = ring.entries[cursor.index].buttonHold[buttonIdx];
+				if (engineHold > 0)
+					return { engineHold > chargeParam, false, false };
+
+				break;
+			}
+
+			if (graceLeft < 1)
+				return { false, false, false };
+
+			--graceLeft;
+			if (!cursor.Step())
+				return { false, false, false };
+		}
+	}
+
 	Cursor cursor(ring);
 	int graceLeft = graceFrames;
 	int heldCount = 0;
@@ -225,7 +300,7 @@ ChargeMeter::EngineCheck ChargeMeter::CheckReady(const KeyRing& ring, Direction 
 
 	while (cursor.valid)
 	{
-		const bool match = (cursor.StickMask() & targetMask) != 0;
+		const bool match = (cursor.HeldMask() & targetMask) != 0;
 		if (!match)
 		{
 			if (graceLeft < 1)
@@ -293,6 +368,9 @@ ChargeMeter::SlotState ChargeMeter::EvaluateSlot(const KeyRing& ring, const Move
 	state.secondaryRequiredFrames = spec.secondaryParam > 0 ? spec.secondaryParam + 1 : 0;
 	state.graceFrames = airborne ? spec.airGrace : spec.groundGrace;
 	state.allowPartition = spec.allowPartition;
+	state.tierCount = spec.tierCount;
+	if (spec.tierCount > 0)
+		state.tierTargetFrames = spec.tierParams[0] + 1;
 
 	const uint32_t targetMask = DirectionMask(spec.direction, facingLeft);
 	if (targetMask == 0)
@@ -304,7 +382,7 @@ ChargeMeter::SlotState ChargeMeter::EvaluateSlot(const KeyRing& ring, const Move
 
 	Cursor cursor(ring);
 	int leadingGap = 0;
-	while (cursor.valid && (cursor.StickMask() & targetMask) == 0)
+	while (cursor.valid && (cursor.HeldMask() & targetMask) == 0)
 	{
 		++leadingGap;
 		if (leadingGap > maxLeading)
@@ -320,53 +398,67 @@ ChargeMeter::SlotState ChargeMeter::EvaluateSlot(const KeyRing& ring, const Move
 	state.holding = (leadingGap == 0);
 	state.leadingGap = leadingGap;
 
-	const int maxSegs = spec.allowPartition ? kMaxSegments : 1;
-	int segsRev = 0;
-	int gapsRev[kMaxSegments] = {};
+	const int buttonIdx = ButtonIndex(spec.direction);
+	const int engineHold = (buttonIdx >= 0 && !spec.allowPartition)
+		? ring.entries[cursor.index].buttonHold[buttonIdx]
+		: 0;
 
-	while (cursor.valid && segsRev < maxSegs)
+	if (engineHold > 0)
 	{
-		int segFrames = 0;
-		while (cursor.valid && (cursor.StickMask() & targetMask) != 0)
-		{
-			++segFrames;
-			if (!cursor.Step())
-				break;
-		}
-
-		if (segFrames == 0)
-			break;
-
-		state.segments[segsRev] = segFrames;
-		state.totalFrames += segFrames;
-		++segsRev;
-
-		if (!spec.allowPartition || segsRev >= maxSegs || !cursor.valid)
-			break;
-
-		int gapFrames = 0;
-		while (cursor.valid && (cursor.StickMask() & targetMask) == 0)
-		{
-			++gapFrames;
-			if (gapFrames > kMaxPartitionGap)
-				break;
-
-			if (!cursor.Step())
-				break;
-		}
-
-		if (gapFrames > kMaxPartitionGap || !cursor.valid)
-			break;
-
-		gapsRev[segsRev - 1] = gapFrames;
+		state.segmentCount = 1;
+		state.segments[0] = engineHold;
+		state.totalFrames = engineHold;
 	}
+	else
+	{
+		const int maxSegs = spec.allowPartition ? kMaxSegments : 1;
+		int segsRev = 0;
+		int gapsRev[kMaxSegments] = {};
 
-	state.segmentCount = segsRev;
-	for (int i = 0; i < segsRev - 1; ++i)
-		state.gapAfter[i] = gapsRev[i];
+		while (cursor.valid && segsRev < maxSegs)
+		{
+			int segFrames = 0;
+			while (cursor.valid && (cursor.HeldMask() & targetMask) != 0)
+			{
+				++segFrames;
+				if (!cursor.Step())
+					break;
+			}
 
-	ReverseSegments(state);
-	state.partitionCount = state.segmentCount > 1 ? state.segmentCount - 1 : 0;
+			if (segFrames == 0)
+				break;
+
+			state.segments[segsRev] = segFrames;
+			state.totalFrames += segFrames;
+			++segsRev;
+
+			if (!spec.allowPartition || segsRev >= maxSegs || !cursor.valid)
+				break;
+
+			int gapFrames = 0;
+			while (cursor.valid && (cursor.HeldMask() & targetMask) == 0)
+			{
+				++gapFrames;
+				if (gapFrames > kMaxPartitionGap)
+					break;
+
+				if (!cursor.Step())
+					break;
+			}
+
+			if (gapFrames > kMaxPartitionGap || !cursor.valid)
+				break;
+
+			gapsRev[segsRev - 1] = gapFrames;
+		}
+
+		state.segmentCount = segsRev;
+		for (int i = 0; i < segsRev - 1; ++i)
+			state.gapAfter[i] = gapsRev[i];
+
+		ReverseSegments(state);
+		state.partitionCount = state.segmentCount > 1 ? state.segmentCount - 1 : 0;
+	}
 
 	const EngineCheck primary = CheckReady(
 		ring, spec.direction, facingLeft, spec.chargeParam, state.graceFrames, spec.allowPartition);
@@ -390,6 +482,35 @@ ChargeMeter::SlotState ChargeMeter::EvaluateSlot(const KeyRing& ring, const Move
 		state.partitionCount = 0;
 		state.leadingGap = 0;
 		return state;
+	}
+
+	if (spec.tierCount > 0)
+	{
+		int level = 0;
+		for (int i = 0; i < spec.tierCount; ++i)
+		{
+			if (state.totalFrames > spec.tierParams[i])
+				level = i + 1;
+		}
+
+		state.tierLevel = level;
+		if (level <= 0)
+		{
+			state.tierStartFrames = 0;
+			state.tierTargetFrames = spec.tierParams[0] + 1;
+		}
+		else if (level < spec.tierCount)
+		{
+			state.tierStartFrames = spec.tierParams[level - 1] + 1;
+			state.tierTargetFrames = spec.tierParams[level] + 1;
+		}
+		else
+		{
+			state.tierStartFrames = spec.tierParams[spec.tierCount - 2] + 1;
+			state.tierTargetFrames = spec.tierParams[spec.tierCount - 1] + 1;
+		}
+
+		state.requiredFrames = state.tierTargetFrames;
 	}
 
 	if ((state.ready || state.secondaryReady) && leadingGap > 0)

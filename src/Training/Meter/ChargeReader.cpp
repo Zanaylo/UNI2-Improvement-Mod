@@ -43,6 +43,7 @@ bool ReadKeyRing(void* chara, ChargeMeter::KeyRing& out)
 		const uint8_t* const entry = raw + i * GameOffsets::kPlayerDataVectorStride;
 		memcpy(&out.entries[i].frames, entry + 0x00, sizeof(int32_t));
 		memcpy(&out.entries[i].held, entry + 0x04, sizeof(uint32_t));
+		memcpy(out.entries[i].buttonHold, entry + 0x10, sizeof(out.entries[i].buttonHold));
 	}
 
 	return true;
