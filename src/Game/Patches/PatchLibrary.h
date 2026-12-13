@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Core/FileIndex.h"
+#include "Game/Battle/BalanceRules.h"
 
 #include <memory>
 #include <string>
@@ -30,6 +31,8 @@ namespace PatchLibrary
 		std::string prefix;
 		SYSTEMTIME released;
 		int version;
+		BalanceRules::Ruleset ruleset;
+		bool isolated;
 		bool present;
 		bool indexed;
 		Coverage coverage;
@@ -48,7 +51,8 @@ namespace PatchLibrary
 	std::unique_ptr<Patch> Prepare(const std::string& folder, const std::string& name,
 		char* status, int statusSize);
 	bool Adopt(std::unique_ptr<Patch> patch, const std::string& note,
-		const SYSTEMTIME& released, char* status, int statusSize);
+		const SYSTEMTIME& released, char* status, int statusSize,
+		BalanceRules::Ruleset ruleset = BalanceRules::Ruleset::Uni2, bool isolated = false);
 	void Save();
 
 	bool Remove(int index);

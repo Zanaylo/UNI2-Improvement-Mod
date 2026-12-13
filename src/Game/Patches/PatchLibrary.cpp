@@ -236,7 +236,8 @@ void Measure(PatchLibrary::Patch& patch)
 	coverage.sharedWanted = kSharedFileCount;
 	coverage.shared = 0;
 	coverage.characters = 0;
-	coverage.charactersWanted = CharaTables::GetCharaCount();
+	const int installedCharacters = CharaTables::GetCharaCount();
+	coverage.charactersWanted = BalanceRules::ExpectedRosterCount(patch.ruleset, installedCharacters);
 
 	for (const char* wanted : kSharedFiles)
 	{
@@ -244,7 +245,7 @@ void Measure(PatchLibrary::Patch& patch)
 			++coverage.shared;
 	}
 
-	for (int i = 0; i < coverage.charactersWanted; ++i)
+	for (int i = 0; i < installedCharacters; ++i)
 	{
 		char frames[64] = {};
 		sprintf_s(frames, "data\\chr%03d\\chr%03d.ha6", i, i);
@@ -404,6 +405,8 @@ void WritePatch(int index)
 	char version[16] = {};
 	sprintf_s(version, "%d", patch.version);
 	WriteText(section, "Version", version);
+	WriteText(section, "Ruleset", BalanceRules::RulesetName(patch.ruleset));
+	WriteText(section, "Isolated", patch.isolated ? "1" : "0");
 }
 
 void WriteAll()
@@ -459,8 +462,11 @@ void LoadPatch(int index)
 	patch->source = ReadText(section, "Source", prefix.c_str());
 	patch->released = ParseDate(ReadText(section, "Released", "2000-01-01"));
 	patch->version = ReadNumber(section, "Version");
+	patch->ruleset = BalanceRules::ParseRuleset(ReadText(section, "Ruleset", "uni2").c_str());
+	patch->isolated = ReadNumber(section, "Isolated") != 0 ||
+		patch->ruleset != BalanceRules::Ruleset::Uni2;
 
-	if (patch->version == 0)
+	if (patch->version == 0 && patch->ruleset == BalanceRules::Ruleset::Uni2)
 		patch->version = PatchLibrary::VersionOf(patch->name);
 
 	Probe(*patch);
@@ -563,6 +569,8 @@ std::unique_ptr<PatchLibrary::Patch> PatchLibrary::Prepare(const std::string& fo
 	patch->source = folder;
 	patch->prefix = Combine(Root(), id);
 	patch->version = VersionOf(name);
+	patch->ruleset = BalanceRules::Ruleset::Uni2;
+	patch->isolated = false;
 	GetSystemTime(&patch->released);
 
 	Probe(*patch);
@@ -583,7 +591,8 @@ std::unique_ptr<PatchLibrary::Patch> PatchLibrary::Prepare(const std::string& fo
 }
 
 bool PatchLibrary::Adopt(std::unique_ptr<Patch> patch, const std::string& note,
-	const SYSTEMTIME& released, char* status, int statusSize)
+	const SYSTEMTIME& released, char* status, int statusSize,
+	BalanceRules::Ruleset ruleset, bool isolated)
 {
 	if (patch == nullptr)
 		return false;
@@ -595,6 +604,14 @@ bool PatchLibrary::Adopt(std::unique_ptr<Patch> patch, const std::string& note,
 	}
 
 	patch->note = note;
+	patch->ruleset = ruleset;
+	patch->isolated = isolated || ruleset != BalanceRules::Ruleset::Uni2;
+
+	if (patch->ruleset != BalanceRules::Ruleset::Uni2)
+		patch->version = 0;
+
+	if (patch->indexed)
+		Measure(*patch);
 
 	if (released.wYear != 0)
 		patch->released = released;
@@ -731,7 +748,7 @@ int PatchLibrary::Newest(const SYSTEMTIME& when)
 
 	for (int i = 0; i < Count(); ++i)
 	{
-		if (!g_patches[i]->present || DateKey(g_patches[i]->released) > key)
+		if (!g_patches[i]->present || g_patches[i]->isolated || DateKey(g_patches[i]->released) > key)
 			continue;
 
 		best = i;

@@ -7,6 +7,7 @@
 #include "Game/Menus/TrainingMenu.h"
 #include "Overlay/Guides/FrameMeterLegend.h"
 #include "Overlay/Guides/HitboxLegend.h"
+#include "Overlay/Hud/ChargeMeterHud.h"
 #include "Overlay/Hud/FrameMeterHud.h"
 #include "Overlay/Hud/GrdPopupHud.h"
 #include "Overlay/Hud/HealthReadout.h"
@@ -65,6 +66,9 @@ const Binding kBindings[] = {
 	{ 0x1006, "Proration Display",
 		"Show the proration the combo timer and the move count put on the next hit, under Damage info.",
 		&ProrationHud::IsVisible, &ProrationHud::SetVisible, nullptr },
+	{ 0x1009, "Charge Meter",
+		"Show directional charge bars and charge partitioning for Vatista and Waldstein.",
+		&ChargeMeterHud::IsVisible, &ChargeMeterHud::SetVisible, nullptr },
 	{ 0x1007, "Characters and Effects",
 		"Hide the characters, their shadows and the effects, so only the stage is drawn.",
 		[]() { return !(CharacterDraw::IsHidden() && CharacterDraw::EffectsHidden()); },

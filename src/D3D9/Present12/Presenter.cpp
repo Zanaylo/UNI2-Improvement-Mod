@@ -98,12 +98,12 @@ LONG g_hiddenTicks = 0;
 bool g_longHideLogged = false;
 bool g_waitLogged = false;
 SRWLOCK g_statusLock = SRWLOCK_INIT;
-char g_status[200] = "Off: the device presents its own frames.";
+char g_status[384] = "Off: the device presents its own frames.";
 
 void SetStatus(const char* text)
 {
 	AcquireSRWLockExclusive(&g_statusLock);
-	sprintf_s(g_status, "%s", text);
+	strncpy_s(g_status, text, _TRUNCATE);
 	ReleaseSRWLockExclusive(&g_statusLock);
 	LOG("[Presenter] %s", text);
 }
@@ -877,9 +877,10 @@ bool Start(HWND window, const D3D12_RESOURCE_DESC& source)
 	SetThreadPriority(g_thread, THREAD_PRIORITY_ABOVE_NORMAL);
 	g_running = true;
 
-	char text[160] = {};
-	sprintf_s(text, "Running: the mod presents %llux%u frames from its render thread on window 0x%p at %ld Hz",
-		static_cast<unsigned long long>(g_width), g_height, static_cast<void*>(window), g_refreshRate);
+	char text[320] = {};
+	sprintf_s(text, "Running: the mod presents %llux%u frames from its render thread on window 0x%p at %ld Hz | %s",
+		static_cast<unsigned long long>(g_width), g_height, static_cast<void*>(window), g_refreshRate,
+		DescribeWindow(window).c_str());
 	SetStatus(text);
 	return true;
 }

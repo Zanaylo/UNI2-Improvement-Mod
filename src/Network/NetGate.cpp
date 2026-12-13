@@ -37,7 +37,7 @@ NetGate::Verdict Drop(const char*& why, const char* reason)
 
 bool LinkBusy(const NetLink::Snapshot& snapshot)
 {
-	return snapshot.hasPeer && snapshot.peer.pending > NetGate::kBusyPendingFrames;
+	return snapshot.hasPeer && NetGate::IsLinkBusy(snapshot.peer.pending, snapshot.peer.ping);
 }
 
 bool IsForTheMatchPeer(const NetGate::Request& request, const NetLink::Snapshot& snapshot)
@@ -103,6 +103,14 @@ NetGate::Verdict JudgeDirect(const NetGate::Request& request, const NetLink::Sna
 void NetGate::SetPeerVerifier(PeerVerifier verifier)
 {
 	g_verifier = verifier;
+}
+
+// GGPO keeps about a round trip of inputs unacknowledged, so a fixed limit of 8 held every send above
+// ~130 ms (2026-12-12 log at 266 ms: pending 16-17 the whole match, the opponent's palette never left).
+bool NetGate::IsLinkBusy(int pendingFrames, int pingMs)
+{
+	const int framesInFlight = pingMs > 0 ? (pingMs * 1000 + kFrameMicros - 1) / kFrameMicros : 0;
+	return pendingFrames > framesInFlight + kBusyPendingFrames;
 }
 
 NetGate::Verdict NetGate::Judge(const Request& request, const NetLink::Snapshot& snapshot, DWORD now, const char*& why)

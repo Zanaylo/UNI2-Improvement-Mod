@@ -2,9 +2,12 @@
 
 #include "Core/logger.h"
 #include "Core/utils.h"
-#include "Game/Engine/GameOffsets.h"
-#include "Hooks/GameHook.h"
 #include "Game/Engine/CodeSignatures.h"
+#include "Game/Engine/GameOffsets.h"
+#include "Game/Engine/GameState.h"
+#include "Game/Tables/CharaTables.h"
+#include "Hooks/GameHook.h"
+#include "Overlay/Hud/Toast.h"
 
 #include <cstdint>
 #include <cstdio>
@@ -29,9 +32,14 @@ typedef int(__fastcall* MinDamageFn)(void* self, void* unused, int damage);
 
 GameHook<MinDamageFn> g_minDamageHook("MinGuaranteedDamage");
 
+BalanceRules::Ruleset g_ruleset = BalanceRules::Ruleset::Uni2;
 int g_version = 0;
 bool g_active[kCount] = {};
 char g_status[192] = "off";
+
+bool g_warnedInMatch = false;
+BalanceRules::Ruleset g_warnedRuleset = BalanceRules::Ruleset::Uni2;
+int g_warnedChara[2] = { -1, -1 };
 
 const uint8_t* Owner(const uint8_t* chara)
 {
@@ -80,9 +88,13 @@ int __fastcall HookedMinDamage(void* self, void* unused, int damage)
 
 void Recompute()
 {
+	const bool legacyEra = g_ruleset == BalanceRules::Ruleset::Clr ||
+		g_ruleset == BalanceRules::Ruleset::Uniel;
+
 	for (int i = 0; i < kCount; ++i)
 	{
-		const bool wanted = g_minDamageHook.IsLive() && g_version > 0 && g_version < kRules[i].since;
+		const bool wanted = g_minDamageHook.IsLive() &&
+			(legacyEra || (g_version > 0 && g_version < kRules[i].since));
 
 		if (wanted == g_active[i])
 			continue;
@@ -101,6 +113,12 @@ void Summarise()
 		return;
 	}
 
+	if (g_ruleset != BalanceRules::Ruleset::Uni2)
+	{
+		sprintf_s(g_status, "using %s engine rules", BalanceRules::RulesetDisplayName(g_ruleset));
+		return;
+	}
+
 	if (!g_active[0])
 	{
 		strncpy_s(g_status, "off, using UNI2's numbers", _TRUNCATE);
@@ -109,6 +127,55 @@ void Summarise()
 
 	sprintf_s(g_status, "using the minimum damage of version %d.%02d", g_version / 100,
 		g_version % 100);
+}
+
+void WarnNonEraRoster()
+{
+	if (g_ruleset == BalanceRules::Ruleset::Uni2 || !GameState::IsInMatch())
+	{
+		g_warnedInMatch = false;
+		return;
+	}
+
+	const int p1 = GameState::GetLoadedCharacter(0);
+	const int p2 = GameState::GetLoadedCharacter(1);
+
+	if (p1 < 0 && p2 < 0)
+		return;
+
+	if (g_warnedInMatch && g_warnedRuleset == g_ruleset &&
+		g_warnedChara[0] == p1 && g_warnedChara[1] == p2)
+	{
+		return;
+	}
+
+	g_warnedInMatch = true;
+	g_warnedRuleset = g_ruleset;
+	g_warnedChara[0] = p1;
+	g_warnedChara[1] = p2;
+
+	const bool miss1 = p1 >= 0 && !BalanceRules::RulesetHasCharacter(g_ruleset, p1);
+	const bool miss2 = p2 >= 0 && p2 != p1 && !BalanceRules::RulesetHasCharacter(g_ruleset, p2);
+
+	if (!miss1 && !miss2)
+		return;
+
+	const char* const era = BalanceRules::RulesetDisplayName(g_ruleset);
+	const char* const name1 = miss1 ? CharaTables::Name(p1) : nullptr;
+	const char* const name2 = miss2 ? CharaTables::Name(p2) : nullptr;
+
+	if (miss1 && miss2)
+	{
+		Toast::Show(ToastKind::Warning, era,
+			"%s and %s did not exist in %s - using UNI2 fallback data",
+			name1 != nullptr ? name1 : "P1", name2 != nullptr ? name2 : "P2", era);
+		return;
+	}
+
+	const char* const who = miss1 ? name1 : name2;
+	Toast::Show(ToastKind::Warning, era,
+		"%s did not exist in %s - using UNI2 fallback data",
+		who != nullptr ? who : "This character", era);
 }
 
 }
@@ -156,19 +223,102 @@ bool BalanceRules::IsActive(int index)
 	return g_active[index];
 }
 
+BalanceRules::Ruleset BalanceRules::ParseRuleset(const char* text)
+{
+	if (text == nullptr || text[0] == '\0')
+		return Ruleset::Uni2;
+
+	if (_stricmp(text, "clr") == 0)
+		return Ruleset::Clr;
+
+	if (_stricmp(text, "uniel") == 0)
+		return Ruleset::Uniel;
+
+	return Ruleset::Uni2;
+}
+
+const char* BalanceRules::RulesetName(Ruleset ruleset)
+{
+	switch (ruleset)
+	{
+	case Ruleset::Clr:
+		return "clr";
+	case Ruleset::Uniel:
+		return "uniel";
+	default:
+		return "uni2";
+	}
+}
+
+const char* BalanceRules::RulesetDisplayName(Ruleset ruleset)
+{
+	switch (ruleset)
+	{
+	case Ruleset::Clr:
+		return "UNI1 [cl-r]";
+	case Ruleset::Uniel:
+		return "UNIEL";
+	default:
+		return "UNI2";
+	}
+}
+
+bool BalanceRules::RulesetHasCharacter(Ruleset ruleset, int charaId)
+{
+	if (charaId < 0)
+		return false;
+
+	switch (ruleset)
+	{
+	case Ruleset::Uniel:
+		return charaId <= 15;
+	case Ruleset::Clr:
+		return charaId <= 18 || charaId == 21 || charaId == 24;
+	default:
+		return true;
+	}
+}
+
+int BalanceRules::ExpectedRosterCount(Ruleset ruleset, int installedCount)
+{
+	switch (ruleset)
+	{
+	case Ruleset::Clr:
+		return 21;
+	case Ruleset::Uniel:
+		return 16;
+	default:
+		return installedCount;
+	}
+}
+
+BalanceRules::Ruleset BalanceRules::ActiveRuleset()
+{
+	return g_ruleset;
+}
+
+void BalanceRules::SetProfile(Ruleset ruleset, int version)
+{
+	g_ruleset = ruleset;
+	g_version = version;
+	g_warnedInMatch = false;
+	Recompute();
+	Summarise();
+}
+
 void BalanceRules::SetVersion(int version)
 {
-	g_version = version;
-	Recompute();
+	SetProfile(Ruleset::Uni2, version);
 }
 
 void BalanceRules::Release()
 {
-	SetVersion(0);
+	SetProfile(Ruleset::Uni2, 0);
 }
 
 void BalanceRules::OnFrame()
 {
+	WarnNonEraRoster();
 }
 
 const char* BalanceRules::StatusText()

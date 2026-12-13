@@ -4,6 +4,7 @@
 #include "Core/logger.h"
 #include "Core/utils.h"
 #include "Game/Patches/BundledPack.h"
+#include "Game/Battle/BalanceRules.h"
 #include "Game/Patches/GamePatches.h"
 #include "Game/Engine/GameState.h"
 #include "Game/Patches/PatchLibrary.h"
@@ -195,6 +196,62 @@ std::string MarkerPath(const std::string& id)
 	return Combine(PatchLibrary::Root(), id + ".installed");
 }
 
+std::string PackFingerprint(const uint8_t* data, size_t size)
+{
+	uint64_t hash = 14695981039346656037ULL;
+
+	if (data != nullptr)
+	{
+		for (size_t i = 0; i < size; ++i)
+		{
+			hash ^= data[i];
+			hash *= 1099511628211ULL;
+		}
+	}
+
+	char buf[48] = {};
+	sprintf_s(buf, "%zu:%016llx", size, static_cast<unsigned long long>(hash));
+	return buf;
+}
+
+bool MarkerMatches(const std::string& id)
+{
+	const std::string path = MarkerPath(id);
+
+	if (!Exists(path))
+		return false;
+
+	FILE* marker = nullptr;
+
+	if (fopen_s(&marker, path.c_str(), "rb") != 0 || marker == nullptr)
+		return true;
+
+	char buf[256] = {};
+	const size_t n = fread(buf, 1, sizeof(buf) - 1, marker);
+	fclose(marker);
+
+	const std::string text(buf, n);
+	const size_t nl = text.find('\n');
+
+	// Legacy markers contain only the pack id; keep them valid so older packs do not re-unpack.
+	if (nl == std::string::npos)
+		return true;
+
+	const std::string stored = Trim(text.substr(nl + 1));
+
+	if (stored.empty())
+		return true;
+
+	const int index = BundledPack::Find(id.c_str());
+	const uint8_t* data = nullptr;
+	size_t size = 0;
+
+	if (index < 0 || !BundledPack::Get(index, data, size))
+		return true;
+
+	return stored == PackFingerprint(data, size);
+}
+
 void ReadBundled(std::vector<Pack>& out)
 {
 	for (int i = 0; i < BundledPack::Count(); ++i)
@@ -233,7 +290,7 @@ void MarkInstalled()
 	std::lock_guard<std::mutex> guard(g_lock);
 
 	for (Pack& pack : g_packs)
-		pack.installed = Exists(MarkerPath(pack.id));
+		pack.installed = MarkerMatches(pack.id);
 }
 
 void EnsureList()
@@ -385,6 +442,8 @@ struct Entry
 	std::string name;
 	std::string note;
 	SYSTEMTIME released;
+	BalanceRules::Ruleset ruleset = BalanceRules::Ruleset::Uni2;
+	bool isolated = false;
 };
 
 struct Prepared
@@ -392,6 +451,8 @@ struct Prepared
 	std::unique_ptr<PatchLibrary::Patch> patch;
 	std::string note;
 	SYSTEMTIME released;
+	BalanceRules::Ruleset ruleset = BalanceRules::Ruleset::Uni2;
+	bool isolated = false;
 };
 
 std::vector<Prepared> g_prepared;
@@ -418,6 +479,9 @@ void ReadManifest(const std::vector<uint8_t>& blob, std::vector<Entry>& out)
 		entry.name = ini.Read(section, "Name");
 		entry.note = ini.Read(section, "Note");
 		entry.released = ParseDate(ini.Read(section, "Released"));
+		entry.ruleset = BalanceRules::ParseRuleset(ini.Read(section, "Ruleset", "uni2").c_str());
+		entry.isolated = ini.Number(section, "Isolated") != 0 ||
+			entry.ruleset != BalanceRules::Ruleset::Uni2;
 
 		if (entry.folder.empty() || entry.name.empty())
 			continue;
@@ -453,6 +517,8 @@ void PrepareAll(const std::vector<Entry>& entries, const std::string& root, Web:
 
 		ready.note = entry.note;
 		ready.released = entry.released;
+		ready.ruleset = entry.ruleset;
+		ready.isolated = entry.isolated;
 
 		prepared.push_back(std::move(ready));
 	}
@@ -533,7 +599,18 @@ void WriteMarker()
 	if (fopen_s(&marker, MarkerPath(g_pendingPack).c_str(), "wb") != 0 || marker == nullptr)
 		return;
 
-	fwrite(g_pendingPack.c_str(), 1, g_pendingPack.size(), marker);
+	std::string content = g_pendingPack;
+	const int index = BundledPack::Find(g_pendingPack.c_str());
+	const uint8_t* data = nullptr;
+	size_t size = 0;
+
+	if (index >= 0 && BundledPack::Get(index, data, size))
+	{
+		content += "\n";
+		content += PackFingerprint(data, size);
+	}
+
+	fwrite(content.c_str(), 1, content.size(), marker);
 	fclose(marker);
 }
 
@@ -547,7 +624,7 @@ void AdoptPrepared()
 		char status[256] = {};
 
 		if (GamePatches::AdoptImport(std::move(ready.patch), ready.note, ready.released, status,
-			sizeof(status)))
+			sizeof(status), ready.ruleset, ready.isolated))
 		{
 			++g_addedCount;
 			continue;
@@ -633,10 +710,10 @@ void PatchPacks::OnFrame()
 			g_prepared.clear();
 			Say("the built-in patches could not be added: %s", status.error);
 			LOG("PatchPacks: %s", g_status);
+			g_autoDone = true;
 		}
 
 		g_busy.store(-1);
-		g_autoDone = true;
 		return;
 	}
 

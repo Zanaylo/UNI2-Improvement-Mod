@@ -5,6 +5,7 @@
 #include "Core/Config/interfaces.h"
 #include "Core/Harness/CleanFrame.h"
 #include "Game/Menus/BattleCockpit.h"
+#include "Overlay/Hud/ChargeMeterHud.h"
 #include "Overlay/Hud/FrameMeterHud.h"
 #include "Overlay/Hud/GrdPopupHud.h"
 #include "Overlay/Hud/HealthReadout.h"
@@ -33,6 +34,7 @@ const Toggle kToggles[] = {
 	{ TrainingItems::Item_GrdTimer, [] { return GrdPopupHud::IsTimerVisible(); }, [] { GrdPopupHud::SetTimerVisible(false); } },
 	{ TrainingItems::Item_HealthValues, [] { return HealthReadout::IsVisible(); }, [] { HealthReadout::SetVisible(false); } },
 	{ TrainingItems::Item_Proration, [] { return ProrationHud::IsVisible(); }, [] { ProrationHud::SetVisible(false); } },
+	{ TrainingItems::Item_ChargeMeter, [] { return ChargeMeterHud::IsVisible(); }, [] { ChargeMeterHud::SetVisible(false); } },
 	{ TrainingItems::Item_HideHud, [] { return BattleCockpit::IsHidden(); }, [] { BattleCockpit::SetHidden(false); } },
 	{ TrainingItems::Item_HideCharacters,
 		[] { return CharacterDraw::IsHidden() || CharacterDraw::EffectsHidden() || CutInDraw::IsHidden() ||

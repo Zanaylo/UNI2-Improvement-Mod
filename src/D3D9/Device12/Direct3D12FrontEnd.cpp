@@ -2,6 +2,7 @@
 
 #include "Core/ComRef.h"
 #include "D3D9/Device/TextureLocks.h"
+#include "D3D9/Device12/WindowPlacement.h"
 
 #include <d3d12.h>
 #include <dxgi1_4.h>
@@ -1181,6 +1182,7 @@ public:
 			return D3DERR_INVALIDCALL;
 
 		InitTargets(*pPresentationParameters);
+		WindowPlacement::Apply(m_presentParams.hDeviceWindow, m_presentParams);
 		*pPresentationParameters = m_presentParams;
 		InitDefaultState();
 		return D3D_OK;
@@ -2580,6 +2582,7 @@ FrontEndDevice9::FrontEndDevice9(FrontEndD3D9* d3d9, UINT adapter, D3DDEVTYPE de
 	RegisterVTable(this, 119);
 	*m_swapChain.Out() = new FrontEndSwapChain9(this);
 	InitTargets(params);
+	WindowPlacement::Apply(m_presentParams.hDeviceWindow, m_presentParams);
 	InitDefaultState();
 }
 

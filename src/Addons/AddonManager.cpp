@@ -19,6 +19,7 @@
 #include "Game/Display/HudLayers.h"
 #include "Game/Display/HudOpacity.h"
 #include "Game/Engine/CodeSignatures.h"
+#include "Game/Engine/GameDraw.h"
 #include "Game/Engine/GameState.h"
 #include "Game/Engine/OnlineState.h"
 #include "Game/Engine/SceneWatch.h"
@@ -727,6 +728,15 @@ void __stdcall HostRegisterSteamCallbackFilter(bool (__stdcall* drop)(int callba
 		LOG_ERROR("Addons: no room for another Steam callback filter");
 }
 
+bool __stdcall HostDrawGameText(int align, int x, int y, const char* text, uint32_t colour, int layer, int font,
+	int scale)
+{
+	if (text == nullptr || align < GameDraw::Align_Left || align > GameDraw::Align_Right)
+		return false;
+
+	return GameDraw::Text(static_cast<GameDraw::Align>(align), x, y, text, colour, layer, { font, scale });
+}
+
 void ClearNetplayTools()
 {
 	HostSetSessionBuilder(nullptr, nullptr);
@@ -804,6 +814,7 @@ Uni2AddonHost BuildHostTable()
 	host.setKeyboardModal = &HostSetKeyboardModal;
 	host.isImOverlayOpen = &HostIsImOverlayOpen;
 	host.registerSteamCallbackFilter = &HostRegisterSteamCallbackFilter;
+	host.drawGameText = &HostDrawGameText;
 	return host;
 }
 

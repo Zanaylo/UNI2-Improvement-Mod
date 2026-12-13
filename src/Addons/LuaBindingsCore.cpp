@@ -220,6 +220,11 @@ int LuaOn(lua_State* L)
 
 	if (strcmp(event, "frame") == 0)
 		owner->frameCallbacks.push_back(ref);
+	else if (strcmp(event, "background_tick") == 0)
+	{
+		owner->backgroundTickCallbacks.push_back(ref);
+		LuaHost::EnsureBackgroundPump();
+	}
 	else if (strcmp(event, "hud") == 0)
 		owner->hudCallbacks.push_back(ref);
 	else if (strcmp(event, "game_started") == 0)

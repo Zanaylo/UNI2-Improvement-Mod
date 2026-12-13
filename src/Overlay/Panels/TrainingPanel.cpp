@@ -20,6 +20,7 @@
 #include "Game/Menus/BattleCockpit.h"
 #include "Game/Tables/CharaTables.h"
 #include "Overlay/Framework/WindowManager.h"
+#include "Overlay/Hud/ChargeMeterHud.h"
 #include "Overlay/Hud/FrameMeterHud.h"
 #include "Overlay/Hud/GrdPopupHud.h"
 #include "Overlay/Hud/HealthReadout.h"
@@ -211,6 +212,22 @@ void DrawProrationToggle()
 	}
 }
 
+void DrawChargeMeterToggle()
+{
+	if (!Shows(TrainingItems::Item_ChargeMeter))
+		return;
+
+	bool chargeVisible = ChargeMeterHud::IsVisible();
+	if (ImGui::Checkbox(TrLabel("Charge meter"), &chargeVisible))
+		ChargeMeterHud::SetVisible(chargeVisible);
+
+	if (ImGui::IsItemHovered())
+	{
+		ImGui::SetTooltip(Tr("Shows directional charge bars and charge partitioning for Vatista and "
+			"Waldstein. Offline only."));
+	}
+}
+
 void DrawHideHudToggle()
 {
 	if (!Shows(TrainingItems::Item_HideHud))
@@ -338,6 +355,7 @@ void DrawHitboxControls()
 	DrawGrdTimerToggle();
 	DrawHealthToggle();
 	DrawProrationToggle();
+	DrawChargeMeterToggle();
 	DrawHideHudToggle();
 	DrawHideCharactersToggle();
 	DrawHideEffectsToggle();

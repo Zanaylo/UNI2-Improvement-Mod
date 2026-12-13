@@ -78,6 +78,7 @@ void PatchWindow::Draw()
 
 	DrawActive();
 	ImGui::Separator();
+	DrawLegacyTable();
 	DrawTable();
 	ImGui::Separator();
 	DrawInstall();
@@ -168,7 +169,9 @@ void PatchWindow::DrawCoverage(const GamePatches::Patch& patch)
 	UiText::Muted("%d file(s), %d of %d characters.", coverage.files, coverage.characters,
 		coverage.charactersWanted);
 
-	if (coverage.characters < coverage.charactersWanted)
+	if (patch.ruleset != BalanceRules::Ruleset::Uni2)
+		UiText::Muted("Characters added after %s fall back to UNI2 data.", BalanceRules::RulesetDisplayName(patch.ruleset));
+	else if (coverage.characters < coverage.charactersWanted)
 		UiText::Warn("Missing characters use data from a newer version.");
 }
 
@@ -177,7 +180,7 @@ void PatchWindow::DrawEngine(const GamePatches::Patch* patch)
 	if (BalanceRules::Count() == 0 || patch == nullptr)
 		return;
 
-	if (patch->version == 0)
+	if (patch->ruleset == BalanceRules::Ruleset::Uni2 && patch->version == 0)
 	{
 		UiText::Warn("The name has no version number, so engine values stay as they are.");
 		return;
@@ -307,6 +310,55 @@ void PatchWindow::DrawRow(int index)
 	ImGui::EndDisabled();
 }
 
+void PatchWindow::DrawLegacyTable()
+{
+	int count = 0;
+
+	for (int i = 0; i < GamePatches::Count(); ++i)
+	{
+		const GamePatches::Patch* const patch = GamePatches::Get(i);
+		if (patch != nullptr && patch->isolated)
+			++count;
+	}
+
+	if (count == 0)
+		return;
+
+	UiText::Muted("Legacy game modes");
+
+	const float height = Ui::Scaled(30.0f + 26.0f * static_cast<float>(count));
+
+	if (!ImGui::BeginTable("##legacy_patches", 6,
+		ImGuiTableFlags_Borders | ImGuiTableFlags_RowBg | ImGuiTableFlags_SizingStretchProp,
+		ImVec2(0.0f, height)))
+	{
+		return;
+	}
+
+	ImGui::TableSetupColumn(Tr("Mode"), ImGuiTableColumnFlags_WidthFixed, Ui::Scaled(84.0f));
+	ImGui::TableSetupColumn(Tr("Notes"));
+	ImGui::TableSetupColumn(Tr("Released"), ImGuiTableColumnFlags_WidthFixed, Ui::Scaled(100.0f));
+	ImGui::TableSetupColumn(Tr("Cast"), ImGuiTableColumnFlags_WidthFixed, Ui::Scaled(56.0f));
+	ImGui::TableSetupColumn(Tr("State"), ImGuiTableColumnFlags_WidthFixed, Ui::Scaled(70.0f));
+	ImGui::TableSetupColumn("", ImGuiTableColumnFlags_WidthFixed, Ui::Scaled(46.0f));
+	ImGui::TableHeadersRow();
+
+	for (int i = 0; i < GamePatches::Count(); ++i)
+	{
+		const GamePatches::Patch* const patch = GamePatches::Get(i);
+		if (patch == nullptr || !patch->isolated)
+			continue;
+
+		ImGui::PushID(i);
+		DrawRow(i);
+		ImGui::PopID();
+	}
+
+	ImGui::EndTable();
+	ImGui::Spacing();
+	UiText::Muted("UNI2 balance patches");
+}
+
 void PatchWindow::DrawTable()
 {
 	if (!ImGui::BeginTable("##patches", 6,
@@ -331,6 +383,10 @@ void PatchWindow::DrawTable()
 
 	for (int i = 0; i < GamePatches::Count(); ++i)
 	{
+		const GamePatches::Patch* const patch = GamePatches::Get(i);
+		if (patch == nullptr || patch->isolated)
+			continue;
+
 		ImGui::PushID(i);
 		DrawRow(i);
 		ImGui::PopID();

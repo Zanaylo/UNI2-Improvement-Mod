@@ -3,7 +3,7 @@
 #include <cstddef>
 #include <cstdint>
 
-#define UNI2_ADDON_API_VERSION 5u
+#define UNI2_ADDON_API_VERSION 6u
 #define UNI2_ADDON_INIT_EXPORT "UNI2_AddonInit"
 #define UNI2_ADDON_SHUTDOWN_EXPORT "UNI2_AddonShutdown"
 
@@ -57,6 +57,15 @@ struct Uni2NetSessionStatus
 	bool synchronizing;
 	bool isSpectator;
 };
+
+enum Uni2TextAlign
+{
+	UNI2_TEXT_LEFT = 0,
+	UNI2_TEXT_CENTRE = 1,
+	UNI2_TEXT_RIGHT = 2
+};
+
+#define UNI2_GAME_FONT_CURRENT (-1)
 
 enum Uni2SpectateState
 {
@@ -190,6 +199,9 @@ struct Uni2AddonHost
 
 	void (__stdcall* registerSteamCallbackFilter)(bool (__stdcall* drop)(int callbackId, const void* data, void* user),
 		void* user);
+
+	bool (__stdcall* drawGameText)(int align, int x, int y, const char* text, uint32_t colour, int layer, int font,
+		int scale);
 };
 
 typedef bool (__stdcall* Uni2AddonInitFn)(const Uni2AddonHost* host, const char* addonDir);

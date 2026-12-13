@@ -51,8 +51,24 @@ void Take(int index, const std::string& prefix)
 
 bool ApplyPatch(int index)
 {
-	for (int i = 0; i <= index; ++i)
-		PatchLibrary::EnsureIndexed(i);
+	const GamePatches::Patch* const target = PatchLibrary::Get(index);
+
+	if (target == nullptr)
+		return false;
+
+	if (target->isolated)
+	{
+		PatchLibrary::EnsureIndexed(index);
+	}
+	else
+	{
+		for (int i = 0; i <= index; ++i)
+		{
+			const GamePatches::Patch* const entry = PatchLibrary::Get(i);
+			if (entry != nullptr && !entry->isolated)
+				PatchLibrary::EnsureIndexed(i);
+		}
+	}
 
 	const GamePatches::Patch* const patch = PatchLibrary::Get(index);
 
@@ -72,7 +88,7 @@ bool ApplyPatch(int index)
 		prefix.push_back('\\');
 
 	Take(index, prefix);
-	BalanceRules::SetVersion(patch->version);
+	BalanceRules::SetProfile(patch->ruleset, patch->version);
 
 	sprintf_s(g_status, "using %s: %d file(s), %d of %d characters", patch->name.c_str(),
 		patch->coverage.files, patch->coverage.characters, patch->coverage.charactersWanted);
@@ -344,18 +360,26 @@ GamePatches::Answer GamePatches::Resolve(const char* path, std::string& out)
 	if (ours)
 	{
 		const std::string key = FileIndex::Key(path + prefix, strlen(path + prefix));
+		const Patch* const active = PatchLibrary::Get(g_active);
 
-		for (int i = g_active; i >= 0 && found == nullptr; --i)
+		if (active != nullptr && active->isolated)
 		{
-			const Patch* const patch = PatchLibrary::Get(i);
+			found = active->files.Find(key);
+		}
+		else
+		{
+			for (int i = g_active; i >= 0 && found == nullptr; --i)
+			{
+				const Patch* const patch = PatchLibrary::Get(i);
 
-			if (patch == nullptr)
-				continue;
+				if (patch == nullptr || patch->isolated)
+					continue;
 
-			found = patch->files.Find(key);
+				found = patch->files.Find(key);
 
-			if (found != nullptr && i != g_active)
-				olderName = patch->name;
+				if (found != nullptr && i != g_active)
+					olderName = patch->name;
+			}
 		}
 	}
 
@@ -550,12 +574,13 @@ bool GamePatches::Import(const std::string& folder, const std::string& name, cha
 }
 
 bool GamePatches::AdoptImport(std::unique_ptr<PatchLibrary::Patch> patch,
-	const std::string& note, const SYSTEMTIME& released, char* status, int statusSize)
+	const std::string& note, const SYSTEMTIME& released, char* status, int statusSize,
+	BalanceRules::Ruleset ruleset, bool isolated)
 {
 	if (!g_loaded)
 		Load();
 
-	return PatchLibrary::Adopt(std::move(patch), note, released, status, statusSize);
+	return PatchLibrary::Adopt(std::move(patch), note, released, status, statusSize, ruleset, isolated);
 }
 
 void GamePatches::FinishImport()

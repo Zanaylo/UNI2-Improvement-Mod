@@ -436,6 +436,7 @@
     <ClCompile Include="src\Game\Audio\BgmCatalog.cpp" />
     <ClCompile Include="src\Game\Audio\BgmControl.cpp" />
     <ClCompile Include="src\Game\Lobby\OpponentLog.cpp" />
+    <ClCompile Include="src\Game\Lobby\OpponentLogText.cpp" />
     <ClCompile Include="src\Game\Lobby\WatchInProgressItem.cpp" />
     <ClCompile Include="src\Game\Lobby\WatchItemRule.cpp" />
     <ClCompile Include="src\Network\Steam\SteamInterfaces.cpp" />
@@ -760,7 +761,10 @@
     <ClCompile Include="src\Training\TrainingSave.cpp" />
     <ClCompile Include="src\Overlay\Hud\FrameMeterHud.cpp" />
     <ClCompile Include="src\Overlay\Hud\GrdPopupHud.cpp" />
+    <ClCompile Include="src\Overlay\Hud\ChargeMeterHud.cpp" />
     <ClCompile Include="src\Training\Meter\GrdWatch.cpp" />
+    <ClCompile Include="src\Training\Meter\ChargeMeter.cpp" />
+    <ClCompile Include="src\Training\Meter\ChargeReader.cpp" />
     <ClCompile Include="src\D3D9\Draw\DdsTexture.cpp" />
     <ClCompile Include="src\D3D9\Draw\QuadRenderer.cpp" />
     <ClCompile Include="src\D3D9\Draw\SystemText.cpp" />
@@ -842,6 +846,7 @@
     <ClCompile Include="src\D3D9\Device\D3D9On12.cpp" />
     <ClCompile Include="src\D3D9\Device\RendererChoice.cpp" />
     <ClCompile Include="src\D3D9\Device12\Direct3D12FrontEnd.cpp" />
+    <ClCompile Include="src\D3D9\Device12\WindowPlacement.cpp" />
     <ClCompile Include="src\D3D9\Overlay12\OverlayCompositor.cpp" />
     <ClCompile Include="src\D3D9\Overlay12\OverlayRenderer.cpp" />
     <ClCompile Include="src\D3D9\Overlay12\OverlayTypes.cpp" />
@@ -1316,6 +1321,7 @@
     <ClInclude Include="src\Game\Audio\BgmCatalog.h" />
     <ClInclude Include="src\Game\Audio\BgmControl.h" />
     <ClInclude Include="src\Game\Lobby\OpponentLog.h" />
+    <ClInclude Include="src\Game\Lobby\OpponentLogText.h" />
     <ClInclude Include="src\Game\Lobby\WatchInProgressItem.h" />
     <ClInclude Include="src\Game\Lobby\WatchItemRule.h" />
     <ClInclude Include="src\Network\Steam\SteamInterfaces.h" />
@@ -1606,7 +1612,10 @@
     <ClInclude Include="src\Training\TrainingSave.h" />
     <ClInclude Include="src\Overlay\Hud\FrameMeterHud.h" />
     <ClInclude Include="src\Overlay\Hud\GrdPopupHud.h" />
+    <ClInclude Include="src\Overlay\Hud\ChargeMeterHud.h" />
     <ClInclude Include="src\Training\Meter\GrdWatch.h" />
+    <ClInclude Include="src\Training\Meter\ChargeMeter.h" />
+    <ClInclude Include="src\Training\Meter\ChargeReader.h" />
     <ClInclude Include="src\D3D9\Draw\DdsTexture.h" />
     <ClInclude Include="src\D3D9\Draw\QuadRenderer.h" />
     <ClInclude Include="src\D3D9\Draw\SystemText.h" />
@@ -1710,6 +1719,7 @@
     <ClInclude Include="src\D3D9\Device\D3D9On12.h" />
     <ClInclude Include="src\D3D9\Device\RendererChoice.h" />
     <ClInclude Include="src\D3D9\Device12\Direct3D12FrontEnd.h" />
+    <ClInclude Include="src\D3D9\Device12\WindowPlacement.h" />
     <ClInclude Include="src\D3D9\Overlay12\OverlayCompositor.h" />
     <ClInclude Include="src\D3D9\Overlay12\OverlayRenderer.h" />
     <ClInclude Include="src\D3D9\Overlay12\OverlayTypes.h" />

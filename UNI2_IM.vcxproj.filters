@@ -1161,6 +1161,9 @@
     <ClCompile Include="src\Game\Lobby\OpponentLog.cpp">
       <Filter>Game\Lobby</Filter>
     </ClCompile>
+    <ClCompile Include="src\Game\Lobby\OpponentLogText.cpp">
+      <Filter>Game\Lobby</Filter>
+    </ClCompile>
     <ClCompile Include="src\Game\Lobby\WatchInProgressItem.cpp">
       <Filter>Game\Lobby</Filter>
     </ClCompile>
@@ -2121,7 +2124,16 @@
     <ClCompile Include="src\Overlay\Hud\GrdPopupHud.cpp">
       <Filter>Overlay\Hud</Filter>
     </ClCompile>
+    <ClCompile Include="src\Overlay\Hud\ChargeMeterHud.cpp">
+      <Filter>Overlay\Hud</Filter>
+    </ClCompile>
     <ClCompile Include="src\Training\Meter\GrdWatch.cpp">
+      <Filter>Training\Meter</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Training\Meter\ChargeMeter.cpp">
+      <Filter>Training\Meter</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Training\Meter\ChargeReader.cpp">
       <Filter>Training\Meter</Filter>
     </ClCompile>
     <ClCompile Include="src\D3D9\Draw\DdsTexture.cpp">
@@ -2365,6 +2377,9 @@
       <Filter>D3D9\Device</Filter>
     </ClCompile>
     <ClCompile Include="src\D3D9\Device12\Direct3D12FrontEnd.cpp">
+      <Filter>D3D9\Device12</Filter>
+    </ClCompile>
+    <ClCompile Include="src\D3D9\Device12\WindowPlacement.cpp">
       <Filter>D3D9\Device12</Filter>
     </ClCompile>
     <ClCompile Include="src\D3D9\Overlay12\OverlayCompositor.cpp">
@@ -3884,6 +3899,9 @@
     <ClInclude Include="src\Game\Lobby\OpponentLog.h">
       <Filter>Game\Lobby</Filter>
     </ClInclude>
+    <ClInclude Include="src\Game\Lobby\OpponentLogText.h">
+      <Filter>Game\Lobby</Filter>
+    </ClInclude>
     <ClInclude Include="src\Game\Lobby\WatchInProgressItem.h">
       <Filter>Game\Lobby</Filter>
     </ClInclude>
@@ -4754,7 +4772,16 @@
     <ClInclude Include="src\Overlay\Hud\GrdPopupHud.h">
       <Filter>Overlay\Hud</Filter>
     </ClInclude>
+    <ClInclude Include="src\Overlay\Hud\ChargeMeterHud.h">
+      <Filter>Overlay\Hud</Filter>
+    </ClInclude>
     <ClInclude Include="src\Training\Meter\GrdWatch.h">
+      <Filter>Training\Meter</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Training\Meter\ChargeMeter.h">
+      <Filter>Training\Meter</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Training\Meter\ChargeReader.h">
       <Filter>Training\Meter</Filter>
     </ClInclude>
     <ClInclude Include="src\D3D9\Draw\DdsTexture.h">
@@ -5064,6 +5091,9 @@
       <Filter>D3D9\Device</Filter>
     </ClInclude>
     <ClInclude Include="src\D3D9\Device12\Direct3D12FrontEnd.h">
+      <Filter>D3D9\Device12</Filter>
+    </ClInclude>
+    <ClInclude Include="src\D3D9\Device12\WindowPlacement.h">
       <Filter>D3D9\Device12</Filter>
     </ClInclude>
     <ClInclude Include="src\D3D9\Overlay12\OverlayCompositor.h">

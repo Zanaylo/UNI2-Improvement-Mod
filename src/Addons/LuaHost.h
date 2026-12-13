@@ -41,6 +41,7 @@ namespace LuaHost
 		std::string folder;
 		lua_State* state = nullptr;
 		std::vector<int> frameCallbacks;
+		std::vector<int> backgroundTickCallbacks;
 		std::vector<int> hudCallbacks;
 		std::vector<int> gameStartedCallbacks;
 		std::vector<int> gameEndedCallbacks;
@@ -72,6 +73,7 @@ namespace LuaHost
 
 	Instance* InstanceOf(lua_State* state);
 	void EnqueueHttp(Instance* owner, HttpRequest::Request request, int callbackRef);
+	void EnsureBackgroundPump();
 
 	void RegisterCoreBindings(lua_State* state);
 	void RegisterUiBindings(lua_State* state);

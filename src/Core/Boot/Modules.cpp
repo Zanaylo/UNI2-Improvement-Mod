@@ -108,6 +108,7 @@
 #include "Network/Steam/RichPresence.h"
 #include "Network/SaveStatePatch.h"
 #include "Network/TimeSyncPatch.h"
+#include "Overlay/Hud/ChargeMeterHud.h"
 #include "Overlay/Hud/FrameMeterHud.h"
 #include "Overlay/Hud/GrdPopupHud.h"
 #include "Overlay/Hud/HealthReadout.h"
@@ -339,6 +340,7 @@ const Task kHud[] = {
 	[](IDirect3DDevice9* device) { if (Loaded(FeatureCatalog::Id_Training)) { HudOpacity::Scope scope(HudLayers::Element_Mod); FrameMeterHud::Render(device); } },
 	[](IDirect3DDevice9* device) { if (Loaded(FeatureCatalog::Id_Training)) { HudOpacity::Scope scope(HudLayers::Element_Mod); GrdPopupHud::Render(device); } },
 	[](IDirect3DDevice9* device) { if (Loaded(FeatureCatalog::Id_Training)) { HudOpacity::Scope scope(HudLayers::Element_Mod); HealthReadout::Render(device); } },
+	[](IDirect3DDevice9* device) { if (Loaded(FeatureCatalog::Id_Training)) { HudOpacity::Scope scope(HudLayers::Element_Mod); ChargeMeterHud::Render(device); } },
 	[](IDirect3DDevice9* device) { HudOpacity::Scope scope(HudLayers::Element_Menus); TrainingMenuItems::Render(device); },
 	[](IDirect3DDevice9* device) { OptionTitle::Render(device); },
 	[](IDirect3DDevice9* device) { FrameListView::Render(device); },

@@ -1,8 +1,11 @@
 #include "Game/Lobby/OpponentLog.h"
 
+#include "Core/BackgroundJob.h"
 #include "Core/logger.h"
+#include "Core/TextFile.h"
 #include "Core/utils.h"
 #include "Game/Engine/GameState.h"
+#include "Game/Lobby/OpponentLogText.h"
 #include "Game/Lobby/SteamNames.h"
 #include "Network/RollbackStats.h"
 #include "Network/NetLink.h"
@@ -11,17 +14,22 @@
 
 #include <cstdio>
 #include <cstring>
+#include <string>
+#include <utility>
 
 namespace {
 
 constexpr DWORD kSettleMs = 4000;
-constexpr const char* kEmptyMark = "-";
 
 OpponentLog::Entry g_entries[OpponentLog::kMaxEntries] = {};
 int g_count = 0;
 
 bool g_initialized = false;
 bool g_dirty = false;
+
+BackgroundJob g_writer("OpponentLog");
+std::string g_unwritten;
+bool g_hasUnwritten = false;
 
 uint64_t g_currentPeer = 0;
 uint64_t g_recordedPeer = 0;
@@ -69,16 +77,6 @@ OpponentLog::Entry* Insert(uint64_t steamId)
 	++g_count;
 
 	return &entry;
-}
-
-const char* FieldOrEmptyMark(const char* field)
-{
-	return field[0] != '\0' ? field : kEmptyMark;
-}
-
-bool IsEmptyMark(const char* field)
-{
-	return strcmp(field, kEmptyMark) == 0;
 }
 
 void SanitiseName(char* name)
@@ -129,13 +127,31 @@ void Load()
 		entry->lastPing = lastPing;
 		entry->bestPing = bestPing;
 		strncpy_s(entry->lastSeen, stamp, _TRUNCATE);
-		strncpy_s(entry->name, IsEmptyMark(name) ? "" : name, _TRUNCATE);
+		strncpy_s(entry->name, OpponentLogText::IsEmptyMark(name) ? "" : name, _TRUNCATE);
 		entry->wins = wins;
 		entry->losses = losses;
 	}
 
 	fclose(file);
 	LOG("OpponentLog: %d opponent(s) loaded", g_count);
+}
+
+// Rewriting the file on the game thread cost 330-350 ms per write on a player's PC with slow file access
+// (2026-12-12 log), a visible hitch at the start and end of every online game.
+void WriteUnwritten()
+{
+	if (!g_hasUnwritten || g_writer.IsBusy())
+		return;
+
+	std::string text = std::move(g_unwritten);
+	g_unwritten.clear();
+	g_hasUnwritten = false;
+
+	if (g_writer.Start([path = LogPath(), text]() { return TextFile::WriteReplacing(path, text); }))
+		return;
+
+	g_unwritten = std::move(text);
+	g_hasUnwritten = true;
 }
 
 }
@@ -154,6 +170,8 @@ void OpponentLog::Update()
 {
 	if (!g_initialized)
 		return;
+
+	WriteUnwritten();
 
 	if (!NetLink::HasPeer())
 	{
@@ -227,22 +245,10 @@ void OpponentLog::Save()
 	if (!g_dirty)
 		return;
 
-	FILE* file = nullptr;
-	if (fopen_s(&file, LogPath().c_str(), "w") != 0 || file == nullptr)
-		return;
-
-	for (int i = 0; i < g_count; ++i)
-	{
-		const Entry& entry = g_entries[i];
-
-		fprintf(file, "%llu\t%d\t%d\t%d\t%d\t%d\t%s\t%s\t%d\t%d\n",
-			static_cast<unsigned long long>(entry.steamId), entry.encounters,
-			entry.lastCharaLeft, entry.lastCharaRight, entry.lastPing, entry.bestPing,
-			FieldOrEmptyMark(entry.lastSeen), FieldOrEmptyMark(entry.name), entry.wins, entry.losses);
-	}
-
-	fclose(file);
+	g_unwritten = OpponentLogText::Format(g_entries, g_count);
+	g_hasUnwritten = true;
 	g_dirty = false;
+	WriteUnwritten();
 }
 
 void OpponentLog::RecordGame(uint64_t steamId, bool won)

@@ -31,9 +31,11 @@ namespace GameOffsets
 
 	constexpr uintptr_t kCharaObjectType = 0xc;
 
+	constexpr uintptr_t kPlayerDataKeyBufferHead = 0x914;
 	constexpr uintptr_t kPlayerDataVectorBegin = 0x918;
 	constexpr uintptr_t kPlayerDataVectorEnd = 0x91c;
 	constexpr uintptr_t kPlayerDataVectorCapacity = 0x920;
+	constexpr uintptr_t kPlayerDataKeyBufferCount = 0x924;
 	constexpr uintptr_t kPlayerDataVectorStride = 0x20;
 
 	constexpr uintptr_t kPlayerDataBaseX = 0x64;
@@ -44,6 +46,7 @@ namespace GameOffsets
 	constexpr uintptr_t kPlayerDataSecondSpeedY = 0x13c;
 
 	constexpr uintptr_t kPlayerDataFacing = 0x644;
+	constexpr uintptr_t kPlayerDataFacingAlt = 0x646;
 
 	constexpr uintptr_t kScaleCommon = 0x569f4c;
 	constexpr uintptr_t kScaleX = 0x569f38;

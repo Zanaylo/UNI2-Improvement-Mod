@@ -20,6 +20,7 @@ private:
 	void DrawRestart();
 	void DrawCoverage(const GamePatches::Patch& patch);
 	void DrawEngine(const GamePatches::Patch* patch);
+	void DrawLegacyTable();
 	void DrawTable();
 	void DrawInstalledRow();
 	void DrawRow(int index);
