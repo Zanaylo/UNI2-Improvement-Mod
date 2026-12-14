@@ -21,6 +21,7 @@
 #include "Training/Meter/GrdWatch.h"
 #include "Training/Meter/StateRecorder.h"
 #include "Training/Dummy/PlayerControl.h"
+#include "Training/Combo/ComboRunner.h"
 #include "Training/StopTime.h"
 #include "Game/Engine/CodeSignatures.h"
 
@@ -214,6 +215,7 @@ void __fastcall HookedFrameUpdate(void* outputByte, void* unused)
 		g_steppedSinceLastPresent = true;
 	}
 
+	ComboRunner::BeforeTick();
 	PlayerControl::OnFrameUpdate();
 	KeyboardSeat::OnFrameUpdate();
 
@@ -223,6 +225,7 @@ void __fastcall HookedFrameUpdate(void* outputByte, void* unused)
 		RunGameUpdate(outputByte, unused);
 
 	SampleObservers();
+	ComboRunner::AfterTick();
 	Profiler::EndTickFrame();
 }
 

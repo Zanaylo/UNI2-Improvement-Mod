@@ -145,7 +145,7 @@ uni2.log("Meu Add-on carregado!")
 | **Config** | `uni2.config.get_string`, `get_int`, `set_string`, `set_int`, `command_line` |
 | **Arquivos** | `uni2.fs.read`, `write`, `exists`, `mkdir`, `addon_dir`, `mod_root`; `open_file(título, descrição, { "wav", "ogg" })` abre o seletor do Windows sem travar o jogo (devolve `false` se outro seletor já estiver aberto); `take_file()` devolve o caminho escolhido, `nil` enquanto o seletor está aberto e `false` quando ele foi cancelado ou não é seu |
 | **Memória** | `uni2.mem.rva`, `sig`, `read_i32`, `read_u32`, `read_u16`, `read_u8`, `write_i32`, `read_rva_i32`, `write_rva_i32` |
-| **Jogo & Sala** | `uni2.game.scene`, `scene_frames`, `in_match`, `is_training`, `is_online`, `is_spectating`, `local_side`, `character`, `character_name`, `claim_pad`, `enter_network`, `leave_training`, `can_join_room`, `join_room`, `room_create_*` |
+| **Jogo & Sala** | `uni2.game.scene`, `scene_frames`, `in_match`, `is_training`, `is_online`, `is_spectating`, `local_side`, `character`, `character_name`, `moves(personagem)` (`{ command, notation }` de cada golpe da tabela de frame data), `claim_pad`, `enter_network`, `leave_training`, `can_join_room`, `join_room`, `room_create_*` |
 | **Steam** | `uni2.steam.is_ready`, `own_id`, `lobby`, `lobby_owner`, `lobby_limit`, `launch_command_line`, `launch_query`, `set_rich_presence_note`, `auth_ticket()` devolve `ticket_hex, handle` (ou `nil` se a Steam não deu ticket) para o seu servidor validar em `ISteamUserAuth/AuthenticateUserTicket`; `cancel_auth_ticket(handle)` invalida o ticket quando ele não for mais usado (o IM cancela os que sobrarem ao descarregar o add-on). Use o ticket, nunca o `own_id`, para provar a um servidor quem é o jogador |
 | **Replays** | `uni2.replay.folder`, `can_play`, `is_loading_patch`, `refresh`, `save_record`, `describe_header`, `matchup_of`, `request_playback` |
 | **HTTP & JSON** | `uni2.http.request({ method, url, headers, body }, cb)` *(assíncrono em thread dedicada)*, `json_encode`, `json_decode` |
@@ -153,8 +153,9 @@ uni2.log("Meu Add-on carregado!")
 | **WebSocket** | `uni2.ws.connect(url, cb)` devolve um id (ou `nil, erro`); `cb` recebe `{ type = "open" }`, `{ type = "message", data }` e `{ type = "closed", code, reason }`. `uni2.ws.send(id, texto)`, `uni2.ws.close(id)` (depois do `close` não chega mais evento). Só `ws://` e `wss://`; o ping do servidor é respondido sozinho |
 | **RmlUi (telas em HTML/CSS)** | `uni2.rml.load(caminho)` devolve um id (caminho relativo à pasta do add-on) ou `nil, erro`; o `elemento` das funções abaixo é um id (`"nome"`) ou um seletor CSS (`"#rw-left .rw-name"`); `show(id, interativo?)`, `hide`, `is_visible`, `set_interactive(id, bool)`, `close`, `reload(id)` (relê o `.rml`/`.rcss` do disco); `on(id, elemento, evento, fn)` (`fn` recebe `{ type, target, value }`; elemento `""` = o documento); `set_text`, `set_rml`, `set_attribute`, `get_attribute`, `set_class(id, elemento, classe, ligada)`, `set_property`, `remove_property`, `get_value`, `set_value`; `load_font(caminho, família?, reserva?)`. A família `UNI2` já vem carregada. Interativo recebe mouse e teclado e mostra o cursor; o teclado só sai do jogo enquanto um campo de texto tem o foco. Exemplo real: o slide de pontos do add-on Rank Wars |
 | **Missões** | `uni2.missions.add(missão)` devolve `true` ou `nil, erro`; `remove(id)`, `clear()`, `cleared(id)`, `list()`. Veja [Missões no modo Missão do jogo](#missões-no-modo-missão-do-jogo-uni2missions) |
+| **Training (combos)** | `uni2.training.start(pedido)`, `stop`, `status`, `blocked`, `home_side`, `drain`, `drain_inputs`, `combo`, `player`. Veja [Combos no Training](#combos-no-training-uni2training) |
 | **Desenho Nativo** | `uni2.draw.fill`, `frame`, `text` |
-| **UI (ImGui)** | `uni2.ui.register_window`, `set_open`, `is_open`, `text`, `text_wrapped`, `text_muted`, `text_warn`, `text_good`, `button`, `small_button`, `checkbox`, `input_text`, `slider_int`, `collapsing_header`, `begin_tab_bar`/`end_tab_bar`, `begin_tab_item(label, selecionar)`/`end_tab_item`, `begin_child_card`, `end_child_card`, `set_tooltip`, `set_clipboard`, `image`, `draw_image`, `draw_*` |
+| **UI (ImGui)** | `uni2.ui.register_window`, `set_open`, `is_open`, `text`, `text_wrapped`, `text_muted`, `text_warn`, `text_good`, `button`, `small_button`, `checkbox`, `input_text`, `slider_int`, `collapsing_header`, `begin_tab_bar`/`end_tab_bar`, `begin_tab_item(label, selecionar)`/`end_tab_item`, `begin_child_card`, `end_child_card`, `set_tooltip`, `set_clipboard`, `image`, `draw_image`, `draw_*`; `set_modal(bool)` tira teclado e controles do jogo enquanto uma tela cheia do add-on está aberta (o IM devolve ao descarregar o add-on); `is_key_down(vk)` lê uma tecla só com a janela do jogo em foco |
 
 > **Referência real completa**: veja o projeto standalone do Rank Wars em [https://github.com/Zanaylo/UNI2-Rank-Wars-Addon](https://github.com/Zanaylo/UNI2-Rank-Wars-Addon).
 
@@ -174,6 +175,7 @@ local ok, err = uni2.missions.add({
     gauge = "IW",                   -- opcional
     category = "IW loops",          -- opcional, até 64 bytes
     category_explanation = "Loops com IW.",  -- opcional, até 256 bytes
+    overrides = { startpos = 12, startdistance = 300 },  -- opcional
     demo = "demo/tk_loop_01mvp.dat" -- obrigatório, relativo à pasta do add-on
 })
 if not ok then uni2.warn(err) end
@@ -185,9 +187,34 @@ if not ok then uni2.warn(err) end
 - **`gauge`**: `EX`, `IW`, `IWE`, `CVO`, `DCVO`, `CS`, `EXCS`, iguais aos das missões do jogo. Sem o campo, a barra começa vazia.
 - **`category`**: o nome da linha do menu onde a missão aparece. Missões com o mesmo nome ficam juntas, mesmo vindo de add-ons diferentes. Sem o campo, a missão vai para **Missões de add-on**. Cada personagem aceita até 8 categorias de add-on; a 9ª é recusada pelo `add`.
 - **`category_explanation`**: o texto de ajuda da categoria, mostrado embaixo quando ela é escolhida. Vale o primeiro preenchido entre as missões da categoria; sem nenhum, aparece o texto padrão.
+- **`overrides`**: campos da tabela da missão escritos depois do `GetSkillCheckTable` (`grpdat\tutorial\_define.txt`), para o que `position` e `gauge` não cobrem: `startpos` (0 meio, 12 canto, 13 de costas para o canto), `startdistance`, `grdtype`, `exstype`, `hptype`. Outros nomes são ignorados.
 - **`demo`**: a demonstração da missão, no formato `mvp.dat` das missões do jogo. Sem ela o jogo volta ao menu com erro, então o `add` exige o arquivo.
 - **Progresso**: a conclusão fica em `UNI2-IM\MissionProgress.txt`, nunca no save do jogo. As conquistas e a contagem de missões do jogo continuam iguais. `cleared(id)` diz se o jogador já concluiu a missão.
 - `add` com um `id` que já existe substitui a missão. `remove(id)` tira uma, `clear()` tira todas as do add-on, `list()` devolve `{ id, character, title, category, cleared }` de cada uma. As missões somem quando o add-on é descarregado.
+
+### Combos no Training (`uni2.training`)
+
+Executa um combo no lado do jogador do Training, frame a frame, a partir de uma posição, e diz quais golpes saíram e se o combo fechou. É o que o add-on IW Mission usa para validar, demonstrar e gravar combos. Só funciona no Training, offline e fora de replay: `blocked()` devolve `nil` ou o motivo (`unsupported_build`, `online`, `replay`, `not_training`).
+
+```lua
+local ok, err = uni2.training.start({
+    position = "corner",     -- center, corner, corner_back (opcional; sem ele, ninguém é movido)
+    distance = 15360,        -- distância entre os dois em X (opcional)
+    home_left = true,        -- o jogador começa na esquerda
+    home_grd = 30000,        -- GRD do jogador (blocos * 10000), -1 deixa como está
+    steps = {                -- um passo por golpe; cada frame é alavanca * 16 + botões (A=1 B=2 C=4 D=8)
+        { kind = "move", frames = { 2 * 16 + 4 } },                -- 2C
+        { kind = "move", frames = { 32, 48, 96 + 2 }, delay = 2 }, -- 236B, 2 frames depois de livre
+    },
+})
+```
+
+- Cada passo espera o primeiro frame em que o jogo aceita o input (livre ou numa janela de cancel), mais `delay`. `kind` também pode ser `hold`, `release` ou `idle`. `hold` e `hold_frames` mantêm botões apertados depois do golpe, e `lead` com `gap` antecipa o input.
+- Sem `steps`, `tape` toca o input gravado como ele foi, frame a frame, e `expect_hits` diz quantos hits ele precisa alcançar. `exact = { home_x, dummy_x, home_grd, dummy_grd }` põe os dois exatamente onde a gravação começou.
+- `reset` (padrão `true`) reseta a posição antes. `recovery` (padrão `true`) faz o boneco sair do combo assim que puder. `play = false` só posiciona.
+- `status()` devolve `phase`, `verified`, `dropped`, `reason`, `reason_step`, `hits`, `max_hits`, `damage` e `steps` (`fed`, `started`, `command`, `gap` de cada passo).
+- `drain(lado)` devolve os golpes que o lado começou (`command`, `tick`, `hits`, `free_tick`, `air`). `drain_inputs(lado)` devolve cada mudança de alavanca e botões (`tick`, `lever`, `buttons`, `abs`). Juntos servem para gravar o que o jogador fez.
+- `player(lado)` devolve `x`, `y`, `facing`, `command`, `pattern`, `base_x`, `grd`. `combo()` devolve `active`, `hits`, `damage`. `home_side()` diz qual lado é o do jogador.
 
 ---
 

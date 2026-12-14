@@ -117,7 +117,7 @@ typedef int(__fastcall* SerializeActiveObjectTableFn)(void* table, void* unused,
 typedef int(__fastcall* SerializeEffectListFn)(void* list, void* unused, uint8_t* buffer, uint8_t* seen);
 typedef int(__fastcall* SerializeHitRecordFn)(uint8_t* buffer, void* entry);
 typedef int(__fastcall* SerializeTrackedSlotDataFn)(void* slotData, void* unused, uint8_t* buffer);
-typedef int(__cdecl* DeserializeHudOverlayFn)(uint8_t* buffer);
+typedef int(__stdcall* DeserializeHudOverlayFn)(uint8_t* buffer);
 typedef int(__fastcall* DeserializePaniManagerFn)(void* manager, void* unused, uint8_t* buffer);
 typedef int(__fastcall* DeserializePaniAnimeFn)(void* anime, void* unused, uint8_t* buffer, uint8_t flag);
 
@@ -813,7 +813,7 @@ uint32_t ReadPaniManagerLiveOwner(const void* mgr)
 	}
 }
 
-int __cdecl HookedDeserializeHudOverlay(uint8_t* buffer)
+int __stdcall HookedDeserializeHudOverlay(uint8_t* buffer)
 {
 	if (buffer != nullptr)
 	{

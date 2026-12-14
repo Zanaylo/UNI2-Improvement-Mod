@@ -17,6 +17,7 @@
 #include "Training/FrameStepper.h"
 #include "Training/Meter/MeterTrace.h"
 #include "Training/Meter/SuperFlash.h"
+#include "Training/Combo/ComboRunner.h"
 
 #include <cstdio>
 #include <cstring>
@@ -904,6 +905,9 @@ bool DelayWanted(FrameMeter::PauseSource source)
 
 void ArmedPause(FrameMeter::PauseSource source)
 {
+	if (ComboRunner::IsBusy())
+		return;
+
 	FrameStepper::SetPausedAutomatically(DelayWanted(source) ? g_autoPause.resumeDelayFrames : 0);
 }
 
@@ -1517,7 +1521,8 @@ bool HasActiveAutoPause()
 bool NeedsSampling()
 {
 	return FrameMeterHud::IsVisible() || g_diagEnabled || FrameStepper::IsPaused() ||
-		HasActiveAutoPause() || WindowManager::GetInstance().IsOverlayActive();
+		HasActiveAutoPause() || WindowManager::GetInstance().IsOverlayActive() ||
+		ComboRunner::IsBusy();
 }
 
 }

@@ -92,6 +92,22 @@ std::string Categories(const std::vector<MissionScript::Entry>& entries)
 	return out + "]";
 }
 
+std::string Overrides(const std::vector<MissionScript::Entry>& entries, const std::string& newline)
+{
+	std::string out;
+
+	for (size_t i = 0; i < entries.size(); ++i)
+	{
+		for (const auto& item : entries[i].overrides)
+		{
+			out += "Table.list[imNativeCount + " + std::to_string(i) + "]." + item.first + " = " +
+				std::to_string(item.second) + ";" + newline;
+		}
+	}
+
+	return out;
+}
+
 std::string MenuText(const std::vector<MissionScript::Menu>& menus, const std::string& newline)
 {
 	std::string out;
@@ -115,6 +131,7 @@ std::string Trailer(const std::vector<MissionScript::Entry>& entries, const std:
 		+ "{" + newline
 		+ "\tTable.list[i].category = imCategories[i - imNativeCount];" + newline
 		+ "}" + newline
+		+ Overrides(entries, newline)
 		+ MenuText(menus, newline);
 }
 

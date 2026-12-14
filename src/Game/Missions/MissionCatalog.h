@@ -1,6 +1,7 @@
 #pragma once
 
 #include <string>
+#include <utility>
 #include <vector>
 
 class SkillWords;
@@ -19,6 +20,9 @@ struct MissionSpec
 	std::string demo;
 	std::string category;
 	std::string categoryExplanation;
+	// startpos, startdistance, grdtype, exstype, hptype of the game's mission table, set after
+	// GetSkillCheckTable (grpdat/tutorial/_define.txt). uni2.missions.add only takes those keys.
+	std::vector<std::pair<std::string, int>> overrides;
 };
 
 class MissionCatalog
