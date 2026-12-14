@@ -446,6 +446,16 @@ bool LooksLikeData(const std::string& folder)
 	return FolderExists(Combine(folder, "chr000")) || FolderExists(Combine(folder, "_csel"));
 }
 
+BalanceRules::Ruleset DetectLegacyRuleset(const std::string& source)
+{
+	if (!FileExists(Combine(source, "script\\btl_LegacyCompat_Init.txt")))
+		return BalanceRules::Ruleset::Uni2;
+
+	return FolderExists(Combine(source, "data\\chr016"))
+		? BalanceRules::Ruleset::Clr
+		: BalanceRules::Ruleset::Uniel;
+}
+
 void LoadPatch(int index)
 {
 	const std::string section = SectionFor(index);
@@ -463,10 +473,16 @@ void LoadPatch(int index)
 	patch->released = ParseDate(ReadText(section, "Released", "2000-01-01"));
 	patch->version = ReadNumber(section, "Version");
 	patch->ruleset = BalanceRules::ParseRuleset(ReadText(section, "Ruleset", "uni2").c_str());
+
+	if (patch->ruleset == BalanceRules::Ruleset::Uni2)
+		patch->ruleset = DetectLegacyRuleset(patch->source);
+
 	patch->isolated = ReadNumber(section, "Isolated") != 0 ||
 		patch->ruleset != BalanceRules::Ruleset::Uni2;
 
-	if (patch->version == 0 && patch->ruleset == BalanceRules::Ruleset::Uni2)
+	if (patch->ruleset != BalanceRules::Ruleset::Uni2)
+		patch->version = 0;
+	else if (patch->version == 0)
 		patch->version = PatchLibrary::VersionOf(patch->name);
 
 	Probe(*patch);
@@ -568,9 +584,9 @@ std::unique_ptr<PatchLibrary::Patch> PatchLibrary::Prepare(const std::string& fo
 	patch->name = name;
 	patch->source = folder;
 	patch->prefix = Combine(Root(), id);
-	patch->version = VersionOf(name);
-	patch->ruleset = BalanceRules::Ruleset::Uni2;
-	patch->isolated = false;
+	patch->ruleset = DetectLegacyRuleset(folder);
+	patch->isolated = patch->ruleset != BalanceRules::Ruleset::Uni2;
+	patch->version = patch->ruleset == BalanceRules::Ruleset::Uni2 ? VersionOf(name) : 0;
 	GetSystemTime(&patch->released);
 
 	Probe(*patch);
@@ -637,7 +653,10 @@ bool PatchLibrary::Add(const std::string& folder, const std::string& name, char*
 
 	SYSTEMTIME none = {};
 
-	if (!Adopt(std::move(patch), std::string(), none, status, statusSize))
+	const BalanceRules::Ruleset ruleset = patch->ruleset;
+	const bool isolated = patch->isolated;
+
+	if (!Adopt(std::move(patch), std::string(), none, status, statusSize, ruleset, isolated))
 		return false;
 
 	Save();

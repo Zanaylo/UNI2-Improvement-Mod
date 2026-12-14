@@ -35,7 +35,7 @@ struct Decision
 	const char* why;
 };
 
-Decision ForSession(int home, const char* pick, bool playerMatch)
+Decision ForSession(int wanted, const char* pick, bool playerMatch)
 {
 	switch (ModHandshake::GetPeerState())
 	{
@@ -47,10 +47,10 @@ Decision ForSession(int home, const char* pick, bool playerMatch)
 		if (!playerMatch)
 			return { kInstalled, "not a player match" };
 
-		if (strcmp(ModHandshake::PeerWanted(), pick) != 0)
+		if (_stricmp(ModHandshake::PeerWanted(), pick) != 0)
 			return { kInstalled, "the opponent picked another patch" };
 
-		return { home, "the opponent picked the same patch" };
+		return { wanted, "the opponent picked the same patch" };
 	default:
 		return { kUndecided, "" };
 	}
@@ -58,17 +58,17 @@ Decision ForSession(int home, const char* pick, bool playerMatch)
 
 Decision Decide()
 {
-	const int home = GamePatches::HomeIndex();
+	const int wanted = GamePatches::ChosenIndex();
 
-	if (home < 0)
+	if (wanted < 0)
 		return { kInstalled, "no patch picked" };
 
 	const bool playerMatch = MatchKind::Classify() == MatchKind::Kind_PlayerMatch;
 
 	char pick[ModHandshake::kDataIdBytes] = {};
-	ModHandshake::DescribeData(home, pick, sizeof(pick));
+	ModHandshake::DescribeData(wanted, pick, sizeof(pick));
 
-	const Decision session = ForSession(home, pick, playerMatch);
+	const Decision session = ForSession(wanted, pick, playerMatch);
 
 	if (session.target != kUndecided || ModHandshake::GetPeerState() == ModHandshake::Peer_Waiting)
 		return session;
@@ -79,7 +79,7 @@ Decision Decide()
 	if (!ModPresence::RoomAgrees(pick))
 		return { kInstalled, "not everyone in the room has the mod with the same patch" };
 
-	return { home, "everyone in the room picked the same patch" };
+	return { wanted, "everyone in the room picked the same patch" };
 }
 
 void WarnInMatch(const Decision& decision)
@@ -95,8 +95,21 @@ void WarnInMatch(const Decision& decision)
 
 void Apply(const Decision& decision)
 {
-	if (decision.target == kUndecided || decision.target == GamePatches::BootIndex())
+	if (decision.target == kUndecided)
+	{
+		if (decision.why[0] != '\0')
+			sprintf_s(g_status, "%s", decision.why);
+
 		return;
+	}
+
+	if (decision.target == GamePatches::BootIndex())
+	{
+		if (decision.why[0] != '\0')
+			sprintf_s(g_status, "%s", decision.why);
+
+		return;
+	}
 
 	if (GameState::IsInMatch())
 	{
@@ -147,6 +160,7 @@ void OnlinePatch::Update()
 	if (GamePatches::HomeIndex() < 0 && GamePatches::BootIndex() < 0 &&
 		GamePatches::ChosenIndex() < 0)
 	{
+		strncpy_s(g_status, OnlineContext::IsActive() ? "no patch picked" : "offline", _TRUNCATE);
 		return;
 	}
 

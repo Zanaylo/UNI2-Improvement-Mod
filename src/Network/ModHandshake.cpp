@@ -71,7 +71,7 @@ void UpdateStatus()
 
 bool LocalChanged()
 {
-	return GamePatches::HomeIndex() != g_sentChosen || GamePatches::BootIndex() != g_sentBoot;
+	return GamePatches::ChosenIndex() != g_sentChosen || GamePatches::BootIndex() != g_sentBoot;
 }
 
 void QueueHello(uint8_t flags)
@@ -83,7 +83,7 @@ void QueueHello(uint8_t flags)
 	hello.flags = flags;
 	strncpy_s(hello.modVersion, UNI2_IM_VERSION, _TRUNCATE);
 
-	const int chosen = GamePatches::HomeIndex();
+	const int chosen = GamePatches::ChosenIndex();
 	const int boot = GamePatches::BootIndex();
 
 	ModHandshake::DescribeData(chosen, hello.wanted, sizeof(hello.wanted));
@@ -250,6 +250,12 @@ void ModHandshake::DescribeData(int patchIndex, char* out, int size)
 		return;
 	}
 
+	if (patch->ruleset != BalanceRules::Ruleset::Uni2)
+	{
+		strncpy_s(out, size, BalanceRules::RulesetName(patch->ruleset), _TRUNCATE);
+		return;
+	}
+
 	if (patch->version > 0)
 	{
 		sprintf_s(out, size, "v%d", patch->version);
@@ -261,7 +267,7 @@ void ModHandshake::DescribeData(int patchIndex, char* out, int size)
 
 int ModHandshake::IndexOfData(const char* id)
 {
-	if (id == nullptr || strcmp(id, kInstalled) == 0)
+	if (id == nullptr || _stricmp(id, kInstalled) == 0)
 		return -1;
 
 	char described[kDataIdBytes] = {};
@@ -270,7 +276,7 @@ int ModHandshake::IndexOfData(const char* id)
 	{
 		DescribeData(i, described, sizeof(described));
 
-		if (strcmp(described, id) == 0)
+		if (_stricmp(described, id) == 0)
 			return i;
 	}
 

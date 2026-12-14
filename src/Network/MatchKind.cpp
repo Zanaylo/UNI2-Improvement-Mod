@@ -30,7 +30,17 @@ void Store(uint64_t lobby, MatchKind::Kind kind)
 
 void MatchKind::Tick(const NetLink::Snapshot& snapshot)
 {
-	if (snapshot.lobby == 0 || snapshot.lobby == g_lobby)
+	if (snapshot.lobby == 0)
+	{
+		if (g_lobby != 0)
+			Store(0, Kind_None);
+
+		g_asked = 0;
+		g_askedAt = 0;
+		return;
+	}
+
+	if (snapshot.lobby == g_lobby && g_kind == Kind_PlayerMatch)
 		return;
 
 	const DWORD now = GetTickCount();
@@ -47,7 +57,14 @@ void MatchKind::Tick(const NetLink::Snapshot& snapshot)
 	if (blob[0] == 0 && type[0] == 0)
 		return;
 
-	const Kind kind = blob[0] != 0 ? Kind_PlayerMatch : Kind_Other;
+	// Room creation writes RoomType and CustomData2 in separate calls; checking both avoids
+	// locking the host into Kind_Other when polling lands between the two writes.
+	const bool playerMatch = _stricmp(type, "PLAYER_MATCH") == 0 || blob[0] != 0;
+	const Kind kind = playerMatch ? Kind_PlayerMatch : Kind_Other;
+
+	if (snapshot.lobby == g_lobby && kind == g_kind)
+		return;
+
 	const size_t blobLength = strlen(blob);
 
 	NetLog::Write("match kind: lobby %llu, room type '%s', CustomData2 %u chars, %s",

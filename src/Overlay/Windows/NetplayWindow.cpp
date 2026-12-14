@@ -663,9 +663,15 @@ void NetplayWindow::DrawRoomTab()
 				continue;
 
 			const std::string name = SteamNames::Resolve(member.id);
+			const bool hasCustomPick = member.hasMod && member.pick[0] != '\0' &&
+				_stricmp(member.pick, ModHandshake::kInstalled) != 0;
 
-			if (member.hasMod && member.hasGekko)
+			if (member.hasMod && member.hasGekko && hasCustomPick)
+				UiText::Good("  %s (%s + GekkoNet, patch %s)", name.c_str(), member.version, member.pick);
+			else if (member.hasMod && member.hasGekko)
 				UiText::Good("  %s (%s + GekkoNet)", name.c_str(), member.version);
+			else if (member.hasMod && hasCustomPick)
+				UiText::Good("  %s (%s, patch %s)", name.c_str(), member.version, member.pick);
 			else if (member.hasMod)
 				UiText::Good("  %s (%s)", name.c_str(), member.version);
 			else if (member.hasGekko)

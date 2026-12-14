@@ -34,6 +34,7 @@ constexpr int kPickEveryFrames = 30;
 
 bool g_initialized = false;
 int g_frame = 0;
+int g_lastPublishedPick = -2;
 
 bool PeerVerified(uint64_t id)
 {
@@ -58,13 +59,17 @@ void WriteHeader()
 		g_settings.supersample, g_settings.potatoMode, g_settings.smoothCharacters);
 }
 
-void PublishPick()
+void PublishPick(bool force)
 {
-	if (++g_frame % kPickEveryFrames != 0)
+	const int wanted = GamePatches::ChosenIndex();
+
+	if (!force && wanted == g_lastPublishedPick && ++g_frame % kPickEveryFrames != 0)
 		return;
 
+	g_lastPublishedPick = wanted;
+
 	char pick[ModHandshake::kDataIdBytes] = {};
-	ModHandshake::DescribeData(GamePatches::HomeIndex(), pick, sizeof(pick));
+	ModHandshake::DescribeData(wanted, pick, sizeof(pick));
 	ModPresence::SetPick(pick);
 }
 
@@ -91,7 +96,7 @@ bool NetplayTick::Initialize()
 	RoomWatch::Initialize();
 	GgpoLogCapture::SetEnabled(g_modVals.netLogGgpo);
 
-	PublishPick();
+	PublishPick(true);
 	NetWorker::Start();
 
 	g_initialized = true;
@@ -111,7 +116,7 @@ void NetplayTick::Update()
 	if (!SteamWatch::IsRegistered() && NetLink::Current().presentSeen && SteamInterfaces::Initialize())
 		SteamWatch::Register();
 
-	PublishPick();
+	PublishPick(false);
 	ModHandshake::Update();
 	MatchConnectSpeed::OnFrame();
 	Spectate::Update();

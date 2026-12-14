@@ -11,6 +11,8 @@ namespace PaletteChoice
 	const char* Remembered(int chara);
 	void Remember(int chara, const char* file);
 	void Forget(int chara);
+	void RememberFor(int player, int chara, const char* file);
+	void ForgetFor(int player, int chara);
 
 	bool Apply(int player, int chara, const char* file);
 

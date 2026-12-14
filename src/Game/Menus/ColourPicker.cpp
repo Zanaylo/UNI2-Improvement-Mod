@@ -128,17 +128,17 @@ void Settle(Choice& choice, int extended)
 
 int RememberedExtended(int side, int chara)
 {
-	const int remembered = ColourSlots::ExtendedOf(chara, ColourSlotMemory::Recall(side, chara));
+	if (GameState::IsNetworkSelection())
+	{
+		NetworkPick::Pick pick = {};
 
-	if (remembered != ColourSlotStep::kNoExtended || !GameState::IsNetworkSelection())
-		return remembered;
+		if (!NetworkPick::Recall(pick) || pick.chara != chara)
+			return ColourSlotStep::kNoExtended;
 
-	NetworkPick::Pick pick = {};
+		return ColourSlots::ExtendedOf(chara, pick.file);
+	}
 
-	if (!NetworkPick::Recall(pick) || pick.chara != chara)
-		return ColourSlotStep::kNoExtended;
-
-	return ColourSlots::ExtendedOf(chara, pick.file);
+	return ColourSlots::ExtendedOf(chara, ColourSlotMemory::Recall(side, chara));
 }
 
 int LandOn(int side, PickerInput* input, const int* colours, int count, int target, int delta)
@@ -214,10 +214,11 @@ void RememberPick(int side)
 	const char* const file = PickedFile(side);
 	const int chara = *SideField(side, GameOffsets::kCharaSelectSideChara);
 
-	ColourSlotMemory::Remember(side, chara, file);
-
 	if (!GameState::IsNetworkSelection())
+	{
+		ColourSlotMemory::Remember(side, chara, file);
 		return;
+	}
 
 	const int colour = *SideField(side, GameOffsets::kCharaSelectSideColour);
 

@@ -28,6 +28,7 @@ uint64_t g_self = 0;
 
 char g_pick[ModHandshake::kDataIdBytes] = "";
 char g_publishedPick[ModHandshake::kDataIdBytes] = "";
+char g_attemptedPick[ModHandshake::kDataIdBytes] = "";
 bool g_published = false;
 DWORD g_lastAttempt = 0;
 DWORD g_lastScan = 0;
@@ -43,6 +44,7 @@ void Forget(uint64_t lobby)
 
 	g_published = false;
 	g_publishedPick[0] = 0;
+	g_attemptedPick[0] = 0;
 	g_lastAttempt = 0;
 	g_lastScan = 0;
 }
@@ -58,10 +60,11 @@ void Publish(uint64_t lobby, DWORD now)
 	if (g_published && strcmp(pick, g_publishedPick) == 0)
 		return;
 
-	if (g_lastAttempt != 0 && now - g_lastAttempt < kRetryMs)
+	if (g_lastAttempt != 0 && strcmp(pick, g_attemptedPick) == 0 && now - g_lastAttempt < kRetryMs)
 		return;
 
 	g_lastAttempt = now;
+	strncpy_s(g_attemptedPick, pick, _TRUNCATE);
 
 	if (!SteamInterfaces::SetLobbyMemberData(lobby, kMemberKey, UNI2_IM_VERSION) ||
 		!SteamInterfaces::SetLobbyMemberData(lobby, kPickKey, pick))
@@ -117,7 +120,18 @@ void Scan(uint64_t lobby, DWORD now)
 		++modded;
 	}
 
+	bool picksChanged = size != g_roomSize;
+
 	AcquireSRWLockExclusive(&g_lock);
+	for (int i = 0; i < size && !picksChanged; ++i)
+	{
+		if (g_members[i].id != g_scan[i].id || g_members[i].hasMod != g_scan[i].hasMod ||
+			strcmp(g_members[i].pick, g_scan[i].pick) != 0)
+		{
+			picksChanged = true;
+		}
+	}
+
 	const bool changed = modded != g_modCount || gekko != g_gekkoCount || size != g_roomSize;
 	memcpy(g_members, g_scan, sizeof(g_members));
 	g_roomSize = size;
@@ -128,6 +142,19 @@ void Scan(uint64_t lobby, DWORD now)
 	if (changed)
 		NetLog::Write("presence: %d of %d in lobby %llu run the mod (%d with GekkoNet)", modded, size,
 			static_cast<unsigned long long>(lobby), gekko);
+
+	if (picksChanged && modded > 0)
+	{
+		for (int i = 0; i < size; ++i)
+		{
+			if (!g_scan[i].hasMod)
+				continue;
+
+			NetLog::Write("presence: member %llu pick '%s'",
+				static_cast<unsigned long long>(g_scan[i].id),
+				g_scan[i].pick[0] != '\0' ? g_scan[i].pick : "(none)");
+		}
+	}
 }
 
 }
@@ -242,23 +269,31 @@ bool ModPresence::PeerHasGekko(uint64_t id)
 
 bool ModPresence::RoomAgrees(const char* pick)
 {
-	if (pick == nullptr)
+	if (pick == nullptr || pick[0] == '\0')
 		return false;
 
 	AcquireSRWLockShared(&g_lock);
 
+	int others = 0;
 	bool agrees = g_roomSize >= 2;
 
 	for (int i = 0; i < g_roomSize && agrees; ++i)
 	{
 		const Member& member = g_members[i];
 
-		if (member.id == 0 || member.id == g_self)
+		if (member.id == 0)
+		{
+			agrees = false;
+			break;
+		}
+
+		if (member.id == g_self)
 			continue;
 
-		agrees = member.hasMod && strcmp(member.pick, pick) == 0;
+		++others;
+		agrees = member.hasMod && _stricmp(member.pick, pick) == 0;
 	}
 
 	ReleaseSRWLockShared(&g_lock);
-	return agrees;
+	return agrees && others > 0;
 }

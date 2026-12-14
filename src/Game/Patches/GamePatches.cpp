@@ -149,7 +149,8 @@ void GuardOnline()
 	if (!here)
 		return;
 
-	const GamePatches::Patch* const patch = PatchLibrary::Get(PatchLibrary::IndexOfId(g_homeId.c_str()));
+	const int wanted = g_chosen >= 0 ? g_chosen : PatchLibrary::IndexOfId(g_homeId.c_str());
+	const GamePatches::Patch* const patch = PatchLibrary::Get(wanted);
 
 	if (patch == nullptr)
 		return;

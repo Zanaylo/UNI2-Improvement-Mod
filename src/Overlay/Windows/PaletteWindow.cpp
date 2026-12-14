@@ -631,8 +631,7 @@ void PaletteWindow::DrawPicker(int player)
 		EffectPaint::Clear(player);
 		ForgetPartTints(player);
 
-		PaletteChoice::Forget(m_chara[player]);
-		PaletteChoice::NoteBare(player);
+		PaletteChoice::ForgetFor(player, m_chara[player]);
 
 		m_applied[player] = false;
 		m_chosen[player] = -1;
@@ -1075,8 +1074,7 @@ void PaletteWindow::Bare(int player)
 	EffectPaint::Clear(player);
 	ForgetPartTints(player);
 
-	PaletteChoice::Forget(m_chara[player]);
-	PaletteChoice::NoteBare(player);
+	PaletteChoice::ForgetFor(player, m_chara[player]);
 
 	m_applied[player] = false;
 	m_chosen[player] = -1;
@@ -1116,8 +1114,7 @@ bool PaletteWindow::Save(int player)
 	else
 		DeleteFileA(companion.c_str());
 
-	PaletteChoice::Remember(m_chara[player], file.c_str());
-	PaletteChoice::NoteWorn(player, file.c_str());
+	PaletteChoice::RememberFor(player, m_chara[player], file.c_str());
 
 	m_applied[player] = true;
 	return true;
@@ -1176,8 +1173,7 @@ bool PaletteWindow::Load(int player, const char* name)
 
 	ApplyImportedColours(player, colours, hasEffects ? effects : nullptr);
 
-	PaletteChoice::Remember(m_chara[player], name);
-	PaletteChoice::NoteWorn(player, name);
+	PaletteChoice::RememberFor(player, m_chara[player], name);
 
 	strncpy_s(m_name[player], info.name[0] != '\0' ? info.name : name, _TRUNCATE);
 	StripExtension(m_name[player]);

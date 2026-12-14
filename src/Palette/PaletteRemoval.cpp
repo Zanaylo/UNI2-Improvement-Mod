@@ -2,6 +2,7 @@
 
 #include "Core/FileSystem.h"
 #include "Core/logger.h"
+#include "Palette/ColourSlotMemory.h"
 #include "Palette/ColourSlots.h"
 #include "Palette/PaletteChoice.h"
 #include "Palette/PaletteFile.h"
@@ -41,6 +42,12 @@ bool PaletteRemoval::Remove(int chara, const std::string& file)
 
 	if (_stricmp(PaletteChoice::Remembered(chara), file.c_str()) == 0)
 		PaletteChoice::Forget(chara);
+
+	for (int side = 0; side < ColourSlotMemory::kSides; ++side)
+	{
+		if (_stricmp(ColourSlotMemory::Recall(side, chara), file.c_str()) == 0)
+			ColourSlotMemory::Remember(side, chara, "");
+	}
 
 	PaletteLibrary::Rescan(chara);
 

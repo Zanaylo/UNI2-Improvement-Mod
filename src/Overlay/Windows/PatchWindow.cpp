@@ -4,6 +4,8 @@
 #include "Game/Patches/GamePatches.h"
 #include "Game/Battle/GameRestart.h"
 #include "Game/Engine/SceneWatch.h"
+#include "Network/OnlineContext.h"
+#include "Network/OnlinePatch.h"
 #include "Overlay/Widgets/UiScale.h"
 #include "Overlay/Widgets/UiText.h"
 #include "Core/Text/Language.h"
@@ -106,7 +108,19 @@ void PatchWindow::DrawRestart()
 	const bool replayNeedsReload = replay >= 0 && !GamePatches::TablesAgreeWith(replay);
 	const int wanted = chosen != boot ? chosen : (replayNeedsReload ? replay : boot);
 
-	if (wanted != boot)
+	const bool online = OnlineContext::IsActive();
+
+	if (online && chosen >= 0)
+	{
+		const char* const name = NameOf(GamePatches::Get(chosen));
+
+		if (boot == chosen)
+			UiText::Good("Online: %s is active (%s).", name, OnlinePatch::GetStatusText());
+		else
+			UiText::Warn("Online: %s is picked, waiting on the installed game (%s).", name,
+				OnlinePatch::GetStatusText());
+	}
+	else if (wanted != boot)
 	{
 		const GamePatches::Patch* const target = GamePatches::Get(wanted);
 
@@ -115,13 +129,13 @@ void PatchWindow::DrawRestart()
 		else
 			UiText::Warn("%s is picked but not loaded.", NameOf(target));
 
-		UiText::Muted("A patch only loads when the game restarts.");
+		UiText::Muted("Offline modes outside Training load a patch when the game restarts.");
 	}
 
-	if (chosen != boot)
+	if (chosen != boot && !online)
 	{
-		UiText::Muted("Offline Training doesn't need a restart. Entering it switches the battle data "
-			"to %s, and leaving it switches back.", NameOf(GamePatches::Get(chosen)));
+		UiText::Muted("Offline Training and matching Player Match rooms don't need a restart. "
+			"Battle data switches to %s automatically.", NameOf(GamePatches::Get(chosen)));
 	}
 
 	char label[96] = {};
@@ -143,11 +157,11 @@ void PatchWindow::DrawRestart()
 	if (GameRestart::StatusText()[0] != '\0')
 		UiText::Muted("%s", GameRestart::StatusText());
 
-	if (GamePatches::HomeIndex() >= 0)
+	if (chosen >= 0 && !online)
 	{
-		UiText::Warn("Online: %s is only used in player matches where the other player has the mod "
-			"and the same patch. Ranked, casual and everyone else get the installed game, "
-			"switched before the match starts.", NameOf(GamePatches::Get(GamePatches::HomeIndex())));
+		UiText::Warn("Online: %s is only used in player matches where everyone in the room has the "
+			"mod and the same patch. Ranked, casual and everyone else get the installed game, "
+			"switched before the match starts.", NameOf(GamePatches::Get(chosen)));
 	}
 
 	bool automatic = GamePatches::IsAuto();

@@ -9,6 +9,7 @@
 #include "Game/Engine/MemoryMap.h"
 #include "Game/Engine/SceneWatch.h"
 #include "Game/Menus/ColourPicker.h"
+#include "Palette/ColourSlotMemory.h"
 #include "Palette/ColourSlots.h"
 #include "Palette/EffectPaint.h"
 #include "Palette/MatchStartRule.h"
@@ -20,6 +21,7 @@
 #include "Palette/PaletteManager.h"
 #include "Palette/PaletteMemory.h"
 #include "Palette/PalettePaint.h"
+#include "Training/QuickTraining.h"
 
 #include <Windows.h>
 
@@ -78,6 +80,30 @@ void PaletteChoice::Forget(int chara)
 	Settings::SaveString(kSection, PaletteManager::GetCharaName(chara), "");
 }
 
+void PaletteChoice::RememberFor(int player, int chara, const char* file)
+{
+	Remember(chara, file);
+	NoteWorn(player, file);
+
+	if (PaletteControl::IsOnline() || player < 0 || player >= kPlayers || chara < 0)
+		return;
+
+	ColourSlotMemory::Remember(player, chara, file);
+	ColourPicker::Choose(player, chara, ColourSlots::ExtendedOf(chara, file));
+}
+
+void PaletteChoice::ForgetFor(int player, int chara)
+{
+	Forget(chara);
+	NoteBare(player);
+
+	if (PaletteControl::IsOnline() || player < 0 || player >= kPlayers || chara < 0)
+		return;
+
+	ColourSlotMemory::Remember(player, chara, "");
+	ColourPicker::Choose(player, chara, ColourSlots::kNoExtended);
+}
+
 bool PaletteChoice::Apply(int player, int chara, const char* file)
 {
 	if (player < 0 || player >= kPlayers || chara < 0 || file == nullptr || file[0] == '\0')
@@ -116,7 +142,7 @@ bool PaletteChoice::Wear(int player, const char* file)
 	if (!Apply(player, chara, file))
 		return false;
 
-	Remember(chara, file);
+	RememberFor(player, chara, file);
 
 	g_players[player].chara = chara;
 	g_players[player].tried = true;
@@ -133,8 +159,7 @@ void PaletteChoice::Bare(int player)
 	PalettePaint::Clear(player);
 	EffectPaint::Clear(player);
 
-	Forget(PaletteMemory::GetCharaNumber(player));
-	NoteBare(player);
+	ForgetFor(player, PaletteMemory::GetCharaNumber(player));
 
 	g_players[player].tried = true;
 	++g_players[player].generation;
@@ -243,7 +268,20 @@ std::string SlotFile(int player, int chara)
 	if (extended != ColourSlots::kNoExtended)
 		return ColourSlots::ExtendedFile(chara, extended);
 
-	return ColourSlots::BoundFile(chara, colour);
+	const char* const bound = ColourSlots::BoundFile(chara, colour);
+
+	if (bound[0] != '\0')
+		return bound;
+
+	if (!QuickTraining::IsEnabled())
+	{
+		const char* const remembered = ColourSlotMemory::Recall(player, chara);
+
+		if (remembered[0] != '\0')
+			return remembered;
+	}
+
+	return std::string();
 }
 
 void DressFromSlot(int player, int chara, const std::string& file)
@@ -257,6 +295,10 @@ void DressFromSlot(int player, int chara, const std::string& file)
 	if (!Put(player, chara, file.c_str()))
 	{
 		LOG("palettes: p%d's colour slot holds '%s', which could not be read", player, file.c_str());
+
+		if (!PaletteControl::IsOnline() && _stricmp(ColourSlotMemory::Recall(player, chara), file.c_str()) == 0)
+			ColourSlotMemory::Remember(player, chara, "");
+
 		return;
 	}
 
