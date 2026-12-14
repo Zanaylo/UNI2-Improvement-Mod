@@ -20,7 +20,6 @@ namespace PlayerControl
 	bool Initialize();
 
 	bool ReadInput(int player, Input& out);
-	// Lever as the game fetched it this frame, in screen directions (ReadInput's follows the facing).
 	uint8_t PadLever(int player);
 
 	int GetDummySide();
@@ -42,6 +41,7 @@ namespace PlayerControl
 
 	void Calibrate();
 	bool IsCalibrating();
+	bool IsCalibrated();
 
 	void KeepAlive();
 
@@ -51,7 +51,6 @@ namespace PlayerControl
 
 	void OnPadFetched(void* out, int player);
 
-	// Both sides read as neutral while a full-screen add-on UI is open (uni2.ui.set_modal).
 	void SetPadBlocked(bool blocked);
 
 	const char* GetStatus();

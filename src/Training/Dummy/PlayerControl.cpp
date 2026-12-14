@@ -7,6 +7,7 @@
 #include "Game/Engine/GameOffsets.h"
 #include "Game/Engine/GameState.h"
 #include "Game/Engine/MemoryMap.h"
+#include "Game/Engine/OnlineState.h"
 #include "Hooks/GameHook.h"
 #include "Game/Engine/CodeSignatures.h"
 
@@ -123,6 +124,7 @@ constexpr int kCalibrateSampleFrame = 4;
 constexpr int kCalibrateGapFrames = 3;
 
 bool g_calibrating = false;
+bool g_calibrated = false;
 RequestSlot<int, 0> g_releaseRequest;
 RequestSlot<int, 0> g_calibrateRequest;
 int g_calibrateByte = 0;
@@ -260,11 +262,13 @@ void FinishCalibration()
 
 	if (!ok)
 	{
+		g_calibrated = false;
 		sprintf_s(g_status, "calibration could not find all four buttons, kept the old mapping");
 		LOG("player control: %s", g_status);
 		return;
 	}
 
+	g_calibrated = true;
 	for (int bit = 0; bit < 4; ++bit)
 		g_buttonByte[bit] = g_calibrateFoundByte[bit];
 
@@ -507,6 +511,11 @@ bool PlayerControl::IsCalibrating()
 	return g_calibrating || g_calibrateRequest.IsPending();
 }
 
+bool PlayerControl::IsCalibrated()
+{
+	return g_calibrated;
+}
+
 void PlayerControl::KeepAlive()
 {
 	g_alive = true;
@@ -695,7 +704,7 @@ void DriveFetched(void* out, int player)
 
 void FetchedForPlayer(void* out, int player)
 {
-	if (g_padBlocked.load(std::memory_order_relaxed))
+	if (g_padBlocked.load(std::memory_order_relaxed) && !(OnlineState::IsOnline() && GameState::IsInMatch()))
 	{
 		WriteStruct(out, 0, 0);
 		return;

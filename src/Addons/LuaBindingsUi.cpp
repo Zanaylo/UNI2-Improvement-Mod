@@ -1,10 +1,8 @@
 #include "Addons/LuaHost.h"
 
-#include "Core/Input/KeyboardCapture.h"
 #include "Overlay/Framework/WindowManager.h"
 #include "Overlay/Widgets/UiScale.h"
 #include "Overlay/Widgets/UiText.h"
-#include "Training/Dummy/PlayerControl.h"
 
 #include <Windows.h>
 #include <imgui.h>
@@ -356,12 +354,9 @@ int LuaUiSetClipboard(lua_State* L)
 	return 0;
 }
 
-// Full-screen add-on UIs: keyboard and pads stay away from the game until set_modal(false).
 int LuaUiSetModal(lua_State* L)
 {
-	const bool modal = lua_toboolean(L, 1) != 0;
-	KeyboardCapture::SetModalScreen(modal);
-	PlayerControl::SetPadBlocked(modal);
+	LuaHost::SetModal(LuaHost::InstanceOf(L), lua_toboolean(L, 1) != 0);
 	return 0;
 }
 

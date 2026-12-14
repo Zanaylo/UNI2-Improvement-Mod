@@ -2,11 +2,7 @@
 
 namespace {
 
-struct Move
-{
-	unsigned int command;
-	const char* notation;
-};
+using CharaTables::Move;
 
 struct Chara
 {
@@ -1656,6 +1652,19 @@ const char* CharaTables::MoveName(int chara, unsigned int command)
 	}
 
 	return "";
+}
+
+const CharaTables::Move* CharaTables::Moves(int chara, int& outCount)
+{
+	const Chara* const found = FindChara(chara);
+	if (found == nullptr)
+	{
+		outCount = 0;
+		return nullptr;
+	}
+
+	outCount = found->count;
+	return found->moves;
 }
 
 int CharaTables::GetCharaCount()

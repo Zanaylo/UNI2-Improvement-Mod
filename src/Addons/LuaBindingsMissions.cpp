@@ -1,5 +1,6 @@
 #include "Addons/AddonPaths.h"
 #include "Addons/LuaHost.h"
+#include "Game/Missions/MissionScript.h"
 #include "Game/Missions/Missions.h"
 
 #include <string>
@@ -73,12 +74,15 @@ MissionSpec SpecFrom(lua_State* L, const LuaHost::Instance& owner)
 
 	if (lua_istable(L, -1))
 	{
-		for (const char* key : { "startpos", "startdistance", "grdtype", "exstype", "hptype" })
+		size_t keyCount = 0;
+		const char* const* const keys = MissionScript::OverrideKeys(keyCount);
+
+		for (size_t i = 0; i < keyCount; ++i)
 		{
-			lua_getfield(L, -1, key);
+			lua_getfield(L, -1, keys[i]);
 
 			if (lua_isinteger(L, -1))
-				spec.overrides.emplace_back(key, static_cast<int>(lua_tointeger(L, -1)));
+				spec.overrides.emplace_back(keys[i], static_cast<int>(lua_tointeger(L, -1)));
 
 			lua_pop(L, 1);
 		}

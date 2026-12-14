@@ -587,25 +587,24 @@ int LuaGameCharacterName(lua_State* L)
 	return 1;
 }
 
-// { { command, notation }, ... } of a character's named moves, by command.
 int LuaGameMoves(lua_State* L)
 {
-	constexpr unsigned int kCommandLimit = 4096;
 	const int chara = static_cast<int>(luaL_checkinteger(L, 1));
-	lua_newtable(L);
+	int count = 0;
+	const CharaTables::Move* const moves = CharaTables::Moves(chara, count);
+
+	lua_createtable(L, count, 0);
 	lua_Integer index = 0;
 
-	for (unsigned int command = 0; command < kCommandLimit; ++command)
+	for (int i = 0; i < count; ++i)
 	{
-		const char* const notation = CharaTables::MoveName(chara, command);
-
-		if (notation == nullptr || notation[0] == '\0')
+		if (moves[i].notation == nullptr || moves[i].notation[0] == '\0')
 			continue;
 
 		lua_createtable(L, 0, 2);
-		lua_pushinteger(L, command);
+		lua_pushinteger(L, moves[i].command);
 		lua_setfield(L, -2, "command");
-		lua_pushstring(L, notation);
+		lua_pushstring(L, moves[i].notation);
 		lua_setfield(L, -2, "notation");
 		lua_rawseti(L, -2, ++index);
 	}

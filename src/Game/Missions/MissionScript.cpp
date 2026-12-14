@@ -5,6 +5,14 @@ namespace {
 constexpr const char* kListCall = "GetMissionListTable()";
 constexpr const char* kComboCategory = "Def_TCNum_Level3_2";
 
+constexpr const char* kOverrideKeys[] = {
+	"startpos",
+	"startdistance",
+	"grdtype",
+	"exstype",
+	"hptype",
+};
+
 std::string Escaped(const std::string& text)
 {
 	std::string out;
@@ -100,7 +108,11 @@ std::string Overrides(const std::vector<MissionScript::Entry>& entries, const st
 	{
 		for (const auto& item : entries[i].overrides)
 		{
-			out += "Table.list[imNativeCount + " + std::to_string(i) + "]." + item.first + " = " +
+			if (!MissionScript::IsAllowedOverride(item.first))
+				continue;
+
+			const std::string index = "imNativeCount + " + std::to_string(i);
+			out += "if (" + index + " < Table.listcount) Table.list[" + index + "]." + item.first + " = " +
 				std::to_string(item.second) + ";" + newline;
 		}
 	}
@@ -141,6 +153,23 @@ size_t LineStart(const std::string& text, size_t at)
 	return previous == std::string::npos ? 0 : previous + 1;
 }
 
+}
+
+const char* const* MissionScript::OverrideKeys(size_t& outCount)
+{
+	outCount = sizeof(kOverrideKeys) / sizeof(kOverrideKeys[0]);
+	return kOverrideKeys;
+}
+
+bool MissionScript::IsAllowedOverride(const std::string& key)
+{
+	for (const char* allowed : kOverrideKeys)
+	{
+		if (key == allowed)
+			return true;
+	}
+
+	return false;
 }
 
 bool MissionScript::Compose(const std::string& base, const std::vector<Entry>& entries, const std::vector<Menu>& menus,

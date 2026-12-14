@@ -10,6 +10,7 @@ constexpr int kKeyCaptureHoldFrames = 2;
 std::atomic<int> g_textInputHold{ 0 };
 std::atomic<int> g_keyCaptureHold{ 0 };
 std::atomic<bool> g_modalScreen{ false };
+std::atomic<bool> g_luaModalScreen{ false };
 
 }
 
@@ -54,9 +55,15 @@ void KeyboardCapture::SetModalScreen(bool active)
 	g_modalScreen.store(active, std::memory_order_relaxed);
 }
 
+void KeyboardCapture::SetLuaModalScreen(bool active)
+{
+	g_luaModalScreen.store(active, std::memory_order_relaxed);
+}
+
 bool KeyboardCapture::HoldsKeyboard()
 {
 	return g_modalScreen.load(std::memory_order_relaxed) ||
+		g_luaModalScreen.load(std::memory_order_relaxed) ||
 		g_textInputHold.load(std::memory_order_relaxed) > 0 ||
 		g_keyCaptureHold.load(std::memory_order_relaxed) > 0;
 }

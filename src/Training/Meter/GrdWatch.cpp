@@ -160,6 +160,9 @@ bool GrdWatch::ReadGrd(int player, int& outSide, int& outUnits)
 
 bool GrdWatch::WriteGrd(int player, int units)
 {
+	if (!IsAllowedHere())
+		return false;
+
 	void* const chara = MemoryMap::GetCharaSlot(player);
 	if (chara == nullptr || units < 0)
 		return false;

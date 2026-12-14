@@ -17,6 +17,7 @@
 #include "Training/Dummy/PlayerControl.h"
 
 #include <algorithm>
+#include <atomic>
 #include <cstdio>
 #include <cstdlib>
 #include <mutex>
@@ -47,10 +48,48 @@ constexpr int kCloseDistancePercent = 30;
 constexpr int kCornerProbeSpanPercent = 300;
 constexpr size_t kEventCapacity = 64;
 constexpr size_t kInputCapacity = 1024;
-constexpr uint32_t kSceneBattle = 1;
 constexpr uint32_t kRecoveryAll = 3;
 constexpr uint32_t kQuickRecoveryOn = 1;
 constexpr int kPlayers = 2;
+
+template <typename T, size_t Capacity>
+struct RingBuffer
+{
+	T items[Capacity] = {};
+	size_t head = 0;
+	size_t count = 0;
+
+	void Push(const T& item)
+	{
+		const size_t tail = (head + count) % Capacity;
+		items[tail] = item;
+
+		if (count == Capacity)
+			head = (head + 1) % Capacity;
+		else
+			++count;
+	}
+
+	int Drain(T* out, int max)
+	{
+		const int taken = (std::min)(static_cast<int>(count), max);
+
+		for (int i = 0; i < taken; ++i)
+		{
+			out[i] = items[head];
+			head = (head + 1) % Capacity;
+		}
+
+		count -= static_cast<size_t>(taken);
+		return taken;
+	}
+
+	void Clear()
+	{
+		head = 0;
+		count = 0;
+	}
+};
 
 constexpr uintptr_t kRecoveryGlobals[] = {
 	GameOffsets::kLiveRecoveryAir,
@@ -81,7 +120,6 @@ struct Work
 	int direction = 1;
 	int distance = 0;
 	bool corner = false;
-	// CornerBack: home is the one pushed to the wall.
 	bool selfCorner = false;
 	bool probing = false;
 	int probeX = 0;
@@ -97,7 +135,6 @@ struct Work
 	int waitTicks = 0;
 	size_t feedIndex = 0;
 	uint8_t held = 0;
-	// Ticks each held button has left, -1 = until its Release step.
 	int holdLeft[4] = { -1, -1, -1, -1 };
 	bool mirror = false;
 
@@ -106,7 +143,6 @@ struct Work
 	uint32_t moveTimeAtFeed = 0;
 	int hitsAtLastMoveFeed = 0;
 	bool lastMoveHit = false;
-	// Active frames shown, or a move without attack (dash, jump) already free again.
 	bool lastMoveOut = true;
 
 	bool comboWasActive = false;
@@ -121,18 +157,20 @@ struct Work
 
 struct SideEvents
 {
-	std::vector<ComboRunner::MoveEvent> queue;
+	RingBuffer<ComboRunner::MoveEvent, kEventCapacity> queue;
 	uint32_t lastCommand = 0;
 	uint32_t lastMoveTime = 0;
 	int hitsAtMove = 0;
 	bool out = true;
 	int freeTick = -1;
-	std::vector<ComboRunner::InputEvent> inputs;
+	RingBuffer<ComboRunner::InputEvent, kInputCapacity> inputs;
 	int lastInput = -1;
 	int changeTick = -1;
 };
 
 std::mutex g_mutex;
+std::atomic<bool> g_hasCommand{ false };
+std::atomic<bool> g_busy{ false };
 bool g_hasPending = false;
 Request g_pending;
 bool g_stopRequested = false;
@@ -140,11 +178,18 @@ Status g_shared;
 SideEvents g_events[kPlayers];
 
 Work g_work;
-int g_tick = 0;
+std::atomic<int> g_tick{ 0 };
+bool g_dirtyStatus = false;
+bool g_samplingActive = false;
 
-// Which pad byte is A/B/C/D depends on the button config: calibrated once per home side.
+// Button byte layout depends on the player's key config, so calibrate once per home side.
 int g_calibratedSide = -1;
 constexpr int kCalibrateGiveUpTicks = 600;
+
+int CurrentTick()
+{
+	return g_tick.load(std::memory_order_relaxed);
+}
 
 void* CharaOf(int side)
 {
@@ -240,7 +285,6 @@ bool Ready(const PlayerState::State& state, bool hitSinceFeed)
 	return onHit(state.cancelNormal) || onHit(state.cancelSpecial);
 }
 
-// The frame meter's Active: hitboxes out, a projectile alive or a hit landed.
 bool AttackOut(const PlayerState::State& state, bool hitSinceFeed)
 {
 	return state.attackBoxes > 0 || state.projectileActive || hitSinceFeed;
@@ -305,6 +349,7 @@ void Finish(bool verified, const char* reason)
 	g_work.status.dropped = g_work.status.played && !verified;
 	g_work.status.reason = reason != nullptr ? reason : "";
 	g_work.active = false;
+	g_dirtyStatus = true;
 	SetPhase(Phase::Done);
 
 	LOG("combo runner: done, %s (%s), %d hit(s)", verified ? "verified" : "not verified",
@@ -417,8 +462,16 @@ void TickCalibrating()
 	if (g_work.phaseTicks < 3 || (PlayerControl::IsCalibrating() && g_work.phaseTicks < kCalibrateGiveUpTicks))
 		return;
 
-	g_calibratedSide = PlayerControl::GetHomeSide();
-	LOG("combo runner: buttons calibrated for side %d (%s)", g_calibratedSide, PlayerControl::GetStatus());
+	if (!PlayerControl::IsCalibrating() && PlayerControl::IsCalibrated())
+	{
+		g_calibratedSide = PlayerControl::GetHomeSide();
+		LOG("combo runner: buttons calibrated for side %d (%s)", g_calibratedSide, PlayerControl::GetStatus());
+	}
+	else
+	{
+		LOG("combo runner: calibration incomplete (%s)", PlayerControl::GetStatus());
+	}
+
 	SetPhase(Phase::Resetting);
 }
 
@@ -434,8 +487,11 @@ void TickResetting()
 	{
 		uint32_t scene = 0;
 
-		if (TryReadDword(reinterpret_cast<const void*>(RvaToAddress(GameOffsets::kSceneId)), scene) && scene == kSceneBattle)
+		if (TryReadDword(reinterpret_cast<const void*>(RvaToAddress(GameOffsets::kSceneId)), scene) &&
+			scene == GameOffsets::kSceneBattle)
+		{
 			TryWriteDword(reinterpret_cast<void*>(RvaToAddress(GameOffsets::kSceneRequest)), 1);
+		}
 	}
 
 	++g_work.phaseTicks;
@@ -566,7 +622,7 @@ void MarkFed(int home)
 {
 	ComboRunner::StepResult& result = g_work.status.steps[g_work.stepIndex];
 	result.fed = true;
-	result.fedTick = g_tick;
+	result.fedTick = CurrentTick();
 
 	PlayerState::State state = {};
 
@@ -577,6 +633,15 @@ void MarkFed(int home)
 	}
 
 	g_work.mirror = Camera::GetFacing(CharaOf(home)) < 0;
+}
+
+void SetHoldTimers(uint8_t mask, int value)
+{
+	for (int bit = 0; bit < 4; ++bit)
+	{
+		if ((mask & (1u << bit)) != 0)
+			g_work.holdLeft[bit] = value;
+	}
 }
 
 void TickHoldTimers()
@@ -599,7 +664,6 @@ void TickHoldTimers()
 	}
 }
 
-// One recorded frame per tick, as it was: no waiting for free frames, no mirroring.
 void TickTape()
 {
 	const int home = PlayerControl::GetHomeSide();
@@ -666,7 +730,7 @@ void TickRunning()
 
 			if (early)
 			{
-				if (g_tick - prevStart < step.gap - step.lead)
+				if (CurrentTick() - prevStart < step.gap - step.lead)
 				{
 					if (g_work.waitTicks > kReadyTimeoutTicks)
 					{
@@ -690,7 +754,6 @@ void TickRunning()
 					g_work.lastMoveOut = true;
 			}
 
-			// First frame the game takes the input: free, or a cancel window.
 			if (!early && (!haveState || !g_work.lastMoveOut || !Ready(state, hitSinceFeed)))
 			{
 				if (g_work.waitTicks > kReadyTimeoutTicks)
@@ -704,7 +767,7 @@ void TickRunning()
 			}
 
 			if (!early && prevStart >= 0)
-				g_work.status.steps[g_work.stepIndex].gap = g_tick - prevStart;
+				g_work.status.steps[g_work.stepIndex].gap = CurrentTick() - prevStart;
 
 			g_work.sub = Sub::Delay;
 			g_work.subTicks = (std::max)(step.delay, 0);
@@ -724,11 +787,11 @@ void TickRunning()
 			MarkFed(home);
 		}
 
-		// Hold and Idle wait for the same free frame (+ delay) as a move.
 		if (step.kind == StepKind::Hold)
 		{
 			g_work.held = static_cast<uint8_t>(g_work.held | step.mask);
 			out.buttons = static_cast<uint8_t>(out.buttons | step.mask);
+			SetHoldTimers(step.mask, -1);
 			FinishStep(false, hits);
 			continue;
 		}
@@ -742,12 +805,7 @@ void TickRunning()
 		if (step.kind == StepKind::Release)
 		{
 			g_work.held = static_cast<uint8_t>(g_work.held & ~step.mask);
-
-			for (int bit = 0; bit < 4; ++bit)
-			{
-				if ((step.mask & (1u << bit)) != 0)
-					g_work.holdLeft[bit] = -1;
-			}
+			SetHoldTimers(step.mask, -1);
 		}
 
 		const Frame frame = step.frames.empty() ? Frame{ 0, 0 } : step.frames[g_work.feedIndex];
@@ -758,13 +816,12 @@ void TickRunning()
 
 		if (g_work.feedIndex >= step.frames.size())
 		{
-			g_work.held = static_cast<uint8_t>(g_work.held | step.holdMask);
-
-			for (int bit = 0; bit < 4 && step.holdFrames > 0; ++bit)
+			if (step.holdMask != 0)
 			{
-				if ((step.holdMask & (1u << bit)) != 0)
-					g_work.holdLeft[bit] = step.holdFrames - 1;
+				g_work.held = static_cast<uint8_t>(g_work.held | step.holdMask);
+				SetHoldTimers(step.holdMask, step.holdFrames > 0 ? step.holdFrames - 1 : -1);
 			}
+
 			FinishStep(step.expectMove, hits);
 		}
 	}
@@ -808,9 +865,9 @@ void TrackMoveStart()
 	{
 		result.started = true;
 		result.command = state.command;
-		// A move that started while a longer step was still being fed started at the command change.
+		const int now = CurrentTick();
 		const int change = g_events[PlayerControl::GetHomeSide()].changeTick;
-		result.startTick = change >= result.fedTick && change <= g_tick ? change : g_tick;
+		result.startTick = change >= result.fedTick && change <= now ? change : now;
 	}
 }
 
@@ -832,7 +889,6 @@ void TrackMoveOut()
 		g_work.lastMoveOut = true;
 }
 
-// A tape is verified once it reached the recorded hits, steps once the last move hit.
 void Conclude()
 {
 	if (!g_work.request.tape.empty())
@@ -893,8 +949,25 @@ void TrackCombo()
 		Conclude();
 }
 
-// Every change of a side's lever / buttons, for uni2.training.drain_inputs.
-void SampleInput(int side, SideEvents& events)
+void ResetEvents()
+{
+	std::lock_guard<std::mutex> lock(g_mutex);
+
+	for (SideEvents& events : g_events)
+	{
+		events.queue.Clear();
+		events.inputs.Clear();
+		events.lastCommand = 0;
+		events.lastMoveTime = 0;
+		events.hitsAtMove = 0;
+		events.out = true;
+		events.freeTick = -1;
+		events.lastInput = -1;
+		events.changeTick = -1;
+	}
+}
+
+void SampleInput(int side, SideEvents& events, int tick)
 {
 	PlayerControl::Input input = {};
 
@@ -913,15 +986,24 @@ void SampleInput(int side, SideEvents& events)
 	events.lastInput = packed;
 
 	std::lock_guard<std::mutex> lock(g_mutex);
-
-	if (events.inputs.size() >= kInputCapacity)
-		events.inputs.erase(events.inputs.begin());
-
-	events.inputs.push_back({ g_tick, lever, input.buttons, pad });
+	events.inputs.Push({ tick, lever, input.buttons, pad });
 }
 
 void SampleEvents()
 {
+	if (ComboRunner::BlockedReason() != nullptr)
+	{
+		if (g_samplingActive)
+		{
+			ResetEvents();
+			g_samplingActive = false;
+		}
+
+		return;
+	}
+
+	g_samplingActive = true;
+	const int tick = g_tick.load(std::memory_order_relaxed);
 	const ComboRunner::ComboInfo combo = ReadComboNow();
 
 	for (int side = 0; side < kPlayers; ++side)
@@ -933,7 +1015,7 @@ void SampleEvents()
 
 		SideEvents& events = g_events[side];
 
-		SampleInput(side, events);
+		SampleInput(side, events, tick);
 		const bool restarted = state.mvCountFrame < events.lastMoveTime && state.command == events.lastCommand;
 		const bool changed = state.command != events.lastCommand;
 
@@ -947,19 +1029,15 @@ void SampleEvents()
 			events.out = true;
 
 		if (events.out && events.freeTick < 0 && Ready(state, hitSinceMove))
-			events.freeTick = g_tick;
+			events.freeTick = tick;
 
 		if (state.command == 0 || (!changed && !restarted))
 			continue;
 
-		events.changeTick = g_tick;
+		events.changeTick = tick;
 
 		std::lock_guard<std::mutex> lock(g_mutex);
-
-		if (events.queue.size() >= kEventCapacity)
-			events.queue.erase(events.queue.begin());
-
-		events.queue.push_back({ state.command, g_tick, hits, events.freeTick, PlayerState::IsAirborne(state) });
+		events.queue.Push({ state.command, tick, hits, events.freeTick, PlayerState::IsAirborne(state) });
 		events.hitsAtMove = hits;
 		events.out = false;
 		events.freeTick = -1;
@@ -977,20 +1055,24 @@ void Publish()
 	if (ReadX(home == 0 ? 1 : 0, x))
 		g_work.status.dummyX = x;
 
-	g_work.status.tick = g_tick;
+	g_work.status.tick = g_tick.load(std::memory_order_relaxed);
+	g_dirtyStatus = false;
 
 	std::lock_guard<std::mutex> lock(g_mutex);
 	g_shared = g_work.status;
+	g_busy.store(g_hasPending || g_work.active, std::memory_order_release);
 }
 
 void Abort(const char* reason)
 {
 	RestoreRecovery();
+	PlayerControl::StopScript(PlayerControl::GetHomeSide());
 	g_work.active = false;
 	g_work.status.reason = reason;
 	g_work.status.played = false;
 	g_work.status.verified = false;
 	g_work.status.dropped = false;
+	g_dirtyStatus = true;
 	SetPhase(Phase::Idle);
 	LOG("combo runner: stopped, %s", reason);
 }
@@ -1024,7 +1106,6 @@ bool ComboRunner::Start(const Request& request, std::string& outError)
 		return false;
 	}
 
-	// The runner advances on game ticks only.
 	if (FrameStepper::IsPaused())
 		FrameStepper::SetPaused(false);
 
@@ -1032,6 +1113,8 @@ bool ComboRunner::Start(const Request& request, std::string& outError)
 	g_pending = request;
 	g_hasPending = true;
 	g_stopRequested = false;
+	g_hasCommand.store(true, std::memory_order_release);
+	g_busy.store(true, std::memory_order_release);
 	return true;
 }
 
@@ -1040,18 +1123,23 @@ void ComboRunner::Stop()
 	std::lock_guard<std::mutex> lock(g_mutex);
 	g_hasPending = false;
 	g_stopRequested = true;
+	g_hasCommand.store(true, std::memory_order_release);
+
+	if (g_shared.phase == Phase::Idle || g_shared.phase == Phase::Done)
+		g_busy.store(false, std::memory_order_release);
 }
 
 bool ComboRunner::IsBusy()
 {
-	std::lock_guard<std::mutex> lock(g_mutex);
-	return g_hasPending || (g_shared.phase != Phase::Idle && g_shared.phase != Phase::Done);
+	return g_busy.load(std::memory_order_acquire);
 }
 
 ComboRunner::Status ComboRunner::Snapshot()
 {
 	std::lock_guard<std::mutex> lock(g_mutex);
-	return g_shared;
+	Status out = g_shared;
+	out.tick = g_tick.load(std::memory_order_relaxed);
+	return out;
 }
 
 int ComboRunner::Drain(int side, MoveEvent* out, int max)
@@ -1060,14 +1148,7 @@ int ComboRunner::Drain(int side, MoveEvent* out, int max)
 		return 0;
 
 	std::lock_guard<std::mutex> lock(g_mutex);
-	std::vector<MoveEvent>& queue = g_events[side].queue;
-	const int count = (std::min)(static_cast<int>(queue.size()), max);
-
-	for (int i = 0; i < count; ++i)
-		out[i] = queue[i];
-
-	queue.erase(queue.begin(), queue.begin() + count);
-	return count;
+	return g_events[side].queue.Drain(out, max);
 }
 
 bool ComboRunner::ReadPlayer(int side, PlayerInfo& out)
@@ -1098,27 +1179,32 @@ ComboRunner::ComboInfo ComboRunner::ReadCombo()
 
 void ComboRunner::BeforeTick()
 {
-	++g_tick;
+	g_tick.fetch_add(1, std::memory_order_relaxed);
 
 	bool stop = false;
 	bool start = false;
 	Request request;
 
+	if (g_hasCommand.load(std::memory_order_acquire))
 	{
 		std::lock_guard<std::mutex> lock(g_mutex);
+		g_hasCommand.store(false, std::memory_order_relaxed);
 		stop = g_stopRequested;
 		g_stopRequested = false;
 
 		if (g_hasPending)
 		{
-			request = g_pending;
+			request = std::move(g_pending);
 			g_hasPending = false;
 			start = true;
 		}
 	}
 
 	if (stop && g_work.active)
+	{
 		Abort("stopped");
+		Publish();
+	}
 
 	if (start)
 	{
@@ -1177,7 +1263,7 @@ void ComboRunner::AfterTick()
 
 	if (!g_work.active)
 	{
-		if (g_work.status.phase == Phase::Done || g_work.status.phase == Phase::Idle)
+		if (g_dirtyStatus)
 			Publish();
 
 		return;
@@ -1210,12 +1296,5 @@ int ComboRunner::DrainInputs(int side, InputEvent* out, int max)
 		return 0;
 
 	std::lock_guard<std::mutex> lock(g_mutex);
-	std::vector<InputEvent>& inputs = g_events[side].inputs;
-	const int count = (std::min)(static_cast<int>(inputs.size()), max);
-
-	for (int i = 0; i < count; ++i)
-		out[i] = inputs[i];
-
-	inputs.erase(inputs.begin(), inputs.begin() + count);
-	return count;
+	return g_events[side].inputs.Drain(out, max);
 }

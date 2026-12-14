@@ -1,6 +1,7 @@
 #include "Game/Missions/MissionCatalog.h"
 
 #include "Game/Missions/MissionRecipe.h"
+#include "Game/Missions/MissionScript.h"
 
 #include <algorithm>
 
@@ -140,6 +141,12 @@ bool ValidOptions(const MissionSpec& spec, std::string& outError)
 
 	if (MissionCatalog::GaugeWord(spec.gauge) == nullptr)
 		return Reject(outError, "unknown gauge \"" + spec.gauge + "\"");
+
+	for (const auto& item : spec.overrides)
+	{
+		if (!MissionScript::IsAllowedOverride(item.first))
+			return Reject(outError, "unknown override \"" + item.first + "\"");
+	}
 
 	return true;
 }

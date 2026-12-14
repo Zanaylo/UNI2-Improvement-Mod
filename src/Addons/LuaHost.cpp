@@ -15,6 +15,7 @@
 #include "Overlay/Widgets/Cards.h"
 #include "Overlay/Widgets/UiScale.h"
 #include "Overlay/Widgets/UiText.h"
+#include "Training/Combo/ComboRunner.h"
 #include "Training/Dummy/PlayerControl.h"
 
 #include <Windows.h>
@@ -738,7 +739,8 @@ void LuaHost::UnloadAll()
 
 	LuaSockets::CloseAll();
 	LuaRml::CloseAll();
-	KeyboardCapture::SetModalScreen(false);
+	ComboRunner::Stop();
+	KeyboardCapture::SetLuaModalScreen(false);
 	PlayerControl::SetPadBlocked(false);
 	LuaAuthTickets::CancelAll();
 	Missions::Clear();
@@ -766,6 +768,29 @@ void LuaHost::UnloadAll()
 
 	g_instances.clear();
 	MediaRelease();
+}
+
+void LuaHost::SetModal(Instance* owner, bool modal)
+{
+	if (owner == nullptr)
+		return;
+
+	std::lock_guard<std::recursive_mutex> vmLock(g_vmMutex);
+	owner->modal = modal;
+
+	bool anyModal = false;
+
+	for (const std::unique_ptr<Instance>& instance : g_instances)
+	{
+		if (instance->modal)
+		{
+			anyModal = true;
+			break;
+		}
+	}
+
+	KeyboardCapture::SetLuaModalScreen(anyModal);
+	PlayerControl::SetPadBlocked(anyModal);
 }
 
 void LuaHost::AcceptDrops(Instance* owner, const DropRouting::Consumer& consumer)

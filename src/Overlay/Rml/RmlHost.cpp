@@ -307,11 +307,18 @@ void LeaveWithMouse()
 // RmlUi is not thread-safe: window messages arrive on the pump thread while the game thread edits
 // documents (a mouse move during set_rml crashed in AddChildrenToStackingContext). The pump thread
 // only queues them and answers from the last game-thread pass; OnRender replays them before Update.
-constexpr UINT kQueuedLeave = WM_APP + 0x3f1;
-constexpr UINT kQueuedReleaseText = WM_APP + 0x3f2;
+constexpr size_t kMaxQueuedMessages = 512;
+
+enum class QueuedKind : uint8_t
+{
+	Window,
+	Leave,
+	ReleaseText,
+};
 
 struct QueuedMessage
 {
+	QueuedKind kind;
 	HWND window;
 	UINT message;
 	WPARAM wParam;
@@ -325,10 +332,21 @@ std::atomic<bool> g_cachedWantsInput{ false };
 std::atomic<bool> g_cachedWantsText{ false };
 std::atomic<bool> g_cachedOverDocument{ false };
 
-void Queue(HWND window, UINT message, WPARAM wParam, LPARAM lParam)
+void Queue(QueuedKind kind, HWND window, UINT message, WPARAM wParam, LPARAM lParam)
 {
 	std::lock_guard<std::mutex> lock(g_queueMutex);
-	g_queue.push_back({ window, message, wParam, lParam });
+
+	if (kind == QueuedKind::Window && message == WM_MOUSEMOVE && !g_queue.empty() &&
+		g_queue.back().kind == QueuedKind::Window && g_queue.back().message == WM_MOUSEMOVE)
+	{
+		g_queue.back() = { kind, window, message, wParam, lParam };
+		return;
+	}
+
+	if (g_queue.size() >= kMaxQueuedMessages)
+		g_queue.erase(g_queue.begin());
+
+	g_queue.push_back({ kind, window, message, wParam, lParam });
 }
 
 void DrainQueue()
@@ -340,13 +358,13 @@ void DrainQueue()
 
 	for (const QueuedMessage& queued : g_draining)
 	{
-		if (queued.message == kQueuedLeave)
+		if (queued.kind == QueuedKind::Leave)
 		{
 			LeaveWithMouse();
 			continue;
 		}
 
-		if (queued.message == kQueuedReleaseText)
+		if (queued.kind == QueuedKind::ReleaseText)
 		{
 			ReleaseTextFocus();
 			continue;
@@ -363,10 +381,10 @@ void DrainQueue()
 
 void RefreshCachedState()
 {
-	const bool wants = RmlHost::WantsInput();
-	g_cachedWantsInput = wants;
-	g_cachedWantsText = wants && TextFocus() != nullptr;
-	g_cachedOverDocument = wants && g_context->IsMouseInteracting();
+	const bool wants = g_context != nullptr && RmlHost::WantsInput();
+	g_cachedWantsText.store(wants && TextFocus() != nullptr, std::memory_order_relaxed);
+	g_cachedOverDocument.store(wants && g_context->IsMouseInteracting(), std::memory_order_relaxed);
+	g_cachedWantsInput.store(wants, std::memory_order_release);
 }
 
 }
@@ -374,19 +392,22 @@ void RefreshCachedState()
 void RmlHost::OnRender(IDirect3DDevice9* device)
 {
 	if (g_context != nullptr)
-	{
 		DrainQueue();
-		RefreshCachedState();
-	}
 
 	if (!AnyVisibleDocument([](const Rml::ElementDocument*) { return true; }))
+	{
+		RefreshCachedState();
 		return;
+	}
 
 	int width = 0;
 	int height = 0;
 
 	if (device == nullptr || !BackBufferSize(width, height))
+	{
+		RefreshCachedState();
 		return;
+	}
 
 	LARGE_INTEGER begin = {};
 	QueryPerformanceCounter(&begin);
@@ -428,6 +449,16 @@ void RmlHost::OnDeviceLost()
 
 void RmlHost::Shutdown()
 {
+	g_cachedWantsInput.store(false, std::memory_order_release);
+	g_cachedWantsText.store(false, std::memory_order_relaxed);
+	g_cachedOverDocument.store(false, std::memory_order_relaxed);
+
+	{
+		std::lock_guard<std::mutex> lock(g_queueMutex);
+		g_queue.clear();
+	}
+	g_draining.clear();
+
 	if (!g_started)
 		return;
 
@@ -454,34 +485,34 @@ bool RmlHost::HandleMessage(HWND window, UINT message, WPARAM wParam, LPARAM bac
 	if (!mouse && !WindowMessages::IsKeyboardMessage(message))
 		return false;
 
-	if (g_context == nullptr || !g_cachedWantsInput)
+	if (!g_cachedWantsInput.load(std::memory_order_acquire))
 		return false;
 
 	if (mouse && overlayHasMouse)
 	{
-		Queue(window, kQueuedLeave, 0, 0);
+		Queue(QueuedKind::Leave, window, 0, 0, 0);
 
 		if (WindowMessages::IsButtonDown(message))
-			Queue(window, kQueuedReleaseText, 0, 0);
+			Queue(QueuedKind::ReleaseText, window, 0, 0, 0);
 
 		return false;
 	}
 
-	if (message == WM_KEYDOWN && wParam == VK_ESCAPE && g_cachedWantsText)
+	if (message == WM_KEYDOWN && wParam == VK_ESCAPE && g_cachedWantsText.load(std::memory_order_relaxed))
 	{
-		Queue(window, kQueuedReleaseText, 0, 0);
+		Queue(QueuedKind::ReleaseText, window, 0, 0, 0);
 		return true;
 	}
 
-	Queue(window, message, wParam, backBufferLParam);
+	Queue(QueuedKind::Window, window, message, wParam, backBufferLParam);
 
 	if (!mouse)
-		return g_cachedWantsText;
+		return g_cachedWantsText.load(std::memory_order_relaxed);
 
-	const bool overDocument = g_cachedOverDocument;
+	const bool overDocument = g_cachedOverDocument.load(std::memory_order_relaxed);
 
 	if (!overDocument && WindowMessages::IsButtonDown(message))
-		Queue(window, kQueuedReleaseText, 0, 0);
+		Queue(QueuedKind::ReleaseText, window, 0, 0, 0);
 
 	return overDocument;
 }

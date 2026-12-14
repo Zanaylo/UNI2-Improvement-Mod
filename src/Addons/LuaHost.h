@@ -52,6 +52,7 @@ namespace LuaHost
 		std::vector<int> shutdownCallbacks;
 		std::vector<int> filesDroppedCallbacks;
 		bool acceptsDrops = false;
+		bool modal = false;
 		std::vector<AddonWindow> windows;
 	};
 
@@ -73,6 +74,7 @@ namespace LuaHost
 	void DrawLauncherCards();
 
 	Instance* InstanceOf(lua_State* state);
+	void SetModal(Instance* owner, bool modal);
 	void EnqueueHttp(Instance* owner, HttpRequest::Request request, int callbackRef);
 	void EnsureBackgroundPump();
 

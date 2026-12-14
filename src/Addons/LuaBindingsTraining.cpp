@@ -5,11 +5,14 @@
 
 #include <algorithm>
 #include <string>
+#include <vector>
 
 namespace {
 
 constexpr int kDrainMax = 64;
 constexpr int kInputDrainMax = 1024;
+constexpr lua_Integer kMaxSteps = 512;
+constexpr lua_Integer kStepFramesMax = 600;
 constexpr lua_Integer kTapeMax = 36000;
 
 int FieldInt(lua_State* L, int table, const char* name, int fallback)
@@ -37,7 +40,6 @@ std::string FieldString(lua_State* L, int table, const char* name)
 	return value;
 }
 
-// Frames packed as lever * 16 + buttons; lever 5 is neutral like 0.
 std::vector<ComboRunner::Frame> FieldFrames(lua_State* L, int table, const char* name, lua_Integer max)
 {
 	std::vector<ComboRunner::Frame> frames;
@@ -89,7 +91,7 @@ ComboRunner::StepKind ParseKind(const std::string& name)
 bool ReadStep(lua_State* L, int table, ComboRunner::Step& out)
 {
 	out.kind = ParseKind(FieldString(L, table, "kind"));
-	out.frames = FieldFrames(L, table, "frames", kTapeMax);
+	out.frames = FieldFrames(L, table, "frames", kStepFramesMax);
 	out.mask = static_cast<uint8_t>(FieldInt(L, table, "mask", 0) & 0x0f);
 	out.holdMask = static_cast<uint8_t>(FieldInt(L, table, "hold", 0) & 0x0f);
 	out.holdFrames = FieldInt(L, table, "hold_frames", 0);
@@ -185,6 +187,14 @@ int LuaTrainingStart(lua_State* L)
 		const int steps = lua_gettop(L);
 		const lua_Integer count = luaL_len(L, steps);
 
+		if (count > kMaxSteps)
+		{
+			lua_pop(L, 1);
+			lua_pushnil(L);
+			lua_pushstring(L, "too many steps");
+			return 2;
+		}
+
 		for (lua_Integer i = 1; i <= count; ++i)
 		{
 			lua_rawgeti(L, steps, i);
@@ -192,6 +202,7 @@ int LuaTrainingStart(lua_State* L)
 
 			if (lua_istable(L, -1) && !ReadStep(L, lua_gettop(L), step))
 			{
+				lua_pop(L, 2);
 				lua_pushnil(L);
 				lua_pushstring(L, "step without inputs");
 				return 2;
@@ -288,9 +299,9 @@ int LuaTrainingDrain(lua_State* L)
 
 int LuaTrainingDrainInputs(lua_State* L)
 {
-	static ComboRunner::InputEvent inputs[kInputDrainMax] = {};
+	std::vector<ComboRunner::InputEvent> inputs(kInputDrainMax);
 	const int side = static_cast<int>(luaL_checkinteger(L, 1));
-	const int count = ComboRunner::DrainInputs(side, inputs, kInputDrainMax);
+	const int count = ComboRunner::DrainInputs(side, inputs.data(), kInputDrainMax);
 
 	lua_createtable(L, count, 0);
 
