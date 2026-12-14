@@ -39,10 +39,12 @@ constexpr int kMostProxies = 48;
 
 struct Filter
 {
-	std::atomic<SteamCallbackGate::DropFn> drop{ nullptr };
-	std::atomic<void*> user{ nullptr };
+	SteamCallbackGate::DropFn drop = nullptr;
+	void* user = nullptr;
 };
 
+SRWLOCK g_filterLock = SRWLOCK_INIT;
+SRWLOCK g_proxyLock = SRWLOCK_INIT;
 RegisterCallbackFn g_register = nullptr;
 UnregisterCallbackFn g_unregister = nullptr;
 Filter g_filters[kMostFilters];
@@ -75,11 +77,22 @@ bool ShouldDrop(int id, const void* param)
 	if (param == nullptr)
 		return false;
 
-	for (Filter& filter : g_filters)
-	{
-		const SteamCallbackGate::DropFn drop = filter.drop.load(std::memory_order_acquire);
+	Filter snapshot[kMostFilters] = {};
+	int count = 0;
 
-		if (drop != nullptr && drop(id, param, filter.user.load(std::memory_order_relaxed)))
+	AcquireSRWLockShared(&g_filterLock);
+
+	for (const Filter& filter : g_filters)
+	{
+		if (filter.drop != nullptr)
+			snapshot[count++] = filter;
+	}
+
+	ReleaseSRWLockShared(&g_filterLock);
+
+	for (int i = 0; i < count; ++i)
+	{
+		if (snapshot[i].drop(id, param, snapshot[i].user))
 			return true;
 	}
 
@@ -120,29 +133,41 @@ private:
 };
 
 Proxy g_proxies[kMostProxies];
-std::atomic<bool> g_used[kMostProxies] = {};
+bool g_used[kMostProxies] = {};
 
-Proxy* TakeProxy()
+Proxy* TakeProxy(CallbackBase* inner, int id)
 {
+	AcquireSRWLockExclusive(&g_proxyLock);
+
 	for (int i = 0; i < kMostProxies; ++i)
 	{
-		bool expected = false;
+		if (g_used[i])
+			continue;
 
-		if (g_used[i].compare_exchange_strong(expected, true))
-			return &g_proxies[i];
+		g_proxies[i].Bind(inner, id);
+		g_used[i] = true;
+		ReleaseSRWLockExclusive(&g_proxyLock);
+		return &g_proxies[i];
 	}
 
+	ReleaseSRWLockExclusive(&g_proxyLock);
 	return nullptr;
 }
 
 int ProxyIndexOf(CallbackBase* inner)
 {
+	AcquireSRWLockShared(&g_proxyLock);
+
 	for (int i = 0; i < kMostProxies; ++i)
 	{
-		if (g_used[i].load() && g_proxies[i].Inner() == inner)
+		if (g_used[i] && g_proxies[i].Inner() == inner)
+		{
+			ReleaseSRWLockShared(&g_proxyLock);
 			return i;
+		}
 	}
 
+	ReleaseSRWLockShared(&g_proxyLock);
 	return -1;
 }
 
@@ -154,7 +179,7 @@ void __cdecl GatedRegister(CallbackBase* callback, int id)
 		return;
 	}
 
-	Proxy* const proxy = TakeProxy();
+	Proxy* const proxy = TakeProxy(callback, id);
 
 	if (proxy == nullptr)
 	{
@@ -162,7 +187,6 @@ void __cdecl GatedRegister(CallbackBase* callback, int id)
 		return;
 	}
 
-	proxy->Bind(callback, id);
 	g_register(proxy, id);
 
 	callback->flags = proxy->flags;
@@ -182,7 +206,11 @@ void __cdecl GatedUnregister(CallbackBase* callback)
 
 	g_unregister(&g_proxies[index]);
 	callback->flags = g_proxies[index].flags;
-	g_used[index].store(false);
+
+	AcquireSRWLockExclusive(&g_proxyLock);
+	g_proxies[index].Bind(nullptr, 0);
+	g_used[index] = false;
+	ReleaseSRWLockExclusive(&g_proxyLock);
 }
 
 bool Patch(const char* name, void* replacement, void** original)
@@ -233,24 +261,32 @@ bool SteamCallbackGate::AddFilter(DropFn drop, void* user)
 	if (drop == nullptr)
 		return false;
 
+	AcquireSRWLockExclusive(&g_filterLock);
+
 	for (Filter& filter : g_filters)
 	{
-		if (filter.drop.load(std::memory_order_acquire) != nullptr)
+		if (filter.drop != nullptr)
 			continue;
 
-		filter.user.store(user, std::memory_order_relaxed);
-		filter.drop.store(drop, std::memory_order_release);
+		filter.user = user;
+		filter.drop = drop;
+		ReleaseSRWLockExclusive(&g_filterLock);
 		return true;
 	}
 
+	ReleaseSRWLockExclusive(&g_filterLock);
 	return false;
 }
 
 void SteamCallbackGate::ClearFilters()
 {
+	AcquireSRWLockExclusive(&g_filterLock);
+
 	for (Filter& filter : g_filters)
 	{
-		filter.drop.store(nullptr, std::memory_order_release);
-		filter.user.store(nullptr, std::memory_order_relaxed);
+		filter.drop = nullptr;
+		filter.user = nullptr;
 	}
+
+	ReleaseSRWLockExclusive(&g_filterLock);
 }

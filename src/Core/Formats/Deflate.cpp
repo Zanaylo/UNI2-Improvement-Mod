@@ -1,5 +1,7 @@
 #include "Core/Formats/Deflate.h"
 
+#include <algorithm>
+#include <array>
 #include <cstring>
 
 namespace {
@@ -38,15 +40,29 @@ struct Huffman
 	uint16_t symbol[kLiteralSymbols];
 };
 
-bool Build(Huffman& table, const uint8_t* lengths, int count)
+constexpr size_t kMaxInitialReserve = 4 * 1024 * 1024;
+
+enum class BuildStatus
 {
-	memset(table.count, 0, sizeof(table.count));
+	Ok,
+	Empty,
+	Invalid,
+};
+
+BuildStatus Build(Huffman& table, const uint8_t* lengths, int count)
+{
+	memset(&table, 0, sizeof(table));
 
 	for (int i = 0; i < count; ++i)
+	{
+		if (lengths[i] > kMaxBits)
+			return BuildStatus::Invalid;
+
 		++table.count[lengths[i]];
+	}
 
 	if (table.count[0] == count)
-		return false;
+		return BuildStatus::Empty;
 
 	int left = 1;
 	for (int bits = 1; bits <= kMaxBits; ++bits)
@@ -54,7 +70,7 @@ bool Build(Huffman& table, const uint8_t* lengths, int count)
 		left <<= 1;
 		left -= table.count[bits];
 		if (left < 0)
-			return false;
+			return BuildStatus::Invalid;
 	}
 
 	uint16_t offsets[kMaxBits + 1] = {};
@@ -67,7 +83,7 @@ bool Build(Huffman& table, const uint8_t* lengths, int count)
 			table.symbol[offsets[lengths[i]]++] = static_cast<uint16_t>(i);
 	}
 
-	return true;
+	return BuildStatus::Ok;
 }
 
 struct Reader
@@ -129,12 +145,12 @@ struct Reader
 	}
 };
 
-bool Stored(Reader& reader, std::vector<uint8_t>& out)
+bool Stored(Reader& reader, std::vector<uint8_t>& out, size_t maxOutput)
 {
 	reader.bitBuffer = 0;
 	reader.bitCount = 0;
 
-	if (reader.at + 4 > reader.size)
+	if (reader.size - reader.at < 4)
 		return false;
 
 	const unsigned length = static_cast<unsigned>(reader.source[reader.at]) |
@@ -147,7 +163,7 @@ bool Stored(Reader& reader, std::vector<uint8_t>& out)
 
 	reader.at += 4;
 
-	if (reader.at + length > reader.size)
+	if (reader.size - reader.at < length || maxOutput - out.size() < length)
 		return false;
 
 	out.insert(out.end(), reader.source + reader.at, reader.source + reader.at + length);
@@ -157,7 +173,7 @@ bool Stored(Reader& reader, std::vector<uint8_t>& out)
 }
 
 bool Block(Reader& reader, const Huffman& literals, const Huffman& distances,
-	std::vector<uint8_t>& out)
+	std::vector<uint8_t>& out, size_t maxOutput)
 {
 	for (;;)
 	{
@@ -167,6 +183,9 @@ bool Block(Reader& reader, const Huffman& literals, const Huffman& distances,
 
 		if (symbol < 256)
 		{
+			if (out.size() >= maxOutput)
+				return false;
+
 			out.push_back(static_cast<uint8_t>(symbol));
 			continue;
 		}
@@ -187,8 +206,11 @@ bool Block(Reader& reader, const Huffman& literals, const Huffman& distances,
 		const int distance = kDistanceBase[distanceSymbol] +
 			reader.Bits(kDistanceExtra[distanceSymbol]);
 
-		if (reader.failed || distance <= 0 || static_cast<size_t>(distance) > out.size())
+		if (reader.failed || distance <= 0 || static_cast<size_t>(distance) > out.size() ||
+			length < 0 || maxOutput - out.size() < static_cast<size_t>(length))
+		{
 			return false;
+		}
 
 		size_t from = out.size() - static_cast<size_t>(distance);
 		for (int i = 0; i < length; ++i)
@@ -214,7 +236,7 @@ void BuildFixed(Huffman& literals, Huffman& distances)
 	Build(distances, lengths, kDistanceSymbols);
 }
 
-bool Dynamic(Reader& reader, std::vector<uint8_t>& out)
+bool Dynamic(Reader& reader, std::vector<uint8_t>& out, size_t maxOutput)
 {
 	const int literalCount = reader.Bits(5) + 257;
 	const int distanceCount = reader.Bits(5) + 1;
@@ -231,8 +253,8 @@ bool Dynamic(Reader& reader, std::vector<uint8_t>& out)
 	for (int i = codeCount; i < 19; ++i)
 		lengths[kCodeLengthOrder[i]] = 0;
 
-	Huffman codeLengths;
-	if (reader.failed || !Build(codeLengths, lengths, 19))
+	Huffman codeLengths = {};
+	if (reader.failed || Build(codeLengths, lengths, 19) != BuildStatus::Ok)
 		return false;
 
 	const int total = literalCount + distanceCount;
@@ -280,15 +302,16 @@ bool Dynamic(Reader& reader, std::vector<uint8_t>& out)
 	if (lengths[256] == 0)
 		return false;
 
-	Huffman literals;
-	Huffman distances;
+	Huffman literals = {};
+	Huffman distances = {};
 
-	if (!Build(literals, lengths, literalCount))
+	if (Build(literals, lengths, literalCount) != BuildStatus::Ok)
 		return false;
 
-	Build(distances, lengths + literalCount, distanceCount);
+	if (Build(distances, lengths + literalCount, distanceCount) == BuildStatus::Invalid)
+		return false;
 
-	return Block(reader, literals, distances, out);
+	return Block(reader, literals, distances, out, maxOutput);
 }
 
 struct Writer
@@ -393,19 +416,20 @@ int Hash(const uint8_t* at)
 
 }
 
-bool Deflate::Inflate(const uint8_t* source, size_t size, std::vector<uint8_t>& out, size_t expected)
+bool Deflate::Inflate(const uint8_t* source, size_t size, std::vector<uint8_t>& out, size_t expected,
+	size_t maxOutput)
 {
-	if (source == nullptr)
+	if (source == nullptr || maxOutput == 0)
 		return false;
 
 	out.clear();
 	if (expected != 0)
-		out.reserve(expected);
+		out.reserve((std::min)(expected, (std::min)(maxOutput, kMaxInitialReserve)));
 
 	Reader reader = { source, size, 0, 0, 0, false };
 
-	Huffman fixedLiterals;
-	Huffman fixedDistances;
+	Huffman fixedLiterals = {};
+	Huffman fixedDistances = {};
 	BuildFixed(fixedLiterals, fixedDistances);
 
 	for (;;)
@@ -419,11 +443,11 @@ bool Deflate::Inflate(const uint8_t* source, size_t size, std::vector<uint8_t>& 
 		bool ok = false;
 
 		if (type == 0)
-			ok = Stored(reader, out);
+			ok = Stored(reader, out, maxOutput);
 		else if (type == 1)
-			ok = Block(reader, fixedLiterals, fixedDistances, out);
+			ok = Block(reader, fixedLiterals, fixedDistances, out, maxOutput);
 		else if (type == 2)
-			ok = Dynamic(reader, out);
+			ok = Dynamic(reader, out, maxOutput);
 
 		if (!ok)
 			return false;
@@ -433,7 +457,8 @@ bool Deflate::Inflate(const uint8_t* source, size_t size, std::vector<uint8_t>& 
 	}
 }
 
-bool Deflate::Gunzip(const uint8_t* source, size_t size, std::vector<uint8_t>& out, size_t expected)
+bool Deflate::Gunzip(const uint8_t* source, size_t size, std::vector<uint8_t>& out, size_t expected,
+	size_t maxOutput)
 {
 	if (source == nullptr || size < 18 || source[0] != 0x1f || source[1] != 0x8b || source[2] != 8)
 		return false;
@@ -443,11 +468,14 @@ bool Deflate::Gunzip(const uint8_t* source, size_t size, std::vector<uint8_t>& o
 
 	if (flags & 0x04)
 	{
-		if (at + 2 > size)
+		if (size - at < 2)
 			return false;
 
 		const size_t extra = static_cast<size_t>(source[at]) |
 			(static_cast<size_t>(source[at + 1]) << 8);
+
+		if (size - at - 2 < extra)
+			return false;
 
 		at += 2 + extra;
 	}
@@ -460,16 +488,24 @@ bool Deflate::Gunzip(const uint8_t* source, size_t size, std::vector<uint8_t>& o
 		while (at < size && source[at] != 0)
 			++at;
 
+		if (at >= size)
+			return false;
+
 		++at;
 	}
 
 	if (flags & 0x02)
-		at += 2;
+	{
+		if (size - at < 2)
+			return false;
 
-	if (at >= size)
+		at += 2;
+	}
+
+	if (size - at < 8)
 		return false;
 
-	return Inflate(source + at, size - at, out, expected);
+	return Inflate(source + at, size - at - 8, out, expected, maxOutput);
 }
 
 bool Deflate::Compress(const uint8_t* source, size_t size, std::vector<uint8_t>& out)
@@ -590,11 +626,10 @@ void AppendBig(std::vector<uint8_t>& out, uint32_t value)
 
 uint32_t Deflate::Crc32(const uint8_t* source, size_t size)
 {
-	static uint32_t table[256];
-	static bool built = false;
-
-	if (!built)
+	static const std::array<uint32_t, 256> table = []()
 	{
+		std::array<uint32_t, 256> entries = {};
+
 		for (uint32_t i = 0; i < 256; ++i)
 		{
 			uint32_t value = i;
@@ -602,11 +637,14 @@ uint32_t Deflate::Crc32(const uint8_t* source, size_t size)
 			for (int bit = 0; bit < 8; ++bit)
 				value = (value & 1u) ? (0xedb88320u ^ (value >> 1)) : (value >> 1);
 
-			table[i] = value;
+			entries[i] = value;
 		}
 
-		built = true;
-	}
+		return entries;
+	}();
+
+	if (source == nullptr || size == 0)
+		return 0;
 
 	uint32_t crc = 0xffffffffu;
 
@@ -618,6 +656,9 @@ uint32_t Deflate::Crc32(const uint8_t* source, size_t size)
 
 uint32_t Deflate::Adler32(const uint8_t* source, size_t size)
 {
+	if (source == nullptr || size == 0)
+		return 1;
+
 	uint32_t low = 1;
 	uint32_t high = 0;
 

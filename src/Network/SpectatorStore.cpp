@@ -9,6 +9,7 @@
 #include "Network/RoomWatch/InputStore.h"
 
 #include <algorithm>
+#include <climits>
 #include <cstring>
 
 namespace {
@@ -244,7 +245,7 @@ bool SpectatorStore::IsFeedOnly()
 
 void SpectatorStore::StoreHistory(int first, int count, int bytes, const uint8_t* data)
 {
-	if (first < 0 || count <= 0 || bytes <= 0 || data == nullptr ||
+	if (first < 0 || count <= 0 || first > INT_MAX - count || bytes <= 0 || data == nullptr ||
 		bytes > InputStore::kBodyBytes - static_cast<int>(sizeof(int32_t)))
 	{
 		return;

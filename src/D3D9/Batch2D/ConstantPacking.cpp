@@ -10,7 +10,8 @@ constexpr uint32_t kRegisterBytes = 16;
 constexpr uint32_t kFloatBytes = sizeof(float);
 constexpr uint32_t kMatrixSide = 4;
 constexpr uint32_t kVertexShaderRegisters = 256;
-constexpr uint32_t kMostFloats = kVertexShaderRegisters * 4;
+constexpr uint32_t kRegisterFloats = kRegisterBytes / kFloatBytes;
+constexpr uint32_t kMostFloats = kVertexShaderRegisters * kRegisterFloats;
 
 const char* PackMatrix(const ConstantSlot& slot, IParameterSource& source, uint8_t* buffer, uint32_t capacity)
 {
@@ -38,7 +39,13 @@ const char* PackNumeric(const ConstantSlot& slot, IParameterSource& source, uint
 	if (slot.offset + (elements - 1) * kRegisterBytes + slot.columns * kFloatBytes > capacity)
 		return "it does not fit the constant buffer";
 
-	float values[kMostFloats] = {};
+	if (slot.columns == kRegisterFloats)
+	{
+		return source.Floats(slot.name.c_str(), reinterpret_cast<float*>(buffer + slot.offset), count) ? nullptr :
+			"the effect has no such parameter";
+	}
+
+	float values[kMostFloats];
 	if (!source.Floats(slot.name.c_str(), values, count))
 		return "the effect has no such parameter";
 

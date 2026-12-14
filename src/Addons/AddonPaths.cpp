@@ -1,5 +1,7 @@
 #include "Addons/AddonPaths.h"
 
+#include <Windows.h>
+
 #include <algorithm>
 #include <cctype>
 
@@ -62,6 +64,68 @@ std::string AddonPaths::Resolve(const std::string& folder, const std::string& pa
 		return folder + normalised;
 
 	return folder + kSeparator + normalised;
+}
+
+bool AddonPaths::ResolveContained(const std::string& folder, const std::string& path, std::string& outResolved)
+{
+	outResolved.clear();
+
+	if (folder.empty() || path.empty())
+		return false;
+
+	std::string normalised = path;
+	std::replace(normalised.begin(), normalised.end(), '/', kSeparator);
+
+	if (IsAbsolute(normalised) || normalised.find(':') != std::string::npos)
+		return false;
+
+	for (const char c : normalised)
+	{
+		const unsigned char u = static_cast<unsigned char>(c);
+
+		if (u < 0x20 || u == 0x7f)
+			return false;
+	}
+
+	size_t cursor = 0;
+
+	while (cursor < normalised.size())
+	{
+		const size_t next = normalised.find(kSeparator, cursor);
+		const size_t end = next == std::string::npos ? normalised.size() : next;
+		const std::string seg = normalised.substr(cursor, end - cursor);
+
+		if (seg == "..")
+			return false;
+
+		cursor = next == std::string::npos ? normalised.size() : next + 1;
+	}
+
+	char fullBase[MAX_PATH * 4] = {};
+	char fullTarget[MAX_PATH * 4] = {};
+	const std::string combined = Resolve(folder, normalised);
+	const DWORD baseLen = GetFullPathNameA(folder.c_str(), sizeof(fullBase), fullBase, nullptr);
+	const DWORD targetLen = GetFullPathNameA(combined.c_str(), sizeof(fullTarget), fullTarget, nullptr);
+
+	if (baseLen == 0 || baseLen >= sizeof(fullBase) || targetLen == 0 || targetLen >= sizeof(fullTarget))
+		return false;
+
+	std::string base(fullBase, baseLen);
+	std::string target(fullTarget, targetLen);
+
+	while (base.size() > 3 && base.back() == kSeparator)
+		base.pop_back();
+
+	if (!StartsWithNoCase(target, base + kSeparator))
+		return false;
+
+	const DWORD attrs = GetFileAttributesA(target.c_str());
+
+	if (attrs != INVALID_FILE_ATTRIBUTES && (attrs & FILE_ATTRIBUTE_REPARSE_POINT) != 0)
+		return false;
+
+	outResolved = std::move(target);
+	return true;
 }
 
 std::string AddonPaths::RmlUrl(const std::string& root, const std::string& fullPath)

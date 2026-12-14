@@ -3,6 +3,7 @@
 #include "Core/logger.h"
 #include "Web/HttpRequest.h"
 
+#include <cstring>
 #include <utility>
 
 namespace {
@@ -30,6 +31,13 @@ PaletteHubClient::PaletteHubClient(std::string baseUrl)
 bool PaletteHubClient::Call(const char* method, const std::string& path, const std::string& token,
 	const std::string& body, std::string& outAnswer, PaletteHubProtocol::Error& outError) const
 {
+	if (_strnicmp(m_baseUrl.c_str(), "https://", 8) != 0)
+	{
+		outError.code = kNetworkError;
+		outError.message = "The palette server address must use https://.";
+		return false;
+	}
+
 	HttpRequest::Request request;
 	request.method = method;
 	request.url = m_baseUrl + path;

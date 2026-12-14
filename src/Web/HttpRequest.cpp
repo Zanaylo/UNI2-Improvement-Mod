@@ -6,6 +6,7 @@
 #include <Windows.h>
 #include <wininet.h>
 
+#include <cctype>
 #include <cstdio>
 
 #pragma comment(lib, "wininet.lib")
@@ -17,7 +18,7 @@ constexpr DWORD kReadChunk = 16384;
 constexpr size_t kMaxAnswer = 2u * 1024u * 1024u;
 constexpr DWORD kUrlPartChars = 2048;
 constexpr DWORD kRequestFlags = INTERNET_FLAG_RELOAD | INTERNET_FLAG_NO_CACHE_WRITE | INTERNET_FLAG_NO_UI |
-	INTERNET_FLAG_NO_COOKIES | INTERNET_FLAG_PRAGMA_NOCACHE;
+	INTERNET_FLAG_NO_COOKIES | INTERNET_FLAG_PRAGMA_NOCACHE | INTERNET_FLAG_NO_AUTO_REDIRECT;
 
 class Handle
 {
@@ -54,8 +55,44 @@ std::string Describe(const char* english)
 	return TrFormat("%s (Windows error %lu)", Tr(english), code);
 }
 
+bool HasControlOrNul(const std::string& text)
+{
+	for (const char c : text)
+	{
+		const unsigned char u = static_cast<unsigned char>(c);
+
+		if (u < 0x20 || u == 0x7f)
+			return true;
+	}
+
+	return false;
+}
+
+bool ValidToken(const std::string& text)
+{
+	if (text.empty())
+		return false;
+
+	for (const char c : text)
+	{
+		const unsigned char u = static_cast<unsigned char>(c);
+
+		if (u <= 0x20 || u >= 0x7f || c == ':' || c == '(' || c == ')' || c == '<' || c == '>' ||
+			c == '@' || c == ',' || c == ';' || c == '\\' || c == '"' || c == '/' || c == '[' ||
+			c == ']' || c == '?' || c == '=' || c == '{' || c == '}')
+		{
+			return false;
+		}
+	}
+
+	return true;
+}
+
 bool Crack(const std::string& url, Target& out)
 {
+	if (url.empty() || HasControlOrNul(url))
+		return false;
+
 	char host[kUrlPartChars] = {};
 	char path[kUrlPartChars] = {};
 	char extra[kUrlPartChars] = {};
@@ -72,6 +109,9 @@ bool Crack(const std::string& url, Target& out)
 	if (!InternetCrackUrlA(url.c_str(), static_cast<DWORD>(url.size()), 0, &parts))
 		return false;
 
+	if (parts.nScheme != INTERNET_SCHEME_HTTPS && parts.nScheme != INTERNET_SCHEME_HTTP)
+		return false;
+
 	out.secure = parts.nScheme == INTERNET_SCHEME_HTTPS;
 	out.port = parts.nPort;
 	out.host = host;
@@ -79,14 +119,27 @@ bool Crack(const std::string& url, Target& out)
 	return !out.host.empty();
 }
 
-std::string JoinHeaders(const std::vector<HttpRequest::Header>& headers)
+bool JoinHeaders(const std::vector<HttpRequest::Header>& headers, std::string& out)
 {
-	std::string joined;
+	out.clear();
 
 	for (const HttpRequest::Header& header : headers)
-		joined += header.name + ": " + header.value + "\r\n";
+	{
+		if (!ValidToken(header.name))
+			return false;
 
-	return joined;
+		for (const char c : header.value)
+		{
+			const unsigned char u = static_cast<unsigned char>(c);
+
+			if ((u < 0x20 && c != '\t') || u == 0x7f)
+				return false;
+		}
+
+		out += header.name + ": " + header.value + "\r\n";
+	}
+
+	return true;
 }
 
 void SetTimeouts(HINTERNET session)
@@ -114,15 +167,19 @@ bool ReadBody(HINTERNET request, std::string& out)
 	char buffer[kReadChunk];
 	DWORD read = 0;
 
-	while (InternetReadFile(request, buffer, kReadChunk, &read) && read != 0)
+	for (;;)
 	{
-		if (out.size() + read > kMaxAnswer)
+		if (!InternetReadFile(request, buffer, kReadChunk, &read))
+			return false;
+
+		if (read == 0)
+			return true;
+
+		if (kMaxAnswer - out.size() < read)
 			return false;
 
 		out.append(buffer, read);
 	}
-
-	return true;
 }
 
 }
@@ -134,9 +191,17 @@ bool HttpRequest::Send(const Request& request, Response& out, std::string& outEr
 
 	Target target;
 
-	if (!Crack(request.url, target))
+	if (!ValidToken(request.method) || !Crack(request.url, target))
 	{
 		outError = Tr("the address could not be read");
+		return false;
+	}
+
+	std::string headers;
+
+	if (!JoinHeaders(request.headers, headers))
+	{
+		outError = Tr("the request headers are invalid");
 		return false;
 	}
 
@@ -169,7 +234,6 @@ bool HttpRequest::Send(const Request& request, Response& out, std::string& outEr
 		return false;
 	}
 
-	const std::string headers = JoinHeaders(request.headers);
 	void* const body = request.body.empty() ? nullptr : const_cast<char*>(request.body.data());
 
 	if (!HttpSendRequestA(handle.Get(), headers.c_str(), static_cast<DWORD>(headers.size()), body,

@@ -5,6 +5,7 @@
 #include "D3D9/Batch2D/RegisterSnapshot.h"
 #include "D3D9/Batch2D/ReplayResources.h"
 #include "D3D9/Device/StageDetail.h"
+#include "D3D9/Stage3D/GeometrySource.h"
 
 #include <d3d12.h>
 #include <d3d9.h>
@@ -18,6 +19,7 @@ namespace Stage3D
 		Batch2D::EffectBatchRenderer& renderer;
 		Batch2D::ProgramCache& programs;
 		Batch2D::RegisterSnapshot& registers;
+		IGeometrySource* geometry = nullptr;
 	};
 
 	struct PassTarget

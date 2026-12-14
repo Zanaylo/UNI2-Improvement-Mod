@@ -259,13 +259,49 @@ int LuaUiInputText(lua_State* L)
 	return 2;
 }
 
+bool IsSafeIntFormat(const char* format)
+{
+	if (format == nullptr)
+		return false;
+
+	int specifiers = 0;
+
+	for (const char* p = format; *p != '\0'; ++p)
+	{
+		if (*p != '%')
+			continue;
+
+		++p;
+
+		if (*p == '%')
+			continue;
+
+		if (++specifiers > 1)
+			return false;
+
+		while (*p == '-' || *p == '+' || *p == ' ' || *p == '#' || *p == '0')
+			++p;
+
+		while (*p >= '0' && *p <= '9')
+			++p;
+
+		if (*p != 'd' && *p != 'i' && *p != 'u' && *p != 'x' && *p != 'X')
+			return false;
+	}
+
+	return true;
+}
+
 int LuaUiSliderInt(lua_State* L)
 {
 	const char* const label = luaL_checkstring(L, 1);
 	int value = static_cast<int>(luaL_checkinteger(L, 2));
 	const int low = static_cast<int>(luaL_checkinteger(L, 3));
 	const int high = static_cast<int>(luaL_checkinteger(L, 4));
-	const char* const format = luaL_optstring(L, 5, "%d");
+	const char* format = luaL_optstring(L, 5, "%d");
+
+	if (!IsSafeIntFormat(format))
+		format = "%d";
 
 	const bool changed = ImGui::SliderInt(label, &value, low, high, format);
 	lua_pushboolean(L, changed ? 1 : 0);

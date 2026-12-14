@@ -17,9 +17,12 @@
 namespace {
 
 constexpr DWORD kReadChunk = 32768;
+constexpr DWORD kConnectTimeoutMs = 20000;
+constexpr DWORD kReceiveTimeoutMs = 60000;
 constexpr DWORD kOpenFlags = INTERNET_FLAG_RELOAD | INTERNET_FLAG_NO_CACHE_WRITE |
 	INTERNET_FLAG_NO_UI | INTERNET_FLAG_PRAGMA_NOCACHE;
 constexpr size_t kMaxText = 4u * 1024u * 1024u;
+constexpr uint64_t kMaxDownloadBytes = 512ull * 1024ull * 1024ull;
 
 std::wstring Widen(const std::string& value)
 {
@@ -70,6 +73,11 @@ std::string Describe(const char* prefix, DWORD code)
 bool IsSecure(const std::string& url)
 {
 	return _strnicmp(url.c_str(), "https://", 8) == 0;
+}
+
+bool IsHttpScheme(const std::string& url)
+{
+	return IsSecure(url) || _strnicmp(url.c_str(), "http://", 7) == 0;
 }
 
 class Sink
@@ -155,6 +163,12 @@ void Session::ReadHeaders()
 
 bool Session::Open(const std::string& url, std::string& outError)
 {
+	if (!IsHttpScheme(url))
+	{
+		outError = "only http:// and https:// addresses are allowed";
+		return false;
+	}
+
 	m_session = InternetOpenW(Widen(UNI2_IM_USER_AGENT).c_str(), INTERNET_OPEN_TYPE_PRECONFIG,
 		nullptr, nullptr, 0);
 
@@ -163,6 +177,12 @@ bool Session::Open(const std::string& url, std::string& outError)
 		outError = Describe("no internet session", GetLastError());
 		return false;
 	}
+
+	DWORD connectTimeout = kConnectTimeoutMs;
+	DWORD receiveTimeout = kReceiveTimeoutMs;
+	InternetSetOptionW(m_session, INTERNET_OPTION_CONNECT_TIMEOUT, &connectTimeout, sizeof(connectTimeout));
+	InternetSetOptionW(m_session, INTERNET_OPTION_SEND_TIMEOUT, &connectTimeout, sizeof(connectTimeout));
+	InternetSetOptionW(m_session, INTERNET_OPTION_RECEIVE_TIMEOUT, &receiveTimeout, sizeof(receiveTimeout));
 
 	const DWORD flags = kOpenFlags | (IsSecure(url) ? INTERNET_FLAG_SECURE : 0u);
 	const wchar_t* const headers = L"Accept: */*\r\n";
@@ -204,9 +224,18 @@ std::string Http::HostOf(const std::string& url)
 
 	start = start == std::string::npos ? 0 : start + 3;
 
-	const size_t end = url.find_first_of("/?#", start);
+	const size_t end = url.find_first_of("/\\?#", start);
+	std::string authority = url.substr(start, end == std::string::npos ? std::string::npos : end - start);
 
-	return url.substr(start, end == std::string::npos ? std::string::npos : end - start);
+	const size_t at = authority.rfind('@');
+	if (at != std::string::npos)
+		authority = authority.substr(at + 1);
+
+	const size_t colon = authority.find(':');
+	if (colon != std::string::npos)
+		authority.resize(colon);
+
+	return authority;
 }
 
 bool Http::GetText(const std::string& url, std::string& out, std::string& outError)
@@ -222,10 +251,21 @@ bool Http::GetText(const std::string& url, std::string& out, std::string& outErr
 	std::vector<char> buffer(kReadChunk);
 	DWORD read = 0;
 
-	while (session.Read(buffer.data(), kReadChunk, read) && read != 0)
+	for (;;)
 	{
-		if (out.size() + read > kMaxText)
+		if (!session.Read(buffer.data(), kReadChunk, read))
 		{
+			out.clear();
+			outError = Describe("the download stopped early", GetLastError());
+			return false;
+		}
+
+		if (read == 0)
+			break;
+
+		if (kMaxText - out.size() < read)
+		{
+			out.clear();
 			outError = "the answer is too large";
 			return false;
 		}
@@ -252,6 +292,14 @@ bool Http::Download(const std::string& url, const std::string& path, Progress* p
 	if (!session.Open(url, outError))
 		return false;
 
+	const uint64_t total = session.ContentLength();
+
+	if (total > kMaxDownloadBytes)
+	{
+		outError = "the download exceeds the maximum allowed size";
+		return false;
+	}
+
 	Sink sink;
 
 	if (!sink.Open(path))
@@ -261,12 +309,30 @@ bool Http::Download(const std::string& url, const std::string& path, Progress* p
 	}
 
 	std::vector<char> buffer(kReadChunk);
-	const uint64_t total = session.ContentLength();
 	uint64_t received = 0;
 	DWORD read = 0;
 
-	while (session.Read(buffer.data(), kReadChunk, read) && read != 0)
+	for (;;)
 	{
+		if (!session.Read(buffer.data(), kReadChunk, read))
+		{
+			sink.Close();
+			DeleteFileA(path.c_str());
+			outError = Describe("the download stopped early", GetLastError());
+			return false;
+		}
+
+		if (read == 0)
+			break;
+
+		if (kMaxDownloadBytes - received < read)
+		{
+			sink.Close();
+			DeleteFileA(path.c_str());
+			outError = "the download exceeds the maximum allowed size";
+			return false;
+		}
+
 		if (!sink.Write(buffer.data(), read))
 		{
 			sink.Close();

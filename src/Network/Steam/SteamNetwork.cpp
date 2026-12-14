@@ -132,19 +132,37 @@ bool SteamNetwork::Receive(void* buffer, int capacity, int& outSize, uint64_t& o
 	uint32_t size = 0;
 	uint32_t got = 0;
 	uint64_t from = 0;
+	bool available = false;
 	bool read = false;
+	bool oversized = false;
 
 	__try
 	{
-		read = g_available(networking, &size, kChannel) && size != 0 &&
+		available = g_available(networking, &size, kChannel) && size != 0;
+
+		if (available && size > static_cast<uint32_t>(capacity))
+		{
+			oversized = true;
 			g_read(networking, buffer, static_cast<uint32_t>(capacity), &got, &from, kChannel);
+		}
+		else if (available)
+		{
+			read = g_read(networking, buffer, static_cast<uint32_t>(capacity), &got, &from, kChannel);
+		}
 	}
 	__except (EXCEPTION_EXECUTE_HANDLER)
 	{
 		read = false;
 	}
 
-	if (!read)
+	if (oversized)
+	{
+		NetLog::Write("steam networking: dropped oversized packet (%u B > %d B) from %llu", size, capacity,
+			static_cast<unsigned long long>(from));
+		return false;
+	}
+
+	if (!read || got == 0 || got > static_cast<uint32_t>(capacity))
 		return false;
 
 	outSize = static_cast<int>(got);

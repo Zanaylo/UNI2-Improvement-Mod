@@ -1,10 +1,29 @@
 #include "Core/Formats/Json.h"
 
+#include <cctype>
+#include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
 
 namespace Json {
+
+namespace {
+
+constexpr size_t kMaxNodes = 250000;
+
+int HexDigit(char c)
+{
+	if (c >= '0' && c <= '9')
+		return c - '0';
+	if (c >= 'a' && c <= 'f')
+		return 10 + (c - 'a');
+	if (c >= 'A' && c <= 'F')
+		return 10 + (c - 'A');
+	return -1;
+}
+
+}
 
 class Reader
 {
@@ -31,6 +50,7 @@ private:
 	const std::string& m_text;
 	size_t m_at = 0;
 	size_t m_depthLimit;
+	size_t m_nodes = 0;
 };
 
 void Reader::SkipSpace()
@@ -66,14 +86,22 @@ bool Reader::ReadEscape(std::string& out)
 	default: break;
 	}
 
-	if (c != 'u' || m_at + 4 > m_text.size())
+	if (c != 'u' || m_text.size() - m_at < 4)
 		return false;
 
-	char digits[5] = {};
-	memcpy(digits, m_text.c_str() + m_at, 4);
-	m_at += 4;
+	unsigned code = 0;
 
-	const unsigned code = static_cast<unsigned>(strtoul(digits, nullptr, 16));
+	for (int i = 0; i < 4; ++i)
+	{
+		const int nibble = HexDigit(m_text[m_at + i]);
+
+		if (nibble < 0)
+			return false;
+
+		code = (code << 4) | static_cast<unsigned>(nibble);
+	}
+
+	m_at += 4;
 
 	if (code < 0x80)
 	{
@@ -110,6 +138,9 @@ bool Reader::ReadString(std::string& out)
 		if (c == '"')
 			return true;
 
+		if (static_cast<unsigned char>(c) < 0x20)
+			return false;
+
 		if (c != '\\')
 		{
 			out.push_back(c);
@@ -125,14 +156,58 @@ bool Reader::ReadString(std::string& out)
 
 bool Reader::ReadNumber(Value& out)
 {
-	char* end = nullptr;
-	const double value = strtod(m_text.c_str() + m_at, &end);
+	const size_t start = m_at;
+	size_t cursor = m_at;
 
-	if (end == m_text.c_str() + m_at)
+	if (cursor < m_text.size() && m_text[cursor] == '-')
+		++cursor;
+
+	if (cursor >= m_text.size() || !std::isdigit(static_cast<unsigned char>(m_text[cursor])))
 		return false;
 
-	m_at = static_cast<size_t>(end - m_text.c_str());
+	if (m_text[cursor] == '0')
+	{
+		++cursor;
+	}
+	else
+	{
+		while (cursor < m_text.size() && std::isdigit(static_cast<unsigned char>(m_text[cursor])))
+			++cursor;
+	}
 
+	if (cursor < m_text.size() && m_text[cursor] == '.')
+	{
+		++cursor;
+
+		if (cursor >= m_text.size() || !std::isdigit(static_cast<unsigned char>(m_text[cursor])))
+			return false;
+
+		while (cursor < m_text.size() && std::isdigit(static_cast<unsigned char>(m_text[cursor])))
+			++cursor;
+	}
+
+	if (cursor < m_text.size() && (m_text[cursor] == 'e' || m_text[cursor] == 'E'))
+	{
+		++cursor;
+
+		if (cursor < m_text.size() && (m_text[cursor] == '+' || m_text[cursor] == '-'))
+			++cursor;
+
+		if (cursor >= m_text.size() || !std::isdigit(static_cast<unsigned char>(m_text[cursor])))
+			return false;
+
+		while (cursor < m_text.size() && std::isdigit(static_cast<unsigned char>(m_text[cursor])))
+			++cursor;
+	}
+
+	const std::string token = m_text.substr(start, cursor - start);
+	char* end = nullptr;
+	const double value = strtod(token.c_str(), &end);
+
+	if (end == token.c_str() || !std::isfinite(value))
+		return false;
+
+	m_at = cursor;
 	out.m_type = Value::Type_Number;
 	out.m_number = value;
 	return true;
@@ -246,7 +321,7 @@ bool Reader::ReadObject(Value& out, size_t depth)
 
 bool Reader::ReadValue(Value& out, size_t depth)
 {
-	if (depth > m_depthLimit)
+	if (depth > m_depthLimit || ++m_nodes > kMaxNodes)
 		return false;
 
 	SkipSpace();
@@ -314,8 +389,11 @@ double Value::AsNumber(double fallback) const
 
 uint64_t Value::AsUnsigned(uint64_t fallback) const
 {
-	if (m_type != Type_Number || m_number < 0.0)
+	if (m_type != Type_Number || !std::isfinite(m_number) || m_number < 0.0 ||
+		m_number >= 18446744073709551616.0)
+	{
 		return fallback;
+	}
 
 	return static_cast<uint64_t>(m_number);
 }
@@ -356,7 +434,7 @@ bool Parse(const std::string& text, Value& out)
 		return false;
 
 	reader.SkipSpace();
-	return true;
+	return reader.AtEnd();
 }
 
 std::string Quote(const std::string& text)

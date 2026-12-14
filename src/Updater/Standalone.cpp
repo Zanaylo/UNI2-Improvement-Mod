@@ -358,7 +358,7 @@ bool Download(const GitHubRelease::Release& release, ReleasePackage::Variant var
 		return false;
 	}
 
-	const std::string archive = UpdaterPaths::Ansi(Combine(downloads, Wide(package.name)));
+	const std::string archive = UpdaterPaths::Ansi(Combine(downloads, L"release.zip"));
 	const std::string stage = UpdaterPaths::Ansi(handoff.stagedRoot);
 
 	UpdaterUi::Task task;

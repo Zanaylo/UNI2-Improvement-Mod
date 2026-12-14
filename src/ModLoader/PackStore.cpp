@@ -294,7 +294,15 @@ bool PackStore::InstallFromPath(const std::string& gameDir, const std::string& s
 
 	if (IsDirectory(source))
 	{
-		const std::string target = modsRoot + "\\" + LeafOf(source);
+		const std::string leaf = LeafOf(source);
+
+		if (leaf.empty() || leaf.find_first_of("\\/") != std::string::npos || !ZipArchive::IsSafePath(leaf))
+		{
+			outMessage = "Unsafe mod folder name.";
+			return false;
+		}
+
+		const std::string target = modsRoot + "\\" + leaf;
 		int files = 0;
 
 		if (!CopyDirectoryTree(source, target, files))
@@ -303,7 +311,7 @@ bool PackStore::InstallFromPath(const std::string& gameDir, const std::string& s
 			return false;
 		}
 
-		outMessage = "Installed mod folder " + LeafOf(source) + " into mods\\ (" + std::to_string(files) + " file(s)).";
+		outMessage = "Installed mod folder " + leaf + " into mods\\ (" + std::to_string(files) + " file(s)).";
 		Refresh(gameDir);
 		return true;
 	}
@@ -316,7 +324,24 @@ bool PackStore::InstallFromPath(const std::string& gameDir, const std::string& s
 		return false;
 	}
 
-	const std::string destZip = modsRoot + "\\" + LeafOf(source);
+	for (const std::string& entry : names)
+	{
+		if (!entry.empty() && !ZipArchive::IsSafePath(entry))
+		{
+			outMessage = "Archive contains unsafe entry path: " + entry;
+			return false;
+		}
+	}
+
+	const std::string leaf = LeafOf(source);
+
+	if (leaf.empty() || leaf.find_first_of("\\/") != std::string::npos || !ZipArchive::IsSafePath(leaf))
+	{
+		outMessage = "Unsafe archive file name.";
+		return false;
+	}
+
+	const std::string destZip = modsRoot + "\\" + leaf;
 
 	if (!CopyFileA(source.c_str(), destZip.c_str(), FALSE))
 	{

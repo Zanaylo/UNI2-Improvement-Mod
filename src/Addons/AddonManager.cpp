@@ -1,6 +1,7 @@
 #include "Addons/AddonManager.h"
 
 #include "Addons/AddonApi.h"
+#include "Addons/AddonPaths.h"
 #include "Addons/AddonUpdateCheck.h"
 #include "Addons/LuaHost.h"
 #include "Core/Config/FeatureCatalog.h"
@@ -16,6 +17,7 @@
 #include "Core/logger.h"
 #include "Core/utils.h"
 #include "D3D9/Draw/DrawQueue.h"
+#include "Game/Display/DisplaySync.h"
 #include "Game/Display/HudLayers.h"
 #include "Game/Display/HudOpacity.h"
 #include "Game/Engine/CodeSignatures.h"
@@ -29,6 +31,7 @@
 #include "Network/GameResults.h"
 #include "Network/ModPresence.h"
 #include "Network/NetLink.h"
+#include "Network/RoundLog.h"
 #include "Network/RoomWatch/RoomWatchHost.h"
 #include "Network/Spectate/SpectateFeed.h"
 #include "Network/Spectate/SpectateHost.h"
@@ -737,11 +740,36 @@ bool __stdcall HostDrawGameText(int align, int x, int y, const char* text, uint3
 	return GameDraw::Text(static_cast<GameDraw::Align>(align), x, y, text, colour, layer, { font, scale });
 }
 
+bool __stdcall HostGetDisplayTimingInfo(double* outRefreshHz, int* outRefreshesPerFrame)
+{
+	double refreshHz = 0.0;
+	int refreshesPerFrame = 1;
+	if (!DisplaySync::GetTimingInfo(refreshHz, refreshesPerFrame))
+		return false;
+
+	if (outRefreshHz != nullptr)
+		*outRefreshHz = refreshHz;
+	if (outRefreshesPerFrame != nullptr)
+		*outRefreshesPerFrame = refreshesPerFrame;
+	return true;
+}
+
+void __stdcall HostSetDisplayPhaseOffsetNs(int64_t offsetNs)
+{
+	DisplaySync::SetPhaseOffsetNs(offsetNs);
+}
+
+int __stdcall HostGetRoundIndex()
+{
+	return RoundLog::RoundIndex();
+}
+
 void ClearNetplayTools()
 {
 	HostSetSessionBuilder(nullptr, nullptr);
 	HostSetCatchUp(nullptr, nullptr);
 	HostSetPresentSkip(nullptr, nullptr);
+	DisplaySync::SetPhaseOffsetNs(0);
 	KeyboardCapture::SetModalScreen(false);
 	SteamCallbackGate::ClearFilters();
 }
@@ -815,6 +843,9 @@ Uni2AddonHost BuildHostTable()
 	host.isImOverlayOpen = &HostIsImOverlayOpen;
 	host.registerSteamCallbackFilter = &HostRegisterSteamCallbackFilter;
 	host.drawGameText = &HostDrawGameText;
+	host.getDisplayTimingInfo = &HostGetDisplayTimingInfo;
+	host.setDisplayPhaseOffsetNs = &HostSetDisplayPhaseOffsetNs;
+	host.getRoundIndex = &HostGetRoundIndex;
 	return host;
 }
 
@@ -943,7 +974,14 @@ bool ResolveFeatureKey(const std::string& key, FeatureCatalog::Id& outId)
 
 bool LoadNative(const AddonManager::Record& record, const Uni2AddonHost& host, std::string& outError)
 {
-	const std::string dllPath = record.folder + "\\" + record.manifest.nativeDll;
+	std::string dllPath;
+
+	if (!AddonPaths::ResolveContained(record.folder, record.manifest.nativeDll, dllPath))
+	{
+		outError = "native DLL path escapes addon folder: " + record.manifest.nativeDll;
+		return false;
+	}
+
 	const HMODULE module = LoadLibraryA(dllPath.c_str());
 
 	if (module == nullptr)

@@ -60,6 +60,7 @@ struct Watcher
 ConfirmedInputLog g_log(kLogFrames);
 std::vector<Watcher> g_watchers;
 std::vector<uint64_t> g_announced;
+std::vector<uint64_t> g_addedEndpoints;
 uint32_t g_session = 0;
 bool g_hosting = false;
 DWORD g_streamedAt = 0;
@@ -192,6 +193,29 @@ void Withdraw(const RoomWatchWire::Message& leave)
 	g_announcedAt = 0;
 }
 
+bool IsInCurrentLobby(uint64_t id)
+{
+	const uint64_t lobby = NetLink::Lobby();
+
+	if (lobby == 0 || id == 0)
+		return false;
+
+	const int count = (std::min)(SteamInterfaces::GetNumLobbyMembers(lobby), ModPresence::kMaxMembers);
+
+	for (int i = 0; i < count; ++i)
+	{
+		if (SteamInterfaces::GetLobbyMemberByIndex(lobby, i) == id)
+			return true;
+	}
+
+	return false;
+}
+
+bool WasEndpointAdded(uint64_t id)
+{
+	return std::find(g_addedEndpoints.begin(), g_addedEndpoints.end(), id) != g_addedEndpoints.end();
+}
+
 void StopHosting(const char* why)
 {
 	if (!g_hosting && g_watchers.empty())
@@ -206,6 +230,7 @@ void StopHosting(const char* why)
 
 	NetLog::Write("room watch host: %s, %d watcher(s) released", why, static_cast<int>(g_watchers.size()));
 	g_watchers.clear();
+	g_addedEndpoints.clear();
 	g_log.Reset();
 	g_hosting = false;
 	g_session = 0;
@@ -257,8 +282,14 @@ void OnJoin(uint64_t from, const NetLink::Snapshot& link)
 		return;
 	}
 
-	if (!ModPresence::PeerHasMod(from))
-		NetLog::Write("room watch host: %llu is not in this room's last scan, accepted anyway", static_cast<unsigned long long>(from));
+	const uint64_t self = SteamInterfaces::GetLocalSteamId();
+
+	if (from == 0 || from == self || from == NetLink::Peer() || !IsInCurrentLobby(from))
+	{
+		NetLog::Write("room watch host: rejected join from %llu (not an eligible lobby member)",
+			static_cast<unsigned long long>(from));
+		return;
+	}
 
 	Accept(from, link);
 }
@@ -328,11 +359,23 @@ void OnReady(uint64_t from, const NetLink::Snapshot& link)
 
 	int cursor = 0;
 	const int index = ReadInt(link.session + GameOffsets::kGgpoSpectatorCount);
+
+	if (WasEndpointAdded(from) || index < 0 || index >= GameOffsets::kGgpoMostSpectators)
+	{
+		RoomWatchWire::Added added = {};
+		added.message = RoomWatchWire::Make(RoomWatchWire::Type_Added, 0);
+		added.result = kAddFailed;
+		added.cursor = 0;
+		Send(from, &added, sizeof(added), kMessageTtlMs, "room watch added");
+		return;
+	}
+
 	const int result = AddEndpoint(link.session, from, cursor);
 	watcher->added = result == 0;
 
 	if (watcher->added)
 	{
+		g_addedEndpoints.push_back(from);
 		watcher->endpoint = index;
 		WriteEndpointTimeout(link.session, index, kJoinSyncTimeoutMs);
 	}
@@ -359,6 +402,12 @@ void OnAck(uint64_t from, const uint8_t* data, int size, const NetLink::Snapshot
 	memcpy(&ack, data, sizeof(ack));
 
 	const int confirmed = ConfirmedFrameFor(link);
+
+	if (ack.contiguous < -1 || (confirmed >= 0 && ack.contiguous > confirmed))
+		return;
+
+	if (ack.firstLive != HistoryPlan::kUnknownFrame && ack.firstLive < 0)
+		return;
 
 	if (ack.contiguous > watcher->acked || (confirmed >= 0 && ack.contiguous >= confirmed))
 		watcher->progressAt = GetTickCount();

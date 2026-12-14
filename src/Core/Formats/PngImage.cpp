@@ -10,6 +10,18 @@ constexpr size_t kSignature = 8;
 constexpr size_t kChunkFrame = 12;
 constexpr size_t kHeaderBody = 13;
 constexpr size_t kZlibHeader = 2;
+constexpr size_t kZlibTrailer = 4;
+constexpr int kMaxSide = 8192;
+constexpr uint64_t kMaxPixels = 16777216ull;
+constexpr size_t kMaxStreamBytes = 64 * 1024 * 1024;
+
+bool ValidDimensions(int width, int height)
+{
+	if (width <= 0 || height <= 0 || width > kMaxSide || height > kMaxSide)
+		return false;
+
+	return static_cast<uint64_t>(width) * static_cast<uint64_t>(height) <= kMaxPixels;
+}
 
 const uint8_t kMagic[kSignature] = { 137, 'P', 'N', 'G', 13, 10, 26, 10 };
 
@@ -72,12 +84,18 @@ uint8_t Restore(uint8_t filter, int raw, int left, int above, int corner)
 bool Unfilter(const uint8_t* raw, size_t rawSize, int width, int height, int channels,
 	std::vector<uint8_t>& out)
 {
-	const size_t stride = static_cast<size_t>(width) * channels;
-
-	if (stride == 0 || rawSize < (stride + 1) * static_cast<size_t>(height))
+	if (!ValidDimensions(width, height) || channels <= 0 || channels > 4)
 		return false;
 
-	out.assign(stride * height, 0);
+	const uint64_t stride64 = static_cast<uint64_t>(width) * static_cast<uint64_t>(channels);
+	const uint64_t need64 = (stride64 + 1) * static_cast<uint64_t>(height);
+	const uint64_t out64 = stride64 * static_cast<uint64_t>(height);
+
+	if (stride64 == 0 || need64 > rawSize || out64 > static_cast<uint64_t>(SIZE_MAX))
+		return false;
+
+	const size_t stride = static_cast<size_t>(stride64);
+	out.assign(static_cast<size_t>(out64), 0);
 
 	for (int row = 0; row < height; ++row)
 	{
@@ -160,7 +178,10 @@ void Scatter(const std::vector<uint8_t>& lines, const Pass& pass, int width, int
 
 bool Deinterlace(const std::vector<uint8_t>& raw, int width, int height, int channels, std::vector<uint8_t>& out)
 {
-	out.assign(static_cast<size_t>(width) * height * channels, 0);
+	if (!ValidDimensions(width, height) || channels <= 0 || channels > 4)
+		return false;
+
+	out.assign(static_cast<size_t>(width) * static_cast<size_t>(height) * static_cast<size_t>(channels), 0);
 	size_t at = 0;
 
 	for (const Pass& pass : kAdam7)
@@ -172,7 +193,7 @@ bool Deinterlace(const std::vector<uint8_t>& raw, int width, int height, int cha
 
 		std::vector<uint8_t> lines;
 
-		if (at + bytes > raw.size() || !Unfilter(&raw[at], bytes, PassSize(width, pass.x, pass.stepX),
+		if (raw.size() - at < bytes || !Unfilter(&raw[at], bytes, PassSize(width, pass.x, pass.stepX),
 			PassSize(height, pass.y, pass.stepY), channels, lines))
 		{
 			return false;
@@ -298,14 +319,18 @@ bool Parse(const std::vector<uint8_t>& blob, Raster& out)
 	std::vector<uint8_t> stream;
 	size_t at = kSignature;
 
-	while (at + kChunkFrame <= blob.size())
+	while (blob.size() - at >= kChunkFrame)
 	{
-		const size_t length = Big32(blob, at);
+		const uint32_t rawLength = Big32(blob, at);
 		const size_t body = at + 8;
 
-		if (body + length + 4 > blob.size())
+		if (rawLength > 0x7fffffffu || rawLength > blob.size() - body ||
+			blob.size() - body - rawLength < 4)
+		{
 			return false;
+		}
 
+		const size_t length = static_cast<size_t>(rawLength);
 		const uint8_t* const tag = &blob[at + 4];
 
 		if (memcmp(tag, "IEND", 4) == 0)
@@ -321,17 +346,29 @@ bool Parse(const std::vector<uint8_t>& blob, Raster& out)
 			out.width = static_cast<int>(Big32(blob, body));
 			out.height = static_cast<int>(Big32(blob, body + 4));
 			out.colour = blob[body + 9];
+
+			if (!ValidDimensions(out.width, out.height))
+				return false;
 		}
 		else if (memcmp(tag, "PLTE", 4) == 0)
 		{
+			if (length > 768)
+				return false;
+
 			out.palette.assign(blob.begin() + body, blob.begin() + body + length);
 		}
 		else if (memcmp(tag, "tRNS", 4) == 0)
 		{
+			if (length > 256)
+				return false;
+
 			out.clear.assign(blob.begin() + body, blob.begin() + body + length);
 		}
 		else if (memcmp(tag, "IDAT", 4) == 0)
 		{
+			if (kMaxStreamBytes - stream.size() < length)
+				return false;
+
 			stream.insert(stream.end(), blob.begin() + body, blob.begin() + body + length);
 		}
 
@@ -340,14 +377,29 @@ bool Parse(const std::vector<uint8_t>& blob, Raster& out)
 
 	out.channels = ChannelsOf(out.colour);
 
-	if (out.width <= 0 || out.height <= 0 || out.channels == 0 || stream.size() <= kZlibHeader)
+	if (!ValidDimensions(out.width, out.height) || out.channels == 0 ||
+		stream.size() < kZlibHeader + kZlibTrailer)
+	{
+		return false;
+	}
+
+	const uint8_t cmf = stream[0];
+	const uint8_t flg = stream[1];
+
+	if ((cmf & 0x0f) != 8 || ((static_cast<unsigned>(cmf) * 256u + flg) % 31u) != 0 || (flg & 0x20) != 0)
 		return false;
 
 	const size_t expected = out.interlaced ? InterlacedBytes(out.width, out.height, out.channels)
-		: (static_cast<size_t>(out.width) * out.channels + 1) * out.height;
+		: (static_cast<size_t>(out.width) * out.channels + 1) * static_cast<size_t>(out.height);
 	std::vector<uint8_t> raw;
 
-	if (!Deflate::Inflate(stream.data() + kZlibHeader, stream.size() - kZlibHeader, raw, expected))
+	if (!Deflate::Inflate(stream.data() + kZlibHeader, stream.size() - kZlibHeader - kZlibTrailer,
+		raw, expected, expected))
+	{
+		return false;
+	}
+
+	if (raw.size() != expected)
 		return false;
 
 	if (out.interlaced)
@@ -395,7 +447,7 @@ bool PngImage::DecodeIndices(const std::vector<uint8_t>& blob, int& outWidth, in
 
 bool PngImage::Encode(int width, int height, const std::vector<uint8_t>& bgra, std::vector<uint8_t>& outPng)
 {
-	if (width <= 0 || height <= 0 || bgra.size() < static_cast<size_t>(width) * height * 4)
+	if (!ValidDimensions(width, height) || bgra.size() < static_cast<size_t>(width) * static_cast<size_t>(height) * 4)
 		return false;
 
 	const std::vector<uint8_t> raw = SubFilteredRgb(width, height, bgra);

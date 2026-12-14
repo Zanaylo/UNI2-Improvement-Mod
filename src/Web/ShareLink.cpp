@@ -1,5 +1,10 @@
 #include "Web/ShareLink.h"
 
+#include "Web/Http.h"
+
+#include <cctype>
+#include <cstring>
+
 namespace {
 
 constexpr const char* kDriveHost = "drive.google.com";
@@ -22,6 +27,22 @@ std::string Between(const std::string& url, const std::string& marker, const cha
 	return url.substr(from, to == std::string::npos ? std::string::npos : to - from);
 }
 
+bool ValidDriveId(const std::string& id)
+{
+	if (id.empty() || id.size() > 128)
+		return false;
+
+	for (const char c : id)
+	{
+		const unsigned char u = static_cast<unsigned char>(c);
+
+		if (!std::isalnum(u) && c != '_' && c != '-')
+			return false;
+	}
+
+	return true;
+}
+
 std::string DriveId(const std::string& url)
 {
 	const std::string fromPath = Between(url, kFilePath, kPathEnd);
@@ -32,9 +53,12 @@ std::string DriveId(const std::string& url)
 
 std::string ShareLink::Direct(const std::string& url)
 {
-	if (url.find(kDriveHost) == std::string::npos)
+	if (_strnicmp(url.c_str(), "https://", 8) != 0)
+		return url;
+
+	if (_stricmp(Http::HostOf(url).c_str(), kDriveHost) != 0)
 		return url;
 
 	const std::string id = DriveId(url);
-	return id.empty() ? url : kDirectFront + id + kDirectBack;
+	return ValidDriveId(id) ? kDirectFront + id + kDirectBack : url;
 }

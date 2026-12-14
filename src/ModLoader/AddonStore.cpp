@@ -143,7 +143,10 @@ void DeleteTree(const std::string& folder)
 
 			if ((found.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) != 0)
 			{
-				DeleteTree(child);
+				if ((found.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT) != 0)
+					RemoveDirectoryA(child.c_str());
+				else
+					DeleteTree(child);
 			}
 			else
 			{
@@ -188,7 +191,30 @@ std::string StemOf(const std::string& path)
 	return dot == std::string::npos ? leaf : leaf.substr(0, dot);
 }
 
-std::string SanitizeFolderName(const std::string& raw, const std::string& fallback)
+bool IsReservedFolderName(const std::string& name)
+{
+	const size_t dot = name.find('.');
+	std::string stem = dot == std::string::npos ? name : name.substr(0, dot);
+
+	while (!stem.empty() && stem.back() == ' ')
+		stem.pop_back();
+
+	static const char* const kReserved[] = {
+		"CON", "PRN", "AUX", "NUL",
+		"COM1", "COM2", "COM3", "COM4", "COM5", "COM6", "COM7", "COM8", "COM9",
+		"LPT1", "LPT2", "LPT3", "LPT4", "LPT5", "LPT6", "LPT7", "LPT8", "LPT9"
+	};
+
+	for (const char* reserved : kReserved)
+	{
+		if (_stricmp(stem.c_str(), reserved) == 0)
+			return true;
+	}
+
+	return false;
+}
+
+std::string CleanFolderSegment(const std::string& raw)
 {
 	std::string out;
 
@@ -200,8 +226,33 @@ std::string SanitizeFolderName(const std::string& raw, const std::string& fallba
 			out.push_back(c);
 	}
 
-	out = Trim(out);
-	return out.empty() ? fallback : out;
+	while (!out.empty() && (out.front() == ' ' || out.front() == '.'))
+		out.erase(out.begin());
+
+	while (!out.empty() && (out.back() == ' ' || out.back() == '.'))
+		out.pop_back();
+
+	if (out.size() > 64)
+	{
+		out.resize(64);
+		while (!out.empty() && (out.back() == ' ' || out.back() == '.'))
+			out.pop_back();
+	}
+
+	if (out.empty() || out == "." || out == ".." || IsReservedFolderName(out))
+		return std::string();
+
+	return out;
+}
+
+std::string SanitizeFolderName(const std::string& raw, const std::string& fallback)
+{
+	const std::string primary = CleanFolderSegment(raw);
+	if (!primary.empty())
+		return primary;
+
+	const std::string secondary = CleanFolderSegment(fallback);
+	return secondary.empty() ? std::string("addon") : secondary;
 }
 
 bool Listed(const std::vector<std::string>& items, const std::string& id)
@@ -302,12 +353,33 @@ bool IsDirectGitHubFileUrl(const std::string& url)
 		(url.size() > 4 && _stricmp(url.c_str() + url.size() - 4, ".zip") == 0);
 }
 
+bool IsValidDriveToken(const std::string& token)
+{
+	if (token.empty() || token.size() > 128)
+		return false;
+
+	for (const char c : token)
+	{
+		const unsigned char uc = static_cast<unsigned char>(c);
+
+		if (!isalnum(uc) && c != '_' && c != '-')
+			return false;
+	}
+
+	return true;
+}
+
 bool ParseGoogleDriveId(const std::string& url, std::string& outId)
 {
 	outId.clear();
 
-	if (url.find("drive.google.com") == std::string::npos &&
-		url.find("drive.usercontent.google.com") == std::string::npos)
+	if (!AddonCatalog::IsHttpsUrl(url))
+		return false;
+
+	const std::string host = Http::HostOf(url);
+
+	if (!TextList::SameNoCase(host, "drive.google.com") &&
+		!TextList::SameNoCase(host, "drive.usercontent.google.com"))
 	{
 		return false;
 	}
@@ -319,7 +391,7 @@ bool ParseGoogleDriveId(const std::string& url, std::string& outId)
 		const size_t start = fileD + 8;
 		const size_t end = url.find_first_of("/?#&", start);
 		outId = end == std::string::npos ? url.substr(start) : url.substr(start, end - start);
-		return !outId.empty();
+		return IsValidDriveToken(outId);
 	}
 
 	const size_t idParam = url.find("id=");
@@ -329,7 +401,7 @@ bool ParseGoogleDriveId(const std::string& url, std::string& outId)
 		const size_t start = idParam + 3;
 		const size_t end = url.find_first_of("&#/?", start);
 		outId = end == std::string::npos ? url.substr(start) : url.substr(start, end - start);
-		return !outId.empty();
+		return IsValidDriveToken(outId);
 	}
 
 	return false;
@@ -795,7 +867,8 @@ bool InstallStagedTree(const std::string& root, const std::string& stageRoot, co
 
 	if (foundAddons.empty())
 	{
-		const std::string target = existingTarget.empty() ? (root + "\\" + fallbackName) : existingTarget;
+		const std::string safeFolder = SanitizeFolderName(fallbackName, "addon");
+		const std::string target = existingTarget.empty() ? (root + "\\" + safeFolder) : existingTarget;
 		CreateDirectoryA(target.c_str(), nullptr);
 		int copied = 0;
 
@@ -1139,10 +1212,7 @@ bool FetchAndInstallDirectOrDriveUrl(const std::string& gameDir, const std::stri
 		return false;
 	}
 
-	const bool isHttps = AddonCatalog::IsHttpsUrl(url);
-	const bool isHttp = url.size() >= 10 && _strnicmp(url.c_str(), "http://", 7) == 0;
-
-	if (!isHttps && !isHttp)
+	if (!AddonCatalog::IsHttpsUrl(url))
 	{
 		outSummary = "Enter a valid https:// URL.";
 		return false;
@@ -1151,7 +1221,7 @@ bool FetchAndInstallDirectOrDriveUrl(const std::string& gameDir, const std::stri
 	std::string driveId;
 	const bool isDrive = ParseGoogleDriveId(url, driveId);
 
-	if (!isDrive && url.find("github.com/") != std::string::npos && !IsDirectGitHubFileUrl(url))
+	if (!isDrive && TextList::SameNoCase(Http::HostOf(url), "github.com") && !IsDirectGitHubFileUrl(url))
 	{
 		return FetchAndInstallGitHubRepo(gameDir, url, std::string(), std::string(), std::string(),
 			std::string(), false, outSummary);
@@ -1176,9 +1246,6 @@ bool FetchAndInstallDirectOrDriveUrl(const std::string& gameDir, const std::stri
 	}
 
 	std::vector<std::string> warnings;
-	if (!isHttps)
-		warnings.push_back("Downloaded over unencrypted HTTP instead of HTTPS.");
-
 	warnings.push_back("Direct archive download without a signed release manifest or SHA-256 checksum.");
 
 	std::vector<std::string> names;
@@ -2251,10 +2318,11 @@ void AddonStore::BeginBootstrapOfficialBundle(const std::string& gameDir)
 		}
 
 		std::vector<std::string> names;
-		if (!InspectZipSecurity(tempZip, false, names, warnings, error))
+		if (!InspectZipSecurity(tempZip, false, names, warnings, error) || !warnings.empty())
 		{
 			DeleteFileA(tempZip.c_str());
-			LoaderLog::Add("IM Assets archive check failed: " + error);
+			const std::string reason = !error.empty() ? error : warnings.front();
+			LoaderLog::Add("IM Assets archive check failed: " + reason);
 			SetStatus(std::string());
 			g_refreshNeeded.store(true);
 			g_busy.store(false);

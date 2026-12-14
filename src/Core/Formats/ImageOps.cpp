@@ -226,12 +226,39 @@ void Blend(ImageOps::Image& image, const std::vector<uint8_t>& state, int at)
 
 }
 
+namespace {
+
+constexpr int kMaxSide = 8192;
+constexpr uint64_t kMaxPixels = 16777216ull;
+
+bool ValidSize(int width, int height)
+{
+	if (width <= 0 || height <= 0 || width > kMaxSide || height > kMaxSide)
+		return false;
+
+	return static_cast<uint64_t>(width) * static_cast<uint64_t>(height) <= kMaxPixels;
+}
+
+bool HasValidPixels(const ImageOps::Image& image)
+{
+	if (!ValidSize(image.width, image.height))
+		return false;
+
+	return image.pixels.size() >= static_cast<uint64_t>(image.width) * static_cast<uint64_t>(image.height) * kChannels;
+}
+
+}
+
 ImageOps::Image ImageOps::Blank(int width, int height, uint32_t bgra)
 {
 	Image out;
+
+	if (!ValidSize(width, height))
+		return out;
+
 	out.width = width;
 	out.height = height;
-	out.pixels.resize(static_cast<size_t>(width) * height * kChannels);
+	out.pixels.resize(static_cast<size_t>(width) * static_cast<size_t>(height) * kChannels);
 
 	for (size_t at = 0; at < out.pixels.size(); at += kChannels)
 	{
@@ -245,6 +272,9 @@ ImageOps::Image ImageOps::Blank(int width, int height, uint32_t bgra)
 ImageOps::Image ImageOps::Crop(const Image& source, const Rect& area)
 {
 	Image out = Blank(area.width, area.height);
+
+	if (!HasValidPixels(out) || !HasValidPixels(source))
+		return out;
 
 	for (int y = 0; y < area.height; ++y)
 	{
@@ -262,8 +292,8 @@ ImageOps::Image ImageOps::Crop(const Image& source, const Rect& area)
 
 ImageOps::Image ImageOps::Resized(const Image& source, int width, int height)
 {
-	if (width <= 0 || height <= 0 || source.width <= 0 || source.height <= 0)
-		return Blank(std::max(width, 0), std::max(height, 0));
+	if (!ValidSize(width, height) || !HasValidPixels(source))
+		return Blank(width, height);
 
 	const Taps across = TapsFor(source.width, width);
 	const Taps down = TapsFor(source.height, height);
@@ -314,22 +344,19 @@ ImageOps::Image ImageOps::Resized(const Image& source, int width, int height)
 ImageOps::Image ImageOps::Covering(const Image& source, int width, int height, float focusX,
 	float focusY)
 {
-	if (source.width <= 0 || source.height <= 0)
+	if (!ValidSize(width, height) || !HasValidPixels(source))
 		return Blank(width, height);
 
 	const float scale = std::max(static_cast<float>(width) / source.width,
 		static_cast<float>(height) / source.height);
-	const int scaledWidth = std::max(width, static_cast<int>(std::ceil(source.width * scale)));
-	const int scaledHeight = std::max(height, static_cast<int>(std::ceil(source.height * scale)));
+	const int cropWidth = std::clamp(static_cast<int>(std::round(width / scale)), 1, source.width);
+	const int cropHeight = std::clamp(static_cast<int>(std::round(height / scale)), 1, source.height);
+	const int left = std::clamp(static_cast<int>(std::round(focusX * source.width)) - cropWidth / 2, 0,
+		source.width - cropWidth);
+	const int top = std::clamp(static_cast<int>(std::round(focusY * source.height)) - cropHeight / 2, 0,
+		source.height - cropHeight);
 
-	const Image scaled = Resized(source, scaledWidth, scaledHeight);
-
-	const int left = std::clamp(static_cast<int>(focusX * scaledWidth) - width / 2, 0,
-		scaledWidth - width);
-	const int top = std::clamp(static_cast<int>(focusY * scaledHeight) - height / 2, 0,
-		scaledHeight - height);
-
-	return Crop(scaled, Rect{ left, top, width, height });
+	return Resized(Crop(source, Rect{ left, top, cropWidth, cropHeight }), width, height);
 }
 
 ImageOps::Image ImageOps::Contained(const Image& source, int width, int height, float anchorX,
@@ -471,6 +498,9 @@ void ImageOps::Faded(Image& image, float opacity)
 
 void ImageOps::Bleed(Image& image)
 {
+	if (!HasValidPixels(image))
+		return;
+
 	const int width = image.width;
 	const int height = image.height;
 	std::vector<uint8_t> state(static_cast<size_t>(width) * height, kOpen);
@@ -637,8 +667,10 @@ float ImageOps::OpaqueCentreX(const Image& image, int firstRow, int rowCount, ui
 
 ImageOps::Image ImageOps::Blurred(const Image& source, int radius)
 {
-	if (radius <= 0 || source.width <= 0 || source.height <= 0)
+	if (radius <= 0 || !HasValidPixels(source))
 		return source;
+
+	radius = std::min(radius, std::max(source.width, source.height));
 
 	const std::vector<float> premultiplied = Premultiplied(source);
 	const float window = static_cast<float>(radius * 2 + 1);

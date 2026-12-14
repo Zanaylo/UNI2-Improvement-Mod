@@ -65,9 +65,12 @@ int InputStore::ReadyFrom(int next) const
 
 bool InputStore::Accepts(int frame) const
 {
-	const int depth = static_cast<int>(m_slots.size());
+	if (frame < 0)
+		return false;
 
-	return frame > m_contiguous && frame - m_contiguous <= depth;
+	const int64_t diff = static_cast<int64_t>(frame) - static_cast<int64_t>(m_contiguous);
+
+	return diff > 0 && diff <= static_cast<int64_t>(m_slots.size());
 }
 
 size_t InputStore::Index(int frame) const

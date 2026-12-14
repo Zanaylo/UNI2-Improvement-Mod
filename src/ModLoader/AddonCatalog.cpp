@@ -278,14 +278,37 @@ bool AddonCatalog::IsNativeBinaryFile(const std::string& path)
 	return false;
 }
 
-bool AddonCatalog::ParseGitHubRepo(const std::string& url, std::string& outOwner, std::string& outRepo)
+bool IsGitHubSegment(const std::string& segment)
 {
-	const size_t pos = url.find("github.com/");
-
-	if (pos == std::string::npos)
+	if (segment.empty() || segment.size() > 100 || segment == "." || segment == "..")
 		return false;
 
-	std::string rest = url.substr(pos + 11);
+	for (const char c : segment)
+	{
+		const unsigned char uc = static_cast<unsigned char>(c);
+
+		if (!isalnum(uc) && c != '-' && c != '_' && c != '.')
+			return false;
+	}
+
+	return true;
+}
+
+bool AddonCatalog::ParseGitHubRepo(const std::string& url, std::string& outOwner, std::string& outRepo)
+{
+	outOwner.clear();
+	outRepo.clear();
+
+	if (!IsHttpsUrl(url) || !SameNoCase(ExtractUrlHost(url), "github.com"))
+		return false;
+
+	const size_t schemeEnd = url.find("://");
+	const size_t slashAfterHost = url.find('/', schemeEnd + 3);
+
+	if (slashAfterHost == std::string::npos)
+		return false;
+
+	std::string rest = url.substr(slashAfterHost + 1);
 
 	while (!rest.empty() && (rest.back() == '/' || rest.back() == ' ' || rest.back() == '\r' || rest.back() == '\n'))
 		rest.pop_back();
@@ -295,18 +318,23 @@ bool AddonCatalog::ParseGitHubRepo(const std::string& url, std::string& outOwner
 	if (slash == std::string::npos || slash == 0)
 		return false;
 
-	outOwner = rest.substr(0, slash);
-	outRepo = rest.substr(slash + 1);
+	std::string owner = rest.substr(0, slash);
+	std::string repo = rest.substr(slash + 1);
 
-	const size_t extra = outRepo.find_first_of("/?#");
+	const size_t extra = repo.find_first_of("/?#");
 
 	if (extra != std::string::npos)
-		outRepo.erase(extra);
+		repo.erase(extra);
 
-	if (outRepo.size() > 4 && _stricmp(outRepo.c_str() + outRepo.size() - 4, ".git") == 0)
-		outRepo.erase(outRepo.size() - 4);
+	if (repo.size() > 4 && _stricmp(repo.c_str() + repo.size() - 4, ".git") == 0)
+		repo.erase(repo.size() - 4);
 
-	return !outOwner.empty() && !outRepo.empty();
+	if (!IsGitHubSegment(owner) || !IsGitHubSegment(repo))
+		return false;
+
+	outOwner = std::move(owner);
+	outRepo = std::move(repo);
+	return true;
 }
 
 bool AddonCatalog::IsSameGitHubRepo(const std::string& leftUrl, const std::string& rightUrl)
@@ -361,6 +389,15 @@ bool AddonCatalog::ParseReleaseManifestJson(const std::string& json, ReleaseMani
 
 	if (!out.iconUrl.empty() && !IsTrustedGitHubUrl(out.iconUrl))
 		out.iconUrl.clear();
+
+	if (!out.repo.empty())
+	{
+		std::string owner;
+		std::string repoName;
+
+		if (!ParseGitHubRepo(out.repo, owner, repoName))
+			out.repo.clear();
+	}
 
 	if (!out.sha256.empty() && !IsValidSha256Hex(out.sha256))
 		out.sha256.clear();
@@ -473,6 +510,15 @@ bool AddonCatalog::ParseCatalogManifestJson(const std::string& json, const GitHu
 
 		if (!item.iconUrl.empty() && !IsTrustedGitHubUrl(item.iconUrl))
 			item.iconUrl.clear();
+
+		if (!item.repo.empty())
+		{
+			std::string owner;
+			std::string repoName;
+
+			if (!ParseGitHubRepo(item.repo, owner, repoName))
+				item.repo.clear();
+		}
 
 		if (item.source.empty())
 			item.source = item.assetName.empty() && !item.repo.empty() ? "github" : "release";

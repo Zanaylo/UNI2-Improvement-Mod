@@ -987,8 +987,14 @@ int LuaHttpRequest(lua_State* L)
 	return 0;
 }
 
-void PushJsonValue(lua_State* L, const Json::Value& value)
+void PushJsonValue(lua_State* L, const Json::Value& value, int depth = 0)
 {
+	if (depth > 64 || !lua_checkstack(L, 4))
+	{
+		lua_pushnil(L);
+		return;
+	}
+
 	switch (value.GetType())
 	{
 	case Json::Value::Type_Bool:
@@ -1015,7 +1021,7 @@ void PushJsonValue(lua_State* L, const Json::Value& value)
 		lua_newtable(L);
 		for (size_t i = 0; i < value.Count(); ++i)
 		{
-			PushJsonValue(L, *value.At(i));
+			PushJsonValue(L, *value.At(i), depth + 1);
 			lua_rawseti(L, -2, static_cast<lua_Integer>(i + 1));
 		}
 		return;
@@ -1023,7 +1029,7 @@ void PushJsonValue(lua_State* L, const Json::Value& value)
 		lua_newtable(L);
 		for (const auto& member : value.Members())
 		{
-			PushJsonValue(L, member.second);
+			PushJsonValue(L, member.second, depth + 1);
 			lua_setfield(L, -2, member.first.c_str());
 		}
 		return;

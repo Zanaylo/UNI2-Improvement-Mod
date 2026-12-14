@@ -4,6 +4,7 @@
 
 #include <Windows.h>
 
+#include <atomic>
 #include <cstdio>
 #include <cstring>
 
@@ -34,8 +35,9 @@ using ConvertPingLocation_t = void(__cdecl*)(void*, const PingLocation*, char*, 
 using GetAuthSessionTicket_t = uint32_t(__cdecl*)(void*, void*, int, uint32_t*);
 using CancelAuthTicket_t = void(__cdecl*)(void*, uint32_t);
 
+SRWLOCK g_initLock = SRWLOCK_INIT;
 HMODULE g_steam = nullptr;
-bool g_ready = false;
+std::atomic<bool> g_ready{ false };
 
 Accessor_t g_userAccessor = nullptr;
 Accessor_t g_matchmakingAccessor = nullptr;
@@ -117,13 +119,22 @@ int CallLobbyCount(LobbyCount_t function, uint64_t lobby)
 
 bool SteamInterfaces::Initialize()
 {
-	if (g_ready)
+	if (g_ready.load(std::memory_order_acquire))
 		return true;
+
+	AcquireSRWLockExclusive(&g_initLock);
+
+	if (g_ready.load(std::memory_order_relaxed))
+	{
+		ReleaseSRWLockExclusive(&g_initLock);
+		return true;
+	}
 
 	g_steam = GetModuleHandleA("steam_api.dll");
 	if (g_steam == nullptr)
 	{
 		strncpy_s(g_status, "steam_api.dll is not loaded", _TRUNCATE);
+		ReleaseSRWLockExclusive(&g_initLock);
 		return false;
 	}
 
@@ -165,19 +176,21 @@ bool SteamInterfaces::Initialize()
 	{
 		strncpy_s(g_status, "steam_api.dll has no flat matchmaking exports", _TRUNCATE);
 		LOG("SteamInterfaces: %s", g_status);
+		ReleaseSRWLockExclusive(&g_initLock);
 		return false;
 	}
 
-	g_ready = true;
 	sprintf_s(g_status, "flat API resolved%s",
 		g_getLocalPingLocation != nullptr ? "" : ", no ping location export");
+	g_ready.store(true, std::memory_order_release);
+	ReleaseSRWLockExclusive(&g_initLock);
 	LOG("SteamInterfaces: %s", g_status);
 	return true;
 }
 
 bool SteamInterfaces::IsReady()
 {
-	return g_ready;
+	return g_ready.load(std::memory_order_acquire);
 }
 
 uint64_t SteamInterfaces::GetLocalSteamId()
@@ -263,7 +276,7 @@ uint64_t SteamInterfaces::GetLobbyMemberByIndex(uint64_t lobby, int index)
 
 const char* SteamInterfaces::GetLobbyMemberData(uint64_t lobby, uint64_t member, const char* key)
 {
-	if (!g_ready || g_getLobbyMemberData == nullptr || lobby == 0 || member == 0)
+	if (!g_ready || g_getLobbyMemberData == nullptr || lobby == 0 || member == 0 || key == nullptr)
 		return "";
 
 	void* const matchmaking = CallAccessor(g_matchmakingAccessor);

@@ -2439,6 +2439,15 @@
     <ClCompile Include="src\D3D9\Present12\FramePrediction.cpp">
       <Filter>D3D9\Present12</Filter>
     </ClCompile>
+    <ClCompile Include="src\D3D9\Batch2D\TargetViews.cpp">
+      <Filter>D3D9\Batch2D</Filter>
+    </ClCompile>
+    <ClCompile Include="src\D3D9\FrameReplay\BufferResidency.cpp">
+      <Filter>D3D9\FrameReplay</Filter>
+    </ClCompile>
+    <ClCompile Include="src\D3D9\FrameReplay\FrameGeometry.cpp">
+      <Filter>D3D9\FrameReplay</Filter>
+    </ClCompile>
     <ClCompile Include="src\D3D9\FrameReplay\TextureAges.cpp">
       <Filter>D3D9\FrameReplay</Filter>
     </ClCompile>
@@ -2518,6 +2527,9 @@
       <Filter>D3D9\Batch2D</Filter>
     </ClCompile>
     <ClCompile Include="src\D3D9\Stage3D\DepthState.cpp">
+      <Filter>D3D9\Stage3D</Filter>
+    </ClCompile>
+    <ClCompile Include="src\D3D9\Stage3D\IndexSpan.cpp">
       <Filter>D3D9\Stage3D</Filter>
     </ClCompile>
     <ClCompile Include="src\D3D9\Stage3D\StageRules.cpp">
@@ -5093,6 +5105,9 @@
     <ClInclude Include="src\D3D9\Device12\Direct3D12FrontEnd.h">
       <Filter>D3D9\Device12</Filter>
     </ClInclude>
+    <ClInclude Include="src\D3D9\Device12\BufferContent.h">
+      <Filter>D3D9\Device12</Filter>
+    </ClInclude>
     <ClInclude Include="src\D3D9\Device12\WindowPlacement.h">
       <Filter>D3D9\Device12</Filter>
     </ClInclude>
@@ -5155,6 +5170,15 @@
     </ClInclude>
     <ClInclude Include="src\D3D9\Present12\FramePrediction.h">
       <Filter>D3D9\Present12</Filter>
+    </ClInclude>
+    <ClInclude Include="src\D3D9\Batch2D\TargetViews.h">
+      <Filter>D3D9\Batch2D</Filter>
+    </ClInclude>
+    <ClInclude Include="src\D3D9\FrameReplay\BufferResidency.h">
+      <Filter>D3D9\FrameReplay</Filter>
+    </ClInclude>
+    <ClInclude Include="src\D3D9\FrameReplay\FrameGeometry.h">
+      <Filter>D3D9\FrameReplay</Filter>
     </ClInclude>
     <ClInclude Include="src\D3D9\FrameReplay\TextureAges.h">
       <Filter>D3D9\FrameReplay</Filter>
@@ -5238,6 +5262,12 @@
       <Filter>D3D9\Batch2D</Filter>
     </ClInclude>
     <ClInclude Include="src\D3D9\Stage3D\DepthState.h">
+      <Filter>D3D9\Stage3D</Filter>
+    </ClInclude>
+    <ClInclude Include="src\D3D9\Stage3D\IndexSpan.h">
+      <Filter>D3D9\Stage3D</Filter>
+    </ClInclude>
+    <ClInclude Include="src\D3D9\Stage3D\GeometrySource.h">
       <Filter>D3D9\Stage3D</Filter>
     </ClInclude>
     <ClInclude Include="src\D3D9\Stage3D\StageRules.h">

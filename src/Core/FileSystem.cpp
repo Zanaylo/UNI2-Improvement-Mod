@@ -52,6 +52,9 @@ bool CopyInto(const std::string& from, const std::string& to, int& files)
 		const std::string source = from + "\\" + found.cFileName;
 		const std::string target = to + "\\" + found.cFileName;
 
+		if ((found.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT) != 0)
+			continue;
+
 		if ((found.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) != 0)
 		{
 			copied = CopyInto(source, target, files);

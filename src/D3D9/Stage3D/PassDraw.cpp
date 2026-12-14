@@ -7,6 +7,7 @@
 #include "D3D9/Batch2D/FvfLayout.h"
 #include "D3D9/Stage3D/DepthState.h"
 #include "D3D9/Stage3D/EffectPasses.h"
+#include "D3D9/Stage3D/IndexSpan.h"
 #include "D3D9/Stage3D/StageRules.h"
 
 #include <cstdio>
@@ -49,8 +50,10 @@ struct UnlockGuard
 	UnlockGuard& operator=(const UnlockGuard&) = delete;
 };
 
-bool ReadVertices(IDirect3DDevice9* device, const StageDetail::IndexedDraw& call, uint32_t stride, std::vector<uint8_t>& vertices,
-	char* reason, size_t capacity)
+// The game passes the whole node as the vertex range of every submesh: Amaterasu 2 (BBCF) copied 37,728 vertices
+// 146 times a frame and ran at 21 FPS on D3D12; the span its indices use is 2% of that.
+bool ReadVertices(IDirect3DDevice9* device, const StageDetail::IndexedDraw& call, const IndexSpan& span, uint32_t stride,
+	std::vector<uint8_t>& vertices, char* reason, size_t capacity)
 {
 	ComRef<IDirect3DVertexBuffer9> buffer;
 	UINT offset = 0;
@@ -68,7 +71,7 @@ bool ReadVertices(IDirect3DDevice9* device, const StageDetail::IndexedDraw& call
 		return false;
 	}
 
-	const int64_t firstVertex = static_cast<int64_t>(call.baseVertex) + static_cast<int64_t>(call.minVertex);
+	const int64_t firstVertex = static_cast<int64_t>(call.baseVertex) + static_cast<int64_t>(span.first);
 	if (firstVertex < 0)
 	{
 		sprintf_s(reason, capacity, "the vertex buffer offset is negative");
@@ -76,7 +79,7 @@ bool ReadVertices(IDirect3DDevice9* device, const StageDetail::IndexedDraw& call
 	}
 
 	const uint64_t first = static_cast<uint64_t>(offset) + static_cast<uint64_t>(firstVertex) * stride;
-	const uint64_t bytes = static_cast<uint64_t>(call.vertexCount) * stride;
+	const uint64_t bytes = static_cast<uint64_t>(span.count) * stride;
 	if (bytes == 0 || first + bytes > desc.Size)
 	{
 		sprintf_s(reason, capacity, "the vertex range exceeds the vertex buffer");
@@ -128,7 +131,7 @@ bool ReadIndices(IDirect3DDevice9* device, const StageDetail::IndexedDraw& call,
 	for (uint64_t index = 0; index < count; ++index)
 	{
 		const uint32_t value = size == kLongIndexBytes ? static_cast<const uint32_t*>(data)[index] : static_cast<const uint16_t*>(data)[index];
-		indices[static_cast<size_t>(index)] = value - call.minVertex;
+		indices[static_cast<size_t>(index)] = value;
 	}
 
 	return true;
@@ -154,6 +157,24 @@ D3D12_RECT ScissorOf(IDirect3DDevice9* device, const D3D12_RESOURCE_DESC& target
 		device->GetScissorRect(&scissor);
 
 	return { scissor.left, scissor.top, scissor.right, scissor.bottom };
+}
+
+bool ReadCopiedGeometry(IDirect3DDevice9* device, const StageDetail::IndexedDraw& call, Batch2D::EffectDraw& draw,
+	std::vector<uint8_t>& vertices, std::vector<uint32_t>& indices, char* reason, size_t capacity)
+{
+	if (!ReadIndices(device, call, indices, reason, capacity))
+		return false;
+
+	const IndexSpan span = RebaseToSpan(indices);
+	if (!ReadVertices(device, call, span, draw.layout.stride, vertices, reason, capacity))
+		return false;
+
+	draw.vertices = vertices.data();
+	draw.vertexBytes = static_cast<uint32_t>(vertices.size());
+	draw.indices = indices.data();
+	draw.indexFormat = DXGI_FORMAT_R32_UINT;
+	draw.indexCount = static_cast<uint32_t>(indices.size());
+	return true;
 }
 
 bool ReadStates(IDirect3DDevice9* device, const PassTarget& target, Batch2D::EffectDraw& draw, char* reason, size_t capacity)
@@ -215,9 +236,22 @@ bool RecordPassDraw(IDirect3DDevice9* device, const StageDetail::IndexedDraw& ca
 	renderer.registers.Take(device);
 	if (draw.program == nullptr ||
 		!Batch2D::PackStages(*draw.program, pass.effect, renderer.registers, vertexConstants, pixelConstants, reason, capacity) ||
-		!Batch2D::BindSamplers(*draw.program, pass.effect, texture, MagnifiesLinearly(device), textures, draw, reason, capacity) ||
-		!ReadVertices(device, call, draw.layout.stride, vertices, reason, capacity) || !ReadIndices(device, call, indices, reason, capacity) ||
-		!ReadStates(device, target, draw, reason, capacity))
+		!Batch2D::BindSamplers(*draw.program, pass.effect, texture, MagnifiesLinearly(device), textures, draw, reason, capacity))
+		return false;
+
+	Batch2D::ResidentGeometry resident = {};
+	if (renderer.geometry != nullptr && renderer.geometry->Resolve(device, call, draw.layout.stride, resident))
+	{
+		draw.resident = &resident;
+		draw.indexFormat = resident.indices.Format;
+		draw.indexCount = call.primitiveCount * kTriangleIndices;
+	}
+	else if (!ReadCopiedGeometry(device, call, draw, vertices, indices, reason, capacity))
+	{
+		return false;
+	}
+
+	if (!ReadStates(device, target, draw, reason, capacity))
 		return false;
 
 	draw.target = target.colour;
@@ -228,11 +262,6 @@ bool RecordPassDraw(IDirect3DDevice9* device, const StageDetail::IndexedDraw& ca
 	draw.depthFormat = target.depth != nullptr ? DepthViewFormat(target.depth->GetDesc().Format) : DXGI_FORMAT_UNKNOWN;
 	draw.vertexConstants = vertexConstants.data();
 	draw.pixelConstants = pixelConstants.data();
-	draw.vertices = vertices.data();
-	draw.vertexBytes = static_cast<uint32_t>(vertices.size());
-	draw.indices = indices.data();
-	draw.indexFormat = DXGI_FORMAT_R32_UINT;
-	draw.indexCount = static_cast<uint32_t>(indices.size());
 	return renderer.renderer.Record(list, draw, reason, capacity);
 }
 

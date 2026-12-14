@@ -20,6 +20,8 @@
 
 #include <Windows.h>
 
+#include <atomic>
+#include <climits>
 #include <cstdio>
 #include <cstring>
 
@@ -53,7 +55,7 @@ constexpr const char* kFellBehind = "you fell too far behind. You join the host'
 GameHook<ChooseSessionFn> g_chooseSessionHook("ChooseRoomSession");
 
 State g_state = SpectateViewer::State_Idle;
-uint64_t g_host = 0;
+std::atomic<uint64_t> g_host{ 0 };
 DWORD g_sentAt = 0;
 DWORD g_enteredAt = 0;
 DWORD g_reportedAt = 0;
@@ -232,7 +234,7 @@ bool FollowPatch()
 
 	if (index == ModHandshake::kNoData)
 	{
-		sprintf_s(status, "the host plays on %s, which you do not have. Waiting for the next match", patch);
+		snprintf(status, sizeof(status), "the host plays on %.48s, which you do not have. Waiting for the next match", patch);
 		Become(SpectateViewer::State_Waiting, status);
 		return false;
 	}
@@ -240,7 +242,7 @@ bool FollowPatch()
 	if (index == GamePatches::BootIndex() || GamePatches::SwitchTables(index, "watching the host"))
 		return true;
 
-	sprintf_s(status, "%s could not be loaded here. Waiting for the next match", patch);
+	snprintf(status, sizeof(status), "%.48s could not be loaded here. Waiting for the next match", patch);
 	Become(SpectateViewer::State_Waiting, status);
 	return false;
 }
@@ -384,9 +386,16 @@ void OnInputs(const uint8_t* data, int size)
 	SpectateWire::Inputs header = {};
 	memcpy(&header, data, sizeof(header));
 
-	const int expected = static_cast<int>(sizeof(header)) + header.count * header.bytes;
+	if (header.count == 0 || header.count > SpectateWire::kMostFramesPerBatch ||
+		header.bytes == 0 || header.bytes > SpectateWire::kInputBytes ||
+		header.first < 0 || header.first > INT_MAX - static_cast<int>(header.count))
+	{
+		return;
+	}
 
-	if (header.bytes == 0 || header.bytes > SpectateWire::kInputBytes || size < expected)
+	const size_t expected = sizeof(header) + static_cast<size_t>(header.count) * static_cast<size_t>(header.bytes);
+
+	if (static_cast<size_t>(size) < expected)
 		return;
 
 	SpectateFeed::Store(header.first, header.count, header.bytes, data + sizeof(header));

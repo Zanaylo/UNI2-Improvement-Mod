@@ -38,6 +38,9 @@ int RunHandoff(const std::wstring& path)
 
 int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int)
 {
+	SetDefaultDllDirectories(LOAD_LIBRARY_SEARCH_SYSTEM32);
+	SetDllDirectoryW(L"");
+
 	const UpdaterArgs::Request request = UpdaterArgs::FromCommandLine();
 
 	if (request.mode == UpdaterArgs::Mode::Handoff)

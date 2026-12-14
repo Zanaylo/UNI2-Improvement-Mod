@@ -18,6 +18,7 @@
 #include "D3D9/Device/D3D9On12.h"
 #include "D3D9/FrameList/FrameListProbe.h"
 #include "D3D9/FrameReplay/FrameClock.h"
+#include "D3D9/FrameReplay/FrameGeometry.h"
 #include "D3D9/FrameReplay/FrameCommands.h"
 #include "D3D9/FrameReplay/FrameCompare.h"
 #include "D3D9/FrameReplay/FrameRules.h"
@@ -162,6 +163,7 @@ Batch2D::RegisterSnapshot g_registers;
 FrameReplay::FrameCommands g_commands;
 FrameReplay::ShadowTargets g_shadows;
 FrameReplay::FrameTextures g_textures;
+FrameReplay::FrameGeometry g_geometry;
 FrameReplay::FrameClock g_clock;
 FrameReplay::CostTotals g_costs;
 FrameReplay::LabelCosts g_labels;
@@ -834,8 +836,19 @@ void AddTickTotals()
 	--g_ticksLeft;
 }
 
+void LogGeometryUploads()
+{
+	const FrameReplay::GeometrySpent spent = g_geometry.TakeSpent();
+	if (spent.uploads == 0)
+		return;
+
+	LOG("[FrameReplay] tick %d: %d stage buffers moved to the GPU, %.2f MB, %d resident", g_totals.ticks, spent.uploads,
+		spent.bytes / 1048576.0, g_geometry.ResidentCount());
+}
+
 void LogUploads()
 {
+	LogGeometryUploads();
 	const FrameReplay::UploadSpent spent = g_textures.TakeSpent();
 	if (spent.uploads == 0)
 		return;
@@ -1042,6 +1055,7 @@ void OpenProgram()
 		return;
 
 	g_textures.KeepAliveIn(&g_slots.Keep(slot));
+	g_geometry.KeepAliveIn(&g_slots.Keep(slot));
 	g_commands.BeginProgram(g_slots.List(slot), &g_fragmentRunner);
 }
 
@@ -1195,9 +1209,12 @@ void CloseLiveTick()
 		ReleaseSRWLockExclusive(&g_queueLock);
 
 	g_textures.KeepAliveIn(nullptr);
+	g_geometry.KeepAliveIn(nullptr);
 	g_textures.Submitted(setupFence);
+	g_geometry.Submitted(setupFence);
 	LogUploads();
 	g_textures.EndTick(g_setup.Fence()->GetCompletedValue());
+	g_geometry.EndTick(g_setup.Fence()->GetCompletedValue());
 	g_modEffectsBlock = g_taintedByMod;
 	if (slot != kNoSlot)
 		PublishProgram(slot, intact);
@@ -1294,6 +1311,7 @@ void StopLive()
 	g_predictor.Release();
 	g_setup.WaitIdle();
 	g_textures.KeepAliveIn(nullptr);
+	g_geometry.KeepAliveIn(nullptr);
 	if (g_startedProbe)
 		FrameListProbe::Stop();
 
@@ -1340,10 +1358,13 @@ void CloseTick()
 	else
 		CompareTargets();
 
-	g_textures.Submitted(g_commands.Flush());
+	const UINT64 flushed = g_commands.Flush();
+	g_textures.Submitted(flushed);
+	g_geometry.Submitted(flushed);
 	g_commands.WaitIdle();
 	LogUploads();
 	g_textures.EndTick(g_commands.Fence()->GetCompletedValue());
+	g_geometry.EndTick(g_commands.Fence()->GetCompletedValue());
 	if (!KeepsShadows(g_mode))
 		g_shadows.Clear();
 
@@ -1451,6 +1472,7 @@ void OpenTick()
 	}
 	g_tick = {};
 	g_textures.BeginTick(static_cast<uint32_t>(g_totals.ticks));
+	g_geometry.BeginTick(static_cast<uint32_t>(g_totals.ticks));
 	g_shadows.BeginTick();
 	OpenProgram();
 	g_recording = true;
@@ -1516,6 +1538,8 @@ void Finish(bool preserveDeviceState = false)
 		StopLive();
 
 	g_textures.Detach();
+	g_geometry.Detach();
+	g_effect.ForgetTargetViews();
 	g_shadows.Clear();
 	g_screen.ForgetPipelines();
 	g_presentedCopy.Reset();
@@ -1647,6 +1671,7 @@ bool FrameReplay::Start(int ticks, Mode mode)
 
 	g_shadows.Attach(g_on12.Get(), D3D9On12::Device(), &g_commands, &Setup());
 	g_textures.Attach(D3D9On12::Device(), &Setup(), &g_shadows);
+	g_geometry.Attach(D3D9On12::Device());
 	if (!BatchHooks::AddObserver(&g_observer, true))
 	{
 		sprintf_s(g_status, "the batch hooks are full");
@@ -1746,6 +1771,7 @@ bool FrameReplay::StartNative(IDirect3DDevice9* device)
 
 	g_shadows.Attach(nullptr, D3D9On12::Device(), &g_commands, &Setup());
 	g_textures.Attach(D3D9On12::Device(), &Setup(), &g_shadows);
+	g_geometry.Attach(D3D9On12::Device());
 	if (!BatchHooks::AddObserver(&g_observer, true))
 	{
 		sprintf_s(g_status, "the batch hooks are full");
@@ -1848,7 +1874,7 @@ IDirect3DSurface9* RecordDetailDraw(IDirect3DDevice9* device, const StageDetail:
 
 	NoteDrawnInto(colour, extraColours, colourCount, nullptr);
 	const Batch2D::ScreenScale scale = { scaleX, scaleY };
-	const Stage3D::PassRenderer renderer = { g_effect, g_programs, g_registers };
+	const Stage3D::PassRenderer renderer = { g_effect, g_programs, g_registers, &g_geometry };
 	Stage3D::PassTarget target = {};
 	target.colour = colour->resource.Get();
 	target.depth = nullptr;
@@ -2071,7 +2097,7 @@ void FrameReplay::BeforeDraw(IDirect3DDevice9* device, const StageDetail::Indexe
 		}
 
 		NoteDrawnInto(colour, extraColours, colourCount, depth);
-		const Stage3D::PassRenderer renderer = { g_effect, g_programs, g_registers };
+		const Stage3D::PassRenderer renderer = { g_effect, g_programs, g_registers, &g_geometry };
 		Stage3D::PassTarget target = {};
 		target.colour = colour->resource.Get();
 		target.colourCount = colourCount;

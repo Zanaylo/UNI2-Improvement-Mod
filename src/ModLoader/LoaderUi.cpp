@@ -209,7 +209,7 @@ bool PickZipDialog(std::string& outPath)
 	ofn.lpstrFilter = "Zip archives (*.zip)\0*.zip\0All files (*.*)\0*.*\0";
 	ofn.lpstrFile = file;
 	ofn.nMaxFile = sizeof(file);
-	ofn.Flags = OFN_FILEMUSTEXIST | OFN_PATHMUSTEXIST;
+	ofn.Flags = OFN_FILEMUSTEXIST | OFN_PATHMUSTEXIST | OFN_NOCHANGEDIR;
 
 	if (!GetOpenFileNameA(&ofn))
 		return false;
@@ -220,7 +220,15 @@ bool PickZipDialog(std::string& outPath)
 
 void OpenInExplorer(const std::string& path)
 {
-	ShellExecuteA(g_window, "open", path.c_str(), nullptr, nullptr, SW_SHOWNORMAL);
+	ShellExecuteA(g_window, "explore", path.c_str(), nullptr, nullptr, SW_SHOWNORMAL);
+}
+
+void OpenTrustedUrl(const std::string& url)
+{
+	if (!AddonCatalog::IsTrustedGitHubUrl(url))
+		return;
+
+	ShellExecuteA(g_window, "open", url.c_str(), nullptr, nullptr, SW_SHOWNORMAL);
 }
 
 void LaunchGameViaSteam()
@@ -471,15 +479,28 @@ void SyncTabs()
 
 std::string ReleasePageForCatalogItem(const AddonCatalog::CatalogItem& item)
 {
-	std::string base = item.repo;
-	if (base.empty())
-		base = "https://github.com/Zanaylo/UNI2-Improvement-Mod";
-
-	while (!base.empty() && base.back() == '/')
-		base.pop_back();
+	std::string owner;
+	std::string repo;
+	const std::string base = AddonCatalog::ParseGitHubRepo(item.repo, owner, repo)
+		? ("https://github.com/" + owner + "/" + repo)
+		: std::string("https://github.com/Zanaylo/UNI2-Improvement-Mod");
 
 	if (!item.tag.empty())
-		return base + "/releases/tag/" + item.tag;
+	{
+		bool safeTag = true;
+		for (const char c : item.tag)
+		{
+			const unsigned char uc = static_cast<unsigned char>(c);
+			if (!isalnum(uc) && c != '.' && c != '_' && c != '-')
+			{
+				safeTag = false;
+				break;
+			}
+		}
+
+		if (safeTag)
+			return base + "/releases/tag/" + item.tag;
+	}
 
 	return base + "/releases/latest";
 }
@@ -1231,7 +1252,7 @@ private:
 		{
 			const std::vector<AddonCatalog::CatalogItem> catalog = AddonStore::CatalogItems();
 			if (idx >= 0 && idx < static_cast<int>(catalog.size()))
-				OpenInExplorer(ReleasePageForCatalogItem(catalog[idx]));
+				OpenTrustedUrl(ReleasePageForCatalogItem(catalog[idx]));
 			return;
 		}
 

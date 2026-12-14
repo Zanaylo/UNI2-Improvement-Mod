@@ -108,6 +108,8 @@ bool g_hasNextTarget = false;
 int g_framesUntilMonitorCheck = 0;
 int g_onTargetPercent = 0;
 double g_givenBiasMs = 0.0;
+int g_lastRefreshesPerFrame = 1;
+int64_t g_phaseOffsetNs = 0;
 bool g_hasReport = false;
 SampleTotals g_modWorkMs;
 SampleTotals g_biasMs;
@@ -535,6 +537,7 @@ void CountPlannedFrame(const FramePlan& frame, int64_t waitEnd)
 	}
 
 	g_nextTarget = frame.plan.targetTicks + frame.plan.refreshesPerFrame * Clock().Grid().refreshTicks;
+	g_lastRefreshesPerFrame = frame.plan.refreshesPerFrame > 0 ? frame.plan.refreshesPerFrame : 1;
 	g_hasNextTarget = true;
 	Stats().Add(waitEnd - frame.plan.targetTicks);
 	Report();
@@ -637,6 +640,7 @@ void DisplaySync::OnFrame()
 	}
 
 	Planner().SetLeadTicks(MsToTicks(g_modVals.displaySyncLeadMs));
+	Planner().SetPhaseOffsetTicks(MsToTicks(static_cast<double>(g_phaseOffsetNs) / 1000000.0));
 	CountFrame();
 	g_armed = true;
 }
@@ -662,6 +666,27 @@ void DisplaySync::OnPresented()
 	const int64_t bias = Bias().Allowed(MsToTicks(g_modVals.displaySyncDelayBiasMs), g_nextTarget - now);
 	g_biasMs.Add(TicksToMs(bias));
 	g_releasedAt = SpinUntil(now + bias);
+}
+
+bool DisplaySync::GetTimingInfo(double& outRefreshHz, int& outRefreshesPerFrame)
+{
+	if (g_state != State::Locking)
+		return false;
+
+	outRefreshHz = Clock().RefreshHz();
+	outRefreshesPerFrame = g_lastRefreshesPerFrame;
+	return outRefreshHz > 0.0;
+}
+
+void DisplaySync::SetPhaseOffsetNs(int64_t offsetNs)
+{
+	constexpr int64_t kMaxHalfFrameNs = 8333333;
+	if (offsetNs > kMaxHalfFrameNs)
+		offsetNs = kMaxHalfFrameNs;
+	else if (offsetNs < -kMaxHalfFrameNs)
+		offsetNs = -kMaxHalfFrameNs;
+
+	g_phaseOffsetNs = offsetNs;
 }
 
 const char* DisplaySync::GetStatusText()

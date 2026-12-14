@@ -422,6 +422,12 @@ Rml::CompiledGeometryHandle RmlRenderGDI::CompileGeometry(Rml::Span<const Rml::V
 
 	geom.indices.assign(indices.begin(), indices.end());
 
+	for (const int idx : geom.indices)
+	{
+		if (idx < 0 || static_cast<size_t>(idx) >= geom.vertices.size())
+			return 0;
+	}
+
 	const uintptr_t handle = m_nextHandle++;
 	m_geometries.emplace(handle, std::move(geom));
 	return static_cast<Rml::CompiledGeometryHandle>(handle);

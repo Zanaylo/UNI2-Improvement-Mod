@@ -159,22 +159,34 @@ void ModPresence::Tick(const NetLink::Snapshot& snapshot)
 
 bool ModPresence::InRoom()
 {
-	return g_lobby != 0;
+	AcquireSRWLockShared(&g_lock);
+	const bool inRoom = g_lobby != 0;
+	ReleaseSRWLockShared(&g_lock);
+	return inRoom;
 }
 
 int ModPresence::RoomSize()
 {
-	return g_roomSize;
+	AcquireSRWLockShared(&g_lock);
+	const int size = g_roomSize;
+	ReleaseSRWLockShared(&g_lock);
+	return size;
 }
 
 int ModPresence::ModCount()
 {
-	return g_modCount;
+	AcquireSRWLockShared(&g_lock);
+	const int count = g_modCount;
+	ReleaseSRWLockShared(&g_lock);
+	return count;
 }
 
 int ModPresence::GekkoCount()
 {
-	return g_gekkoCount;
+	AcquireSRWLockShared(&g_lock);
+	const int count = g_gekkoCount;
+	ReleaseSRWLockShared(&g_lock);
+	return count;
 }
 
 bool ModPresence::MemberAt(int index, Member& out)

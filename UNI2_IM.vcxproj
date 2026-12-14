@@ -866,6 +866,9 @@
     <ClCompile Include="src\D3D9\Present12\PredictionClock.cpp" />
     <ClCompile Include="src\D3D9\Present12\PredictionSwitch.cpp" />
     <ClCompile Include="src\D3D9\Present12\FramePrediction.cpp" />
+    <ClCompile Include="src\D3D9\Batch2D\TargetViews.cpp" />
+    <ClCompile Include="src\D3D9\FrameReplay\BufferResidency.cpp" />
+    <ClCompile Include="src\D3D9\FrameReplay\FrameGeometry.cpp" />
     <ClCompile Include="src\D3D9\FrameReplay\TextureAges.cpp" />
     <ClCompile Include="src\D3D9\Device\TextureLocks.cpp" />
     <ClCompile Include="src\D3D9\FrameReplay\LabelCosts.cpp" />
@@ -893,6 +896,7 @@
     <ClCompile Include="src\D3D9\Stage3D\StageProbe.cpp" />
     <ClCompile Include="src\D3D9\Batch2D\EffectDrawParts.cpp" />
     <ClCompile Include="src\D3D9\Stage3D\DepthState.cpp" />
+    <ClCompile Include="src\D3D9\Stage3D\IndexSpan.cpp" />
     <ClCompile Include="src\D3D9\Stage3D\StageRules.cpp" />
     <ClCompile Include="src\D3D9\Stage3D\StageReplay.cpp" />
     <ClCompile Include="src\D3D9\FrameList\FramePairing.cpp" />
@@ -1719,6 +1723,7 @@
     <ClInclude Include="src\D3D9\Device\D3D9On12.h" />
     <ClInclude Include="src\D3D9\Device\RendererChoice.h" />
     <ClInclude Include="src\D3D9\Device12\Direct3D12FrontEnd.h" />
+    <ClInclude Include="src\D3D9\Device12\BufferContent.h" />
     <ClInclude Include="src\D3D9\Device12\WindowPlacement.h" />
     <ClInclude Include="src\D3D9\Overlay12\OverlayCompositor.h" />
     <ClInclude Include="src\D3D9\Overlay12\OverlayRenderer.h" />
@@ -1740,6 +1745,9 @@
     <ClInclude Include="src\D3D9\Present12\PredictionClock.h" />
     <ClInclude Include="src\D3D9\Present12\PredictionSwitch.h" />
     <ClInclude Include="src\D3D9\Present12\FramePrediction.h" />
+    <ClInclude Include="src\D3D9\Batch2D\TargetViews.h" />
+    <ClInclude Include="src\D3D9\FrameReplay\BufferResidency.h" />
+    <ClInclude Include="src\D3D9\FrameReplay\FrameGeometry.h" />
     <ClInclude Include="src\D3D9\FrameReplay\TextureAges.h" />
     <ClInclude Include="src\D3D9\Device\TextureLocks.h" />
     <ClInclude Include="src\D3D9\FrameReplay\LabelCosts.h" />
@@ -1768,6 +1776,8 @@
     <ClInclude Include="src\D3D9\Stage3D\StageProbe.h" />
     <ClInclude Include="src\D3D9\Batch2D\EffectDrawParts.h" />
     <ClInclude Include="src\D3D9\Stage3D\DepthState.h" />
+    <ClInclude Include="src\D3D9\Stage3D\IndexSpan.h" />
+    <ClInclude Include="src\D3D9\Stage3D\GeometrySource.h" />
     <ClInclude Include="src\D3D9\Stage3D\StageRules.h" />
     <ClInclude Include="src\D3D9\Stage3D\StageReplay.h" />
     <ClInclude Include="src\D3D9\Draw\DrawKinds.h" />

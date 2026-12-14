@@ -791,17 +791,21 @@ bool SoundPacks::Import(const std::string& archive, char* status, int statusSize
 	if (dot != std::string::npos)
 		id = id.substr(0, dot);
 
+	if (id.empty() || id.find_first_of("\\/") != std::string::npos || !ZipArchive::IsSafePath(id))
+	{
+		strncpy_s(status, statusSize, "that zip name cannot be used as a pack folder", _TRUNCATE);
+		return false;
+	}
+
 	const std::string folder = FileIndex::Join(PacksRoot(), id);
 	int written = 0;
 
 	for (int i = 0; i < source.Count(); ++i)
 	{
-		std::vector<uint8_t> data;
-
-		if (!source.Read(i, data))
-			continue;
-
 		std::string name = source.Name(i);
+
+		if (name.empty() || name.back() == '/' || name.back() == '\\' || !ZipArchive::IsSafePath(name))
+			continue;
 
 		for (char& c : name)
 		{
@@ -809,7 +813,9 @@ bool SoundPacks::Import(const std::string& archive, char* status, int statusSize
 				c = '\\';
 		}
 
-		if (name.empty() || name.back() == '\\' || name.find("..") != std::string::npos)
+		std::vector<uint8_t> data;
+
+		if (!source.Read(i, data))
 			continue;
 
 		if (Write(FileIndex::Join(folder, name), data))

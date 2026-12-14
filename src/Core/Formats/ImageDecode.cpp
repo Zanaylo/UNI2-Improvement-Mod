@@ -21,6 +21,15 @@ namespace {
 
 constexpr int kChannels = 4;
 constexpr int kLargestSide = 8192;
+constexpr uint64_t kMaxPixels = 16777216ull;
+
+bool ValidDimensions(int width, int height)
+{
+	if (width <= 0 || height <= 0 || width > kLargestSide || height > kLargestSide)
+		return false;
+
+	return static_cast<uint64_t>(width) * static_cast<uint64_t>(height) <= kMaxPixels;
+}
 
 void SwapRedAndBlue(std::vector<uint8_t>& pixels)
 {
@@ -44,7 +53,7 @@ bool ImageDecode::Decode(const std::vector<uint8_t>& blob, Image& out)
 	if (!stbi_info_from_memory(blob.data(), static_cast<int>(blob.size()), &width, &height, &channels))
 		return false;
 
-	if (width <= 0 || height <= 0 || width > kLargestSide || height > kLargestSide)
+	if (!ValidDimensions(width, height))
 		return false;
 
 	stbi_uc* const rgba = stbi_load_from_memory(blob.data(), static_cast<int>(blob.size()), &width,
@@ -53,9 +62,15 @@ bool ImageDecode::Decode(const std::vector<uint8_t>& blob, Image& out)
 	if (rgba == nullptr)
 		return false;
 
+	if (!ValidDimensions(width, height))
+	{
+		stbi_image_free(rgba);
+		return false;
+	}
+
 	out.width = width;
 	out.height = height;
-	out.pixels.assign(rgba, rgba + static_cast<size_t>(width) * height * kChannels);
+	out.pixels.assign(rgba, rgba + static_cast<size_t>(width) * static_cast<size_t>(height) * kChannels);
 	stbi_image_free(rgba);
 
 	SwapRedAndBlue(out.pixels);
@@ -72,8 +87,10 @@ bool ImageDecode::DecodeFitted(const std::vector<uint8_t>& blob, int maxSide, Im
 	if (maxSide <= 0 || longest <= maxSide)
 		return true;
 
-	const int width = std::max(1, out.width * maxSide / longest);
-	const int height = std::max(1, out.height * maxSide / longest);
+	const int width = static_cast<int>(std::max<int64_t>(1,
+		static_cast<int64_t>(out.width) * static_cast<int64_t>(maxSide) / longest));
+	const int height = static_cast<int>(std::max<int64_t>(1,
+		static_cast<int64_t>(out.height) * static_cast<int64_t>(maxSide) / longest));
 
 	out = ImageOps::Resized(out, width, height);
 	return true;

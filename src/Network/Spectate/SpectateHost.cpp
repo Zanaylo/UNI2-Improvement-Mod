@@ -53,7 +53,7 @@ GameHook<DispatchMatchFn> g_dispatchMatchHook("MatchDispatch");
 SRWLOCK g_lock = SRWLOCK_INIT;
 std::vector<Viewer> g_viewers;
 
-bool g_allowed = false;
+std::atomic<bool> g_allowed{ false };
 bool g_hooksActive = false;
 volatile LONG g_codeReady = 0;
 int g_maxViewers = SpectateHost::kMostViewers;
@@ -160,6 +160,9 @@ SpectateWire::Type Admit(uint64_t id, uint8_t& detail)
 
 void OnJoin(uint64_t from)
 {
+	if (!g_allowed.load(std::memory_order_acquire) || from == 0)
+		return;
+
 	uint8_t detail = SpectateWire::Refusal_None;
 
 	AcquireSRWLockExclusive(&g_lock);
@@ -179,6 +182,9 @@ void OnArmed(uint64_t from)
 	});
 }
 
+bool IsPlaying(const NetLink::Snapshot& link);
+int ConfirmedFrameFor(const NetLink::Snapshot& link);
+
 void OnAck(uint64_t from, const uint8_t* data, int size)
 {
 	if (size < static_cast<int>(sizeof(SpectateWire::Ack)))
@@ -186,6 +192,12 @@ void OnAck(uint64_t from, const uint8_t* data, int size)
 
 	SpectateWire::Ack ack = {};
 	memcpy(&ack, data, sizeof(ack));
+
+	const NetLink::Snapshot& link = NetLink::Current();
+	const int confirmed = IsPlaying(link) ? ConfirmedFrameFor(link) : -1;
+
+	if (ack.frame < 0 || (confirmed >= 0 && ack.frame > confirmed))
+		return;
 
 	WithViewer(from, [&ack](Viewer& viewer)
 	{
@@ -349,9 +361,35 @@ void CaptureLive(DWORD now)
 	LOG("SpectateHost: the running match can now be joined mid-way (stage %d)", SpectateMatch::StageOf(g_live.snapshot));
 }
 
-void LateJoin(DWORD now)
+bool IsPlaying(const NetLink::Snapshot& link)
 {
-	if (!g_liveValid || SpectateRelay::Confirmed() >= SpectateRelay::kLogFrames - kLateJoinMargin)
+	return (link.backend == NetLink::Backend_Players ||
+		(link.backend == NetLink::Backend_Custom && !link.customSpectator)) && link.hasPeer;
+}
+
+int InputBytesFor(const NetLink::Snapshot& link)
+{
+	return link.backend == NetLink::Backend_Custom ? SpectateWire::kInputBytes : SpectateRelay::InputBytes();
+}
+
+int ConfirmedFrameFor(const NetLink::Snapshot& link)
+{
+	return link.backend == NetLink::Backend_Custom
+		? NetLink::CustomConfirmedFrame(link.session)
+		: SpectateRelay::Confirmed();
+}
+
+bool ReadFrameFor(const NetLink::Snapshot& link, int frame, uint8_t* out)
+{
+	return link.backend == NetLink::Backend_Custom
+		? NetLink::ReadCustomConfirmedInput(link.session, frame, out)
+		: SpectateRelay::Read(frame, out);
+}
+
+void LateJoin(DWORD now, const NetLink::Snapshot& link)
+{
+	const int confirmed = ConfirmedFrameFor(link);
+	if (!g_liveValid || confirmed >= SpectateRelay::kLogFrames - kLateJoinMargin)
 		return;
 
 	std::vector<uint64_t> joining;
@@ -380,23 +418,23 @@ void LateJoin(DWORD now)
 	{
 		const bool queued = ModChannel::SendTo(id, &g_live, sizeof(g_live), kStartTtlMs, "spectate match (mid-way)");
 		LOG("SpectateHost: %llu joins the running match at frame %d (%s)", static_cast<unsigned long long>(id),
-			SpectateRelay::Confirmed(), queued ? "setup queued" : "setup could not be queued");
+			confirmed, queued ? "setup queued" : "setup could not be queued");
 		NetLog::Write("spectate host: %llu joins mid-match and replays %d frame(s)", static_cast<unsigned long long>(id),
-			SpectateRelay::Confirmed());
+			confirmed);
 
 		if (!queued)
 			WithViewer(id, [](Viewer& viewer) { viewer.watching = false; viewer.catchingUp = false; });
 	}
 }
 
-int PackBatch(int first, int last)
+int PackBatch(const NetLink::Snapshot& link, int first, int last)
 {
-	const int bytes = SpectateRelay::InputBytes();
+	const int bytes = InputBytesFor(link);
 	int count = 0;
 
 	for (int frame = first; frame <= last && count < SpectateWire::kMostFramesPerBatch; ++frame, ++count)
 	{
-		if (!SpectateRelay::Read(frame, g_batch + sizeof(SpectateWire::Inputs) + count * bytes))
+		if (!ReadFrameFor(link, frame, g_batch + sizeof(SpectateWire::Inputs) + count * bytes))
 			break;
 	}
 
@@ -424,15 +462,15 @@ void Rewind(Viewer& viewer, DWORD now)
 	viewer.rewoundAt = now;
 }
 
-void Stream(DWORD now)
+void Stream(DWORD now, const NetLink::Snapshot& link)
 {
-	if (now - g_streamedAt < kStreamEveryMs || SpectateRelay::InputBytes() == 0)
+	const int inputBytes = InputBytesFor(link);
+	if (now - g_streamedAt < kStreamEveryMs || inputBytes == 0)
 		return;
 
 	g_streamedAt = now;
 
-	const int confirmed = SpectateRelay::Confirmed();
-	const NetLink::Snapshot& link = NetLink::Current();
+	const int confirmed = ConfirmedFrameFor(link);
 	const bool linkBusy = link.netplayActive && link.hasPeer && link.peer.pending > 0;
 	bool catchUpServed = false;
 	size_t index = 0;
@@ -461,12 +499,12 @@ void Stream(DWORD now)
 
 		for (int batch = 0; batch < batches && ModChannel::Queued() < kMostQueued; ++batch)
 		{
-			const int count = PackBatch(viewer.sentThrough + 1, confirmed);
+			const int count = PackBatch(link, viewer.sentThrough + 1, confirmed);
 
 			if (count == 0)
 				break;
 
-			const int size = static_cast<int>(sizeof(SpectateWire::Inputs)) + count * SpectateRelay::InputBytes();
+			const int size = static_cast<int>(sizeof(SpectateWire::Inputs)) + count * inputBytes;
 
 			if (!ModChannel::SendTo(viewer.id, g_batch, size, kInputsTtlMs, "spectate inputs"))
 				break;
@@ -482,9 +520,9 @@ void Stream(DWORD now)
 	ReleaseSRWLockExclusive(&g_lock);
 }
 
-void WatchLag()
+void WatchLag(const NetLink::Snapshot& link)
 {
-	const int confirmed = SpectateRelay::Confirmed();
+	const int confirmed = ConfirmedFrameFor(link);
 	std::vector<uint64_t> behind;
 
 	AcquireSRWLockExclusive(&g_lock);
@@ -674,7 +712,7 @@ void SpectateHost::Update()
 	WaitForStage(now);
 
 	const NetLink::Snapshot& link = NetLink::Current();
-	const bool session = link.backend == NetLink::Backend_Players && link.hasPeer;
+	const bool session = IsPlaying(link);
 
 	if (session && !g_hadSession)
 		BeginMatch(now);
@@ -686,11 +724,12 @@ void SpectateHost::Update()
 
 	if (session)
 	{
-		SpectateRelay::Capture(link.session);
+		if (link.backend == NetLink::Backend_Players)
+			SpectateRelay::Capture(link.session);
 		CaptureLive(now);
-		LateJoin(now);
-		Stream(now);
-		WatchLag();
+		LateJoin(now, link);
+		Stream(now, link);
+		WatchLag(link);
 	}
 
 	Summarise();

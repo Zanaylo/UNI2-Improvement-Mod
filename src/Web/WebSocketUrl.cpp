@@ -49,6 +49,9 @@ bool ParsePort(const std::string& digits, uint16_t& out)
 
 bool SplitAuthority(const std::string& authority, WebSocketUrl::Target& out)
 {
+	if (authority.find('@') != std::string::npos || authority.find('\\') != std::string::npos)
+		return false;
+
 	const size_t colon = authority.find(':');
 	out.host = authority.substr(0, colon);
 
@@ -61,11 +64,27 @@ bool SplitAuthority(const std::string& authority, WebSocketUrl::Target& out)
 	return ParsePort(authority.substr(colon + 1), out.port);
 }
 
+bool HasIllegalChars(const std::string& url)
+{
+	for (const char c : url)
+	{
+		const unsigned char u = static_cast<unsigned char>(c);
+
+		if (u <= 0x20 || u == 0x7f || c == '#')
+			return true;
+	}
+
+	return false;
+}
+
 }
 
 bool WebSocketUrl::Parse(const std::string& url, Target& out)
 {
 	out = Target();
+
+	if (url.empty() || HasIllegalChars(url))
+		return false;
 
 	size_t schemeLength = 0;
 

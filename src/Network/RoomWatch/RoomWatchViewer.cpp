@@ -18,6 +18,7 @@
 #include <Windows.h>
 
 #include <algorithm>
+#include <climits>
 #include <cstring>
 #include <vector>
 
@@ -178,6 +179,43 @@ void ApplyPlayerNames()
 bool IsCandidate(uint64_t id)
 {
 	return std::find(g_candidates.begin(), g_candidates.end(), id) != g_candidates.end();
+}
+
+bool IsInCurrentLobby(uint64_t id)
+{
+	const uint64_t lobby = NetLink::Lobby();
+
+	if (lobby == 0 || id == 0)
+		return false;
+
+	const int count = (std::min)(SteamInterfaces::GetNumLobbyMembers(lobby), ModPresence::kMaxMembers);
+
+	for (int i = 0; i < count; ++i)
+	{
+		if (SteamInterfaces::GetLobbyMemberByIndex(lobby, i) == id)
+			return true;
+	}
+
+	return false;
+}
+
+uint64_t ReadSeatedHostSteamId()
+{
+	uint16_t first = 0;
+
+	if (!TryReadMemory(&first, reinterpret_cast<const void*>(RvaToAddress(GameOffsets::kRoomOrder)), sizeof(first)))
+		return 0;
+
+	return ReadRoomMemberSteamId(first);
+}
+
+bool IsValidAccepted(const RoomWatchWire::Accepted& accepted)
+{
+	const bool validSides = (accepted.localSide == 0 || accepted.localSide == 1) &&
+		(accepted.remoteSide == 0 || accepted.remoteSide == 1) &&
+		accepted.localSide != accepted.remoteSide;
+
+	return validSides && accepted.confirmed >= -1;
 }
 
 std::vector<uint64_t> RoomMembersWithMod()
@@ -352,8 +390,20 @@ void OnAccepted(uint64_t from, const uint8_t* data, int size)
 	if (g_state != State::Asking || !IsCandidate(from) || size < static_cast<int>(sizeof(RoomWatchWire::Accepted)))
 		return;
 
+	const uint64_t seatedHost = ReadSeatedHostSteamId();
+
+	if (seatedHost != 0 && from != seatedHost)
+		return;
+
 	RoomWatchWire::Accepted accepted = {};
 	memcpy(&accepted, data, sizeof(accepted));
+
+	if (!IsValidAccepted(accepted))
+	{
+		NetLog::Write("room watch viewer: rejected malformed Accepted from %llu (sides %d/%d, confirmed %d)",
+			static_cast<unsigned long long>(from), accepted.localSide, accepted.remoteSide, accepted.confirmed);
+		return;
+	}
 
 	g_host = from;
 
@@ -399,9 +449,16 @@ void OnHistory(uint64_t from, const uint8_t* data, int size)
 	RoomWatchWire::History header = {};
 	memcpy(&header, data, sizeof(header));
 
-	const int expected = static_cast<int>(sizeof(header)) + header.count * header.bytes;
+	if (header.count == 0 || header.count > RoomWatchWire::kMostFramesPerBatch ||
+		header.bytes == 0 || header.bytes > RoomWatchWire::kInputBytes ||
+		header.first < 0 || header.first > INT_MAX - static_cast<int>(header.count))
+	{
+		return;
+	}
 
-	if (header.bytes == 0 || header.bytes > RoomWatchWire::kInputBytes || size < expected)
+	const size_t expected = sizeof(header) + static_cast<size_t>(header.count) * static_cast<size_t>(header.bytes);
+
+	if (static_cast<size_t>(size) < expected)
 		return;
 
 	SpectatorStore::StoreHistory(header.first, header.count, header.bytes, data + sizeof(header));
@@ -517,7 +574,10 @@ void Arrive(DWORD now)
 	AskToBeAdded(now);
 	SendAck(now);
 
-	if (link.backend == NetLink::Backend_Spectator && !link.synchronizing && g_endpointAdded)
+	const bool isSpectatorSession = link.backend == NetLink::Backend_Spectator ||
+		(link.backend == NetLink::Backend_Custom && link.customSpectator);
+
+	if (isSpectatorSession && !link.synchronizing && g_endpointAdded)
 	{
 		ApplyPlayerNames();
 		g_playerNamesApplied = true;
@@ -538,7 +598,10 @@ void Follow(DWORD now)
 
 	SendAck(now);
 
-	if (link.backend == NetLink::Backend_Spectator)
+	const bool isSpectatorSession = link.backend == NetLink::Backend_Spectator ||
+		(link.backend == NetLink::Backend_Custom && link.customSpectator);
+
+	if (isSpectatorSession)
 	{
 		if (!g_playerNamesApplied || NeedsPlayerNames())
 		{
@@ -620,7 +683,8 @@ void RoomWatchViewer::Receive(uint8_t type, const uint8_t* data, int size, uint6
 		OnHostLeft(from);
 		return;
 	case RoomWatchWire::Type_Available:
-		g_offers.Note(from, GetTickCount());
+		if (IsInCurrentLobby(from))
+			g_offers.Note(from, GetTickCount());
 		return;
 	default:
 		return;

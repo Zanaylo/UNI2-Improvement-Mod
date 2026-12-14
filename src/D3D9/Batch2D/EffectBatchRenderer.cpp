@@ -13,6 +13,7 @@ namespace Batch2D {
 namespace {
 
 constexpr UINT kSlots = EffectProgram::kMostSlots;
+static_assert(kMostViewTargets == EffectDraw::kMostTargets, "the cached views cover every target a draw can bind");
 constexpr UINT kMostElements = 5;
 constexpr UINT64 kConstantAlignment = D3D12_CONSTANT_BUFFER_DATA_PLACEMENT_ALIGNMENT;
 constexpr UINT kMinimumConstantBytes = 16;
@@ -101,6 +102,7 @@ D3D12_GPU_DESCRIPTOR_HANDLE Offset(D3D12_GPU_DESCRIPTOR_HANDLE handle, UINT step
 
 bool EffectBatchRenderer::Create(ID3D12Device* device, char* status, size_t capacity)
 {
+	ForgetTargetViews();
 	m_device = device;
 	if (m_device == nullptr)
 	{
@@ -227,10 +229,11 @@ ID3D12PipelineState* EffectBatchRenderer::Pipeline(const EffectDraw& draw, const
 bool EffectBatchRenderer::Upload(const EffectDraw& draw, D3D12_VERTEX_BUFFER_VIEW& vertices, D3D12_INDEX_BUFFER_VIEW& indices,
 	D3D12_GPU_VIRTUAL_ADDRESS& vertexConstants, D3D12_GPU_VIRTUAL_ADDRESS& pixelConstants)
 {
-	const UINT indexBytes = draw.indexCount * IndexBytes(draw.indexFormat);
+	const UINT vertexBytes = draw.resident != nullptr ? 0 : draw.vertexBytes;
+	const UINT indexBytes = draw.resident != nullptr ? 0 : draw.indexCount * IndexBytes(draw.indexFormat);
 	const UINT vertexConstantBytes = ConstantBytes(draw.program->Vertex());
 	const UINT pixelConstantBytes = ConstantBytes(draw.program->Pixel());
-	const UINT64 vertexConstantsAt = Aligned(draw.vertexBytes + indexBytes);
+	const UINT64 vertexConstantsAt = Aligned(vertexBytes + indexBytes);
 	const UINT64 pixelConstantsAt = Aligned(vertexConstantsAt + vertexConstantBytes);
 	const UINT64 total = pixelConstantsAt + Aligned(pixelConstantBytes);
 
@@ -241,8 +244,11 @@ bool EffectBatchRenderer::Upload(const EffectDraw& draw, D3D12_VERTEX_BUFFER_VIE
 
 	const UINT vsBytes = draw.program->Vertex().constantBytes;
 	const UINT psBytes = draw.program->Pixel().constantBytes;
-	memcpy(mapped, draw.vertices, draw.vertexBytes);
-	memcpy(mapped + draw.vertexBytes, draw.indices, indexBytes);
+	if (draw.resident == nullptr)
+	{
+		memcpy(mapped, draw.vertices, vertexBytes);
+		memcpy(mapped + vertexBytes, draw.indices, indexBytes);
+	}
 	if (vsBytes != 0)
 		memcpy(mapped + vertexConstantsAt, draw.vertexConstants, vsBytes);
 	if (vsBytes < vertexConstantBytes)
@@ -253,8 +259,8 @@ bool EffectBatchRenderer::Upload(const EffectDraw& draw, D3D12_VERTEX_BUFFER_VIE
 	if (psBytes < pixelConstantBytes)
 		memset(mapped + pixelConstantsAt + psBytes, 0, pixelConstantBytes - psBytes);
 
-	vertices = { base, draw.vertexBytes, draw.layout.stride };
-	indices = { base + draw.vertexBytes, indexBytes, draw.indexFormat };
+	vertices = draw.resident != nullptr ? draw.resident->vertices : D3D12_VERTEX_BUFFER_VIEW{ base, vertexBytes, draw.layout.stride };
+	indices = draw.resident != nullptr ? draw.resident->indices : D3D12_INDEX_BUFFER_VIEW{ base + vertexBytes, indexBytes, draw.indexFormat };
 	vertexConstants = base + vertexConstantsAt;
 	pixelConstants = base + pixelConstantsAt;
 	m_lastVertexConstants = mapped + vertexConstantsAt;
@@ -268,7 +274,8 @@ void EffectBatchRenderer::BindTextures(const EffectDraw& draw)
 	D3D12_CPU_DESCRIPTOR_HANDLE texture = Offset(m_memory->textureHeap->GetCPUDescriptorHandleForHeapStart(), m_memory->draws * kSlots,
 		m_srvStep);
 
-	for (UINT slot = 0; slot < kSlots; ++slot)
+	const UINT textureCount = draw.textureCount < kSlots ? draw.textureCount : kSlots;
+	for (UINT slot = 0; slot < textureCount; ++slot)
 	{
 		ID3D12Resource* resource = draw.textures[slot];
 		D3D12_SHADER_RESOURCE_VIEW_DESC view = {};
@@ -299,15 +306,60 @@ int EffectBatchRenderer::BindSamplers(const EffectDraw& draw)
 	return table;
 }
 
-D3D12_CPU_DESCRIPTOR_HANDLE EffectBatchRenderer::DepthView(const EffectDraw& draw)
+void EffectBatchRenderer::WriteDepthView(const EffectDraw& draw)
 {
 	D3D12_DEPTH_STENCIL_VIEW_DESC view = {};
 	view.Format = draw.depthFormat;
 	view.ViewDimension = draw.depth->GetDesc().SampleDesc.Count > 1 ? D3D12_DSV_DIMENSION_TEXTURE2DMS : D3D12_DSV_DIMENSION_TEXTURE2D;
+	m_device->CreateDepthStencilView(draw.depth, &view, m_depthHeap->GetCPUDescriptorHandleForHeapStart());
+}
 
-	const D3D12_CPU_DESCRIPTOR_HANDLE handle = m_depthHeap->GetCPUDescriptorHandleForHeapStart();
-	m_device->CreateDepthStencilView(draw.depth, &view, handle);
-	return handle;
+// Bridge Night (BBCF) rewrote the same RTV and DSV for each of its 751 stage draws a tick: 0.5 ms of the frame.
+void EffectBatchRenderer::WriteTargetViews(const EffectDraw& draw, UINT targetCount)
+{
+	TargetViews wanted = {};
+	wanted.targets[0] = draw.target;
+	for (UINT i = 1; i < targetCount; ++i)
+		wanted.targets[i] = draw.extraTargets[i - 1];
+	wanted.targetCount = targetCount;
+	wanted.depth = draw.depth;
+	wanted.depthFormat = draw.depth != nullptr ? draw.depthFormat : DXGI_FORMAT_UNKNOWN;
+	if (m_viewsWritten && SameTargetViews(m_views, wanted))
+		return;
+
+	const D3D12_CPU_DESCRIPTOR_HANDLE targetView = m_targetHeap->GetCPUDescriptorHandleForHeapStart();
+	m_device->CreateRenderTargetView(draw.target, nullptr, targetView);
+	for (UINT i = 1; i < targetCount; ++i)
+	{
+		const D3D12_CPU_DESCRIPTOR_HANDLE slot = Offset(targetView, i, m_rtvStep);
+		if (draw.extraTargets[i - 1] != nullptr)
+		{
+			m_device->CreateRenderTargetView(draw.extraTargets[i - 1], nullptr, slot);
+		}
+		else
+		{
+			D3D12_RENDER_TARGET_VIEW_DESC empty = {};
+			empty.Format = DXGI_FORMAT_B8G8R8A8_UNORM;
+			empty.ViewDimension = D3D12_RTV_DIMENSION_TEXTURE2D;
+			m_device->CreateRenderTargetView(nullptr, &empty, slot);
+		}
+	}
+
+	if (draw.depth != nullptr)
+		WriteDepthView(draw);
+
+	m_views = wanted;
+	for (UINT i = 0; i < kMostViewTargets; ++i)
+		m_viewsHeld[i] = ComRef<ID3D12Resource>::Share(wanted.targets[i]);
+	m_viewsHeld[kMostViewTargets] = ComRef<ID3D12Resource>::Share(wanted.depth);
+	m_viewsWritten = true;
+}
+
+void EffectBatchRenderer::ForgetTargetViews()
+{
+	m_viewsWritten = false;
+	for (ComRef<ID3D12Resource>& held : m_viewsHeld)
+		held.Reset();
 }
 
 bool EffectBatchRenderer::Record(ID3D12GraphicsCommandList* list, const EffectDraw& draw, char* status, size_t capacity)
@@ -345,24 +397,9 @@ bool EffectBatchRenderer::Record(ID3D12GraphicsCommandList* list, const EffectDr
 
 	BindTextures(draw);
 	const UINT targetCount = draw.targetCount > 0 && draw.targetCount <= EffectDraw::kMostTargets ? draw.targetCount : 1u;
+	WriteTargetViews(draw, targetCount);
 	const D3D12_CPU_DESCRIPTOR_HANDLE targetView = m_targetHeap->GetCPUDescriptorHandleForHeapStart();
-	m_device->CreateRenderTargetView(draw.target, nullptr, targetView);
-	for (UINT i = 1; i < targetCount; ++i)
-	{
-		const D3D12_CPU_DESCRIPTOR_HANDLE slot = Offset(targetView, i, m_rtvStep);
-		if (draw.extraTargets[i - 1] != nullptr)
-		{
-			m_device->CreateRenderTargetView(draw.extraTargets[i - 1], nullptr, slot);
-		}
-		else
-		{
-			D3D12_RENDER_TARGET_VIEW_DESC empty = {};
-			empty.Format = DXGI_FORMAT_B8G8R8A8_UNORM;
-			empty.ViewDimension = D3D12_RTV_DIMENSION_TEXTURE2D;
-			m_device->CreateRenderTargetView(nullptr, &empty, slot);
-		}
-	}
-	const D3D12_CPU_DESCRIPTOR_HANDLE depthView = draw.depth != nullptr ? DepthView(draw) : D3D12_CPU_DESCRIPTOR_HANDLE{};
+	const D3D12_CPU_DESCRIPTOR_HANDLE depthView = m_depthHeap->GetCPUDescriptorHandleForHeapStart();
 
 	const ScreenToClip screen = ScreenToClipFor(draw.viewport, draw.screenScale);
 	uint32_t constants[kLinkConstantCount] = {};
@@ -389,13 +426,16 @@ bool EffectBatchRenderer::Record(ID3D12GraphicsCommandList* list, const EffectDr
 	list->IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
 	list->IASetVertexBuffers(0, 1, &vertices);
 	list->IASetIndexBuffer(&indices);
-	list->DrawIndexedInstanced(draw.indexCount, 1, 0, 0, 0);
+	const UINT startIndex = draw.resident != nullptr ? draw.resident->startIndex : 0;
+	const INT baseVertex = draw.resident != nullptr ? draw.resident->baseVertex : 0;
+	list->DrawIndexedInstanced(draw.indexCount, 1, startIndex, baseVertex, 0);
 	++m_memory->draws;
 	return true;
 }
 
 void EffectBatchRenderer::ReleaseUploads()
 {
+	ForgetTargetViews();
 	m_memory->upload.Reset();
 	m_memory->samplers.Reset();
 	m_memory->draws = 0;

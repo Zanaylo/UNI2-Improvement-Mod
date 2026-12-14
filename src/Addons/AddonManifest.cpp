@@ -54,6 +54,22 @@ void AppendTokens(const std::string& value, std::vector<std::string>& out)
 	}
 }
 
+bool IsValidAddonId(const std::string& id)
+{
+	if (id.empty() || id.size() > 64 || id == "." || id == "..")
+		return false;
+
+	for (const char c : id)
+	{
+		const unsigned char u = static_cast<unsigned char>(c);
+
+		if (u <= 0x20 || u >= 0x7f || c == '|' || c == '[' || c == ']' || c == '/' || c == '\\' || c == ':')
+			return false;
+	}
+
+	return true;
+}
+
 }
 
 AddonManifest AddonManifest::Parse(const std::string& text, const std::string& fallbackId)
@@ -94,7 +110,7 @@ AddonManifest AddonManifest::Parse(const std::string& text, const std::string& f
 		const std::string key = Trim(line.substr(0, eq));
 		const std::string value = Trim(line.substr(eq + 1));
 
-		if (SameNoCase(key, "Id") && !value.empty())
+		if (SameNoCase(key, "Id") && IsValidAddonId(value))
 			manifest.id = value;
 		else if (SameNoCase(key, "Name") && !value.empty())
 			manifest.name = value;

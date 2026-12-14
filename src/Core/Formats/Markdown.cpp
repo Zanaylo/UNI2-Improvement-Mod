@@ -175,9 +175,35 @@ private:
 		if (closeUrl == std::string::npos)
 			return false;
 
-		Emit(m_line.substr(m_at + 1, closeText - m_at - 1), Style::Link,
-			m_line.substr(closeText + 2, closeUrl - closeText - 2));
+		const std::string url = Trim(m_line.substr(closeText + 2, closeUrl - closeText - 2));
+
+		if (!IsSafeHttpUrl(url))
+			return false;
+
+		Emit(m_line.substr(m_at + 1, closeText - m_at - 1), Style::Link, url);
 		m_at = closeUrl + 1;
+		return true;
+	}
+
+	static bool IsSafeHttpUrl(const std::string& url)
+	{
+		if (url.size() < 9)
+			return false;
+
+		const bool http = _strnicmp(url.c_str(), "http://", 7) == 0;
+		const bool https = _strnicmp(url.c_str(), "https://", 8) == 0;
+
+		if (!http && !https)
+			return false;
+
+		for (const char c : url)
+		{
+			const unsigned char u = static_cast<unsigned char>(c);
+
+			if (u <= 0x20 || u == 0x7f || c == '\\')
+				return false;
+		}
+
 		return true;
 	}
 

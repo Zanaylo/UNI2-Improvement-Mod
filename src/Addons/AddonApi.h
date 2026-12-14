@@ -3,7 +3,7 @@
 #include <cstddef>
 #include <cstdint>
 
-#define UNI2_ADDON_API_VERSION 6u
+#define UNI2_ADDON_API_VERSION 7u
 #define UNI2_ADDON_INIT_EXPORT "UNI2_AddonInit"
 #define UNI2_ADDON_SHUTDOWN_EXPORT "UNI2_AddonShutdown"
 
@@ -202,6 +202,10 @@ struct Uni2AddonHost
 
 	bool (__stdcall* drawGameText)(int align, int x, int y, const char* text, uint32_t colour, int layer, int font,
 		int scale);
+
+	bool (__stdcall* getDisplayTimingInfo)(double* outRefreshHz, int* outRefreshesPerFrame);
+	void (__stdcall* setDisplayPhaseOffsetNs)(int64_t offsetNs);
+	int (__stdcall* getRoundIndex)();
 };
 
 typedef bool (__stdcall* Uni2AddonInitFn)(const Uni2AddonHost* host, const char* addonDir);

@@ -62,18 +62,21 @@ namespace ZipArchive
 		struct Record
 		{
 			std::string name;
+			uint32_t crc;
 			uint32_t stored;
 			uint32_t plain;
 			uint32_t local;
 			uint16_t method;
+			uint16_t flags;
+			bool symlink;
 		};
 
-		bool ReadAt(long offset, void* destination, size_t size);
+		bool ReadAt(uint64_t offset, void* destination, size_t size);
 		bool ReadDirectory();
 
 		void* m_file = nullptr;
 		const uint8_t* m_data = nullptr;
-		long m_size = 0;
+		uint64_t m_size = 0;
 		std::vector<Record> m_entries;
 	};
 
@@ -89,5 +92,6 @@ namespace ZipArchive
 	bool Extract(const std::string& path, const std::string& intoFolder, int& outFiles,
 		char* status, int statusSize, Progress* progress = nullptr);
 
+	bool IsSafePath(const std::string& name);
 	bool MakeFolders(const std::string& path);
 }

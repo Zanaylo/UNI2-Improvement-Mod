@@ -25,7 +25,7 @@ void AppendLine(const char* text)
 	GetLocalTime(&now);
 
 	char stamped[640] = {};
-	sprintf_s(stamped, "[%02u:%02u:%02u] %s", now.wHour, now.wMinute, now.wSecond, text);
+	snprintf(stamped, sizeof(stamped), "[%02u:%02u:%02u] %s", now.wHour, now.wMinute, now.wSecond, text);
 
 	std::lock_guard<std::mutex> guard(g_lock);
 

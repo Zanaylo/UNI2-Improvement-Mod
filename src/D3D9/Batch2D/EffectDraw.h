@@ -10,6 +10,14 @@
 
 namespace Batch2D
 {
+	struct ResidentGeometry
+	{
+		D3D12_VERTEX_BUFFER_VIEW vertices;
+		D3D12_INDEX_BUFFER_VIEW indices;
+		UINT startIndex;
+		INT baseVertex;
+	};
+
 	struct EffectDraw
 	{
 		static constexpr UINT kMostTargets = 4;
@@ -22,6 +30,7 @@ namespace Batch2D
 		D3D12_DEPTH_STENCIL_DESC depthState;
 		const EffectProgram* program;
 		ID3D12Resource* textures[EffectProgram::kMostSlots];
+		UINT textureCount = EffectProgram::kMostSlots;
 		D3D12_SAMPLER_DESC samplers[EffectProgram::kMostSlots];
 		const uint8_t* vertexConstants;
 		const uint8_t* pixelConstants;
@@ -38,5 +47,6 @@ namespace Batch2D
 		const void* indices;
 		DXGI_FORMAT indexFormat;
 		uint32_t indexCount;
+		const ResidentGeometry* resident = nullptr;
 	};
 }

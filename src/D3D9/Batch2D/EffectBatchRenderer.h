@@ -8,6 +8,7 @@
 #include "D3D9/Batch2D/RecordClock.h"
 #include "D3D9/Batch2D/SamplerTables.h"
 #include "D3D9/Batch2D/ScreenToClip.h"
+#include "D3D9/Batch2D/TargetViews.h"
 #include "D3D9/Batch2D/UploadBuffer.h"
 
 #include <d3d12.h>
@@ -34,6 +35,7 @@ namespace Batch2D
 		bool IsFull() const { return m_memory->draws >= kMostDraws || m_memory->upload.Left() < kRoomPerDraw; }
 		void ReleaseUploads();
 		void ForgetPipelines() { m_pipelines.clear(); }
+		void ForgetTargetViews();
 		void SetClock(IRecordClock& clock) { m_clock = &clock; }
 		uint8_t* LastVertexConstants() const { return m_lastVertexConstants; }
 		const uint8_t* LastVertexConstantSource() const { return m_lastVertexSource; }
@@ -57,13 +59,17 @@ namespace Batch2D
 			D3D12_GPU_VIRTUAL_ADDRESS& vertexConstants, D3D12_GPU_VIRTUAL_ADDRESS& pixelConstants);
 		void BindTextures(const EffectDraw& draw);
 		int BindSamplers(const EffectDraw& draw);
-		D3D12_CPU_DESCRIPTOR_HANDLE DepthView(const EffectDraw& draw);
+		void WriteDepthView(const EffectDraw& draw);
+		void WriteTargetViews(const EffectDraw& draw, UINT targetCount);
 
 		ID3D12Device* m_device = nullptr;
 		IRecordClock* m_clock = &NoClock();
 		ComRef<ID3D12RootSignature> m_rootSignature;
 		ComRef<ID3D12DescriptorHeap> m_targetHeap;
 		ComRef<ID3D12DescriptorHeap> m_depthHeap;
+		TargetViews m_views = {};
+		ComRef<ID3D12Resource> m_viewsHeld[kMostViewTargets + 1];
+		bool m_viewsWritten = false;
 		struct CachedPipeline
 		{
 			EffectPipelineKey key;

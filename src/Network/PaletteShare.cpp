@@ -9,6 +9,7 @@
 #include "Network/ModHandshake.h"
 #include "Network/ModPresence.h"
 #include "Network/NetLink.h"
+#include "Network/Steam/SteamInterfaces.h"
 #include "Network/Steam/SteamNetwork.h"
 #include "Palette/EffectPaint.h"
 #include "Palette/PaletteChoice.h"
@@ -351,12 +352,40 @@ bool AnsweredLately(uint64_t id, DWORD now)
 	return false;
 }
 
+bool IsAuthorisedSpectator(uint64_t from)
+{
+	if (from == 0)
+		return false;
+
+	if (from == NetLink::Peer())
+		return true;
+
+	const uint64_t lobby = NetLink::Lobby();
+
+	if (lobby == 0)
+		return false;
+
+	const int count = SteamInterfaces::GetNumLobbyMembers(lobby);
+	const int limit = count < ModPresence::kMaxMembers ? count : ModPresence::kMaxMembers;
+
+	for (int i = 0; i < limit; ++i)
+	{
+		if (SteamInterfaces::GetLobbyMemberByIndex(lobby, i) == from)
+			return true;
+	}
+
+	return false;
+}
+
 void AnswerSpectator(uint64_t from)
 {
 	const int local = LocalSide();
 
-	if (from == 0 || !g_inMatch || local < 0 || !g_modVals.sharePalettes || AnsweredLately(from, GetTickCount()))
+	if (from == 0 || !g_inMatch || local < 0 || !g_modVals.sharePalettes || !IsAuthorisedSpectator(from) ||
+		AnsweredLately(from, GetTickCount()))
+	{
 		return;
+	}
 
 	PacketV3 packet = {};
 	const bool ours = BuildLocal(local, packet) &&
@@ -474,6 +503,14 @@ bool Unpack(const uint8_t* data, int size, uint16_t version, PacketV3& out, Inco
 	}
 
 	out.name[PaletteFile::kNameLength - 1] = 0;
+
+	for (size_t i = 0; i < PaletteFile::kNameLength && out.name[i] != 0; ++i)
+	{
+		const unsigned char c = static_cast<unsigned char>(out.name[i]);
+
+		if (c < 0x20 || c == 0x7f)
+			out.name[i] = ' ';
+	}
 
 	incoming.chara = out.chara;
 	incoming.claimed = out.side;

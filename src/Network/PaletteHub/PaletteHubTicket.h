@@ -8,6 +8,8 @@
 class PaletteHubTicket
 {
 public:
+	~PaletteHubTicket();
+
 	bool Take(std::vector<uint8_t>& out);
 	void CancelWhenIdle(bool jobBusy);
 

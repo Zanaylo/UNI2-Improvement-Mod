@@ -6,6 +6,7 @@
 
 #include <shellapi.h>
 
+#include <cwctype>
 #include <vector>
 
 namespace {
@@ -29,6 +30,86 @@ std::wstring ReadIni(const std::wstring& path, const wchar_t* key)
 	GetPrivateProfileStringW(L"Update", key, L"", buffer, 1024, path.c_str());
 
 	return buffer;
+}
+
+std::wstring CanonicalPath(const std::wstring& path)
+{
+	if (path.empty())
+		return std::wstring();
+
+	wchar_t buffer[32768] = {};
+	const DWORD written = GetFullPathNameW(path.c_str(), static_cast<DWORD>(_countof(buffer)), buffer, nullptr);
+
+	if (written == 0 || written >= _countof(buffer))
+		return std::wstring();
+
+	std::wstring result(buffer, written);
+
+	while (result.size() > 3 && (result.back() == L'\\' || result.back() == L'/'))
+		result.pop_back();
+
+	return result;
+}
+
+bool IsInsideFolder(const std::wstring& candidate, const std::wstring& base)
+{
+	const std::wstring normCandidate = CanonicalPath(candidate);
+	const std::wstring normBase = CanonicalPath(base);
+
+	if (normCandidate.empty() || normBase.empty() || normCandidate.size() < normBase.size())
+		return false;
+
+	if (_wcsnicmp(normCandidate.c_str(), normBase.c_str(), normBase.size()) != 0)
+		return false;
+
+	return normCandidate.size() == normBase.size() || normCandidate[normBase.size()] == L'\\';
+}
+
+std::wstring SafeTag(const std::wstring& raw)
+{
+	std::wstring clean;
+	clean.reserve(raw.size());
+
+	for (const wchar_t c : raw)
+	{
+		if ((c >= L'a' && c <= L'z') || (c >= L'A' && c <= L'Z') || (c >= L'0' && c <= L'9') ||
+			c == L'.' || c == L'_' || c == L'-')
+		{
+			clean.push_back(c);
+		}
+		else
+		{
+			clean.push_back(L'_');
+		}
+	}
+
+	while (!clean.empty() && clean.front() == L'.')
+		clean.erase(clean.begin());
+
+	while (!clean.empty() && clean.back() == L'.')
+		clean.pop_back();
+
+	if (clean.empty())
+		return L"update";
+
+	if (clean.size() > 64)
+		clean.resize(64);
+
+	return clean;
+}
+
+bool IsDigitsOnly(const std::wstring& value)
+{
+	if (value.empty() || value.size() > 16)
+		return false;
+
+	for (const wchar_t c : value)
+	{
+		if (c < L'0' || c > L'9')
+			return false;
+	}
+
+	return true;
 }
 
 bool CopyInto(const std::wstring& from, const std::wstring& to)
@@ -108,12 +189,27 @@ bool Install::Load(const std::wstring& path, Handoff& out)
 	out.logPath = ReadIni(path, L"LogPath");
 	out.gameExe = ReadIni(path, L"GameExe");
 	out.steamAppId = ReadIni(path, L"SteamAppId");
-	out.tag = ReadIni(path, L"Tag");
+	out.tag = SafeTag(ReadIni(path, L"Tag"));
 	out.parentPid = GetPrivateProfileIntW(L"Update", L"ParentPid", 0, path.c_str());
 	out.relaunch = GetPrivateProfileIntW(L"Update", L"Relaunch", 1, path.c_str()) != 0;
 
-	return !out.installRoot.empty() && !out.stagedRoot.empty() && !out.backupRoot.empty() &&
-		!out.tag.empty();
+	if (out.installRoot.empty() || out.stagedRoot.empty() || out.backupRoot.empty() || out.tag.empty())
+		return false;
+
+	const std::wstring updaterBase = Combine(Combine(out.installRoot, L"" UNI2_IM_DATA_FOLDER), L"Updater");
+
+	if (!IsInsideFolder(out.stagedRoot, updaterBase) || !IsInsideFolder(out.backupRoot, updaterBase))
+		return false;
+
+	if (!out.logPath.empty() && !IsInsideFolder(out.logPath, updaterBase))
+		out.logPath = Combine(Combine(updaterBase, L"logs"), L"updater.log");
+
+	out.gameExe = Combine(out.installRoot, kGameExe);
+
+	if (!out.steamAppId.empty() && !IsDigitsOnly(out.steamAppId))
+		out.steamAppId.clear();
+
+	return true;
 }
 
 bool Install::IsLocked(const std::wstring& path)
@@ -148,7 +244,7 @@ bool Install::Apply(const Handoff& handoff)
 
 	const std::string stamp = UpdaterPaths::Stamp();
 	const std::wstring folder = Combine(handoff.backupRoot,
-		handoff.tag + L"-" + std::wstring(stamp.begin(), stamp.end()));
+		SafeTag(handoff.tag) + L"-" + std::wstring(stamp.begin(), stamp.end()));
 
 	if (!UpdaterPaths::EnsureFolder(folder))
 	{
@@ -191,7 +287,7 @@ void Install::Relaunch(const Handoff& handoff)
 	if (!handoff.relaunch)
 		return;
 
-	if (!handoff.steamAppId.empty())
+	if (IsDigitsOnly(handoff.steamAppId))
 	{
 		const std::wstring url = L"steam://rungameid/" + handoff.steamAppId;
 
@@ -202,9 +298,20 @@ void Install::Relaunch(const Handoff& handoff)
 		}
 	}
 
-	if (handoff.gameExe.empty())
+	const std::wstring exe = Combine(handoff.installRoot, kGameExe);
+
+	if (!Exists(exe))
 		return;
 
-	ShellExecuteW(nullptr, L"open", handoff.gameExe.c_str(), nullptr,
-		handoff.installRoot.c_str(), SW_SHOWNORMAL);
+	std::wstring cmd = L"\"" + exe + L"\"";
+	STARTUPINFOW startup = {};
+	startup.cb = sizeof(startup);
+	PROCESS_INFORMATION process = {};
+
+	if (CreateProcessW(exe.c_str(), &cmd[0], nullptr, nullptr, FALSE, 0, nullptr,
+		handoff.installRoot.c_str(), &startup, &process))
+	{
+		CloseHandle(process.hThread);
+		CloseHandle(process.hProcess);
+	}
 }

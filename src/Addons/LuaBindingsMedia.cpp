@@ -606,10 +606,11 @@ int LuaCodecDeflate(lua_State* L)
 
 int LuaCodecInflate(lua_State* L)
 {
+	constexpr size_t kMaxLuaInflateBytes = 16u * 1024u * 1024u;
 	const std::vector<uint8_t> source = BytesArg(L, 1);
 	std::vector<uint8_t> out;
 
-	if (source.empty() || !Deflate::Inflate(source.data(), source.size(), out))
+	if (source.empty() || !Deflate::Inflate(source.data(), source.size(), out, 0, kMaxLuaInflateBytes))
 	{
 		lua_pushnil(L);
 		return 1;

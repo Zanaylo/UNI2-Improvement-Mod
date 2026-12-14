@@ -11,6 +11,7 @@ namespace {
 constexpr int kMaxRoutes = 8;
 constexpr int kOutboxSlots = 16;
 constexpr int kInboxSlots = 16;
+constexpr int kMaxInboxPerPeer = 4;
 constexpr int kSendsPerFlush = 4;
 constexpr int kReadsPerReceive = 32;
 constexpr int kLabelBytes = 24;
@@ -203,19 +204,32 @@ bool Store()
 {
 	AcquireSRWLockExclusive(&g_inboxLock);
 
+	int peerQueued = 0;
+	Incoming* emptySlot = nullptr;
+
 	for (Incoming& slot : g_inbox)
 	{
 		if (slot.used)
+		{
+			if (slot.from == g_arriving.from)
+				++peerQueued;
 			continue;
+		}
 
-		slot = g_arriving;
-		slot.used = true;
-		ReleaseSRWLockExclusive(&g_inboxLock);
-		return true;
+		if (emptySlot == nullptr)
+			emptySlot = &slot;
 	}
 
+	if (emptySlot == nullptr || peerQueued >= kMaxInboxPerPeer)
+	{
+		ReleaseSRWLockExclusive(&g_inboxLock);
+		return false;
+	}
+
+	*emptySlot = g_arriving;
+	emptySlot->used = true;
 	ReleaseSRWLockExclusive(&g_inboxLock);
-	return false;
+	return true;
 }
 
 bool TakeIncoming()
@@ -324,11 +338,14 @@ void ModChannel::Receive()
 		if (!SteamNetwork::Receive(g_arriving.data, sizeof(g_arriving.data), size, from))
 			return;
 
+		if (size < static_cast<int>(sizeof(ModChannel::Header)) || size > ModChannel::kMaxBytes || from == 0)
+			continue;
+
 		const uint16_t kind = KindOf(g_arriving.data, size);
 
-		if (kind == 0)
+		if (kind == 0 || Find(kind) == nullptr)
 		{
-			NetLog::Write("mod channel: %d B from %llu without the mod's header, ignored", size,
+			NetLog::Write("mod channel: %d B (kind %u) from %llu ignored", size, kind,
 				static_cast<unsigned long long>(from));
 			continue;
 		}

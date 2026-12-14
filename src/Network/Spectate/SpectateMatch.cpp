@@ -167,11 +167,43 @@ void SpectateMatch::ResolveStage(Snapshot& snapshot)
 	strncpy_s(snapshot.stageName, entry.name.c_str(), _TRUNCATE);
 }
 
+void SanitiseText(char* text, size_t size)
+{
+	if (text == nullptr || size == 0)
+		return;
+
+	text[size - 1] = 0;
+
+	for (size_t i = 0; i < size && text[i] != 0; ++i)
+	{
+		const unsigned char c = static_cast<unsigned char>(text[i]);
+
+		if (c < 0x20 || c == 0x7f)
+			text[i] = ' ';
+	}
+}
+
+bool IsValidSnapshot(const SpectateMatch::Snapshot& in)
+{
+	const bool validSides = (in.localSide == 0 || in.localSide == 1) &&
+		(in.remoteSide == 0 || in.remoteSide == 1) &&
+		in.localSide != in.remoteSide;
+
+	return validSides && in.settingsWin <= 1;
+}
+
 bool SpectateMatch::Apply(const Snapshot& in)
 {
+	if (!IsValidSnapshot(in))
+	{
+		LOG("SpectateMatch: rejected malformed match snapshot (sides %d/%d, win %u)", in.localSide, in.remoteSide,
+			static_cast<unsigned>(in.settingsWin));
+		return false;
+	}
+
 	Snapshot copy = in;
-	copy.stageName[kStageNameBytes - 1] = 0;
-	copy.patch[kPatchBytes - 1] = 0;
+	SanitiseText(copy.stageName, sizeof(copy.stageName));
+	SanitiseText(copy.patch, sizeof(copy.patch));
 
 	const int stage = LocalStage(copy);
 

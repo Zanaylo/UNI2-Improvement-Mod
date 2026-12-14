@@ -83,7 +83,9 @@ void EmptyFolder(const std::string& folder)
 
 		if ((found.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) != 0)
 		{
-			EmptyFolder(path);
+			if ((found.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT) == 0)
+				EmptyFolder(path);
+
 			RemoveDirectoryA(path.c_str());
 			continue;
 		}
@@ -125,6 +127,9 @@ bool IsSafeRelativePath(const std::string& path)
 
 bool IsAllowedEntry(const std::string& name)
 {
+	if (name.find('\0') != std::string::npos)
+		return false;
+
 	if (_stricmp(name.c_str(), UNI2_IM_ENTRY_DLL) == 0 ||
 		_stricmp(name.c_str(), UNI2_IM_UPDATER_EXE) == 0 ||
 		_stricmp(name.c_str(), UNI2_IM_MODLOADER_EXE) == 0)

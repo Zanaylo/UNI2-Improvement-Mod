@@ -3,4 +3,5 @@
 namespace RoundLog
 {
 	void OnFrame();
+	int RoundIndex();
 }

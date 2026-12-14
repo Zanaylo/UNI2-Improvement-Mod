@@ -8,6 +8,7 @@
 namespace {
 
 RoundEvents g_events;
+int g_roundIndex = 0;
 
 }
 
@@ -18,6 +19,7 @@ void RoundLog::OnFrame()
 	if (!NetLink::InSession(link))
 	{
 		g_events.Reset();
+		g_roundIndex = 0;
 		return;
 	}
 
@@ -28,5 +30,13 @@ void RoundLog::OnFrame()
 		NetLog::Write("round: knock-out at netplay frame %d", link.netplayFrame);
 
 	if (event == RoundEvents::Event::RoundStart)
+	{
+		++g_roundIndex;
 		NetLog::Write("round: start at netplay frame %d", link.netplayFrame);
+	}
+}
+
+int RoundLog::RoundIndex()
+{
+	return g_roundIndex;
 }

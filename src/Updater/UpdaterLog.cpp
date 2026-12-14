@@ -5,13 +5,17 @@
 
 #include <cstdarg>
 #include <cstdio>
+#include <mutex>
 
 namespace {
 
+std::mutex g_lock;
 std::wstring g_path;
 
 void WriteList(const char* format, va_list args)
 {
+	std::lock_guard<std::mutex> guard(g_lock);
+
 	if (g_path.empty())
 		return;
 
@@ -33,6 +37,7 @@ void WriteList(const char* format, va_list args)
 
 void UpdaterLog::Open(const std::wstring& path)
 {
+	std::lock_guard<std::mutex> guard(g_lock);
 	g_path = path;
 }
 

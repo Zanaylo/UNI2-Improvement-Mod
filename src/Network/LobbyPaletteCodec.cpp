@@ -170,8 +170,9 @@ bool LobbyPaletteCodec::DecodeEffects(const char* text, uint8_t* block)
 
 	const char* const list = text + consumed;
 	const size_t length = strlen(list);
+	const size_t maxLength = static_cast<size_t>((kColours - 1) * kEffectEntryDigits);
 
-	if (length % kEffectEntryDigits != 0)
+	if (length > maxLength || length % kEffectEntryDigits != 0)
 		return false;
 
 	uint8_t decoded[kRgbaBytes] = {};

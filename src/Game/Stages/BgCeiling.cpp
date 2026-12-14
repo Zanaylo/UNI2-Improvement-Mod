@@ -51,6 +51,12 @@ constexpr int kLeastRandomArrays = 2;
 constexpr int kMostRandomArrays = 6;
 constexpr uint8_t kStageRecordDivisor[] = { 0xb8, 0x93, 0x24, 0x49, 0x92 };
 constexpr int kPoolArrays = 1;
+constexpr uint8_t kCmpImm32 = 0x81;
+constexpr uint8_t kCmpRegisterForm = 0xf8;
+constexpr uint8_t kRegisterMask = 0xf8;
+constexpr size_t kCmpOperandOffset = 2;
+constexpr int kLeastEndBounds = 1;
+constexpr int kMostEndBounds = 4;
 
 using Bound = CompareTrampoline::Site;
 
@@ -114,6 +120,29 @@ void Sites(uint32_t wanted, const std::vector<size_t>& relocations, std::vector<
 	{
 		if (at + sizeof(wanted) <= g_textBytes && memcmp(g_text + at, &wanted, sizeof(wanted)) == 0)
 			out.push_back(g_text + at);
+	}
+}
+
+bool ComparesRegister(const uint8_t* operand)
+{
+	if (operand - g_text < static_cast<ptrdiff_t>(kCmpOperandOffset))
+		return false;
+
+	const uint8_t* const instruction = operand - kCmpOperandOffset;
+
+	return instruction[0] == kCmpImm32 && (instruction[1] & kRegisterMask) == kCmpRegisterForm;
+}
+
+void EndBounds(uint32_t tableEnd, const std::vector<size_t>& relocations, std::vector<uint8_t*>& out)
+{
+	std::vector<uint8_t*> sites;
+	Sites(tableEnd, relocations, sites);
+
+	// The game's own global just past the table is read and written through this same address.
+	for (uint8_t* const site : sites)
+	{
+		if (ComparesRegister(site))
+			out.push_back(site);
 	}
 }
 
@@ -504,8 +533,10 @@ bool BgCeiling::Initialize()
 
 	std::vector<uint8_t*> tableSites;
 	std::vector<uint8_t*> listSites;
+	std::vector<uint8_t*> endSites;
 	Sites(static_cast<uint32_t>(table), relocations, tableSites);
 	Sites(static_cast<uint32_t>(list), relocations, listSites);
+	EndBounds(static_cast<uint32_t>(table + kStockNumbers * kSlotBytes), relocations, endSites);
 
 	std::vector<Bound> bounds;
 	Bounds(tableSites, listSites, bounds);
@@ -528,10 +559,11 @@ bool BgCeiling::Initialize()
 	const int cellCount = static_cast<int>(cells.size());
 	const int randomCount = static_cast<int>(randoms.size());
 	const int poolCount = static_cast<int>(pools.size());
+	const int endCount = static_cast<int>(endSites.size());
 
 	LOG("BgCeiling: %d table reference(s), %d list reference(s), %d bound check(s), %d picker "
-		"list(s), %d random pick array(s), %d stage pool array(s)", tableCount, listCount, boundCount,
-		cellCount, randomCount, poolCount);
+		"list(s), %d random pick array(s), %d stage pool array(s), %d loop(s) to the table's end", tableCount,
+		listCount, boundCount, cellCount, randomCount, poolCount, endCount);
 
 	const bool randomsOk = randomCount >= kLeastRandomArrays && randomCount <= kMostRandomArrays &&
 		WellFormed(randoms);
@@ -546,10 +578,11 @@ bool BgCeiling::Initialize()
 
 	if (tableCount < kLeastTableSites || tableCount > kMostTableSites ||
 		listCount < kLeastListSites || listCount > kMostListSites ||
-		boundCount < kLeastBoundSites || boundCount > kMostBoundSites)
+		boundCount < kLeastBoundSites || boundCount > kMostBoundSites ||
+		endCount < kLeastEndBounds || endCount > kMostEndBounds)
 	{
 		sprintf_s(g_status, "this game version reads the stage table in a way the mod does not know "
-			"(%d/%d/%d), so the 100 stage limit stays", tableCount, listCount, boundCount);
+			"(%d/%d/%d/%d), so the 100 stage limit stays", tableCount, listCount, boundCount, endCount);
 		LOG("BgCeiling: %s", g_status);
 		return false;
 	}
@@ -586,13 +619,17 @@ bool BgCeiling::Initialize()
 	for (size_t i = 0; i < bounds.size(); ++i)
 		lifted += Lift(bounds[i], trampolines + i * CompareTrampoline::kBytes, kWideNumbers) ? 1 : 0;
 
-	const int repointed = Repoint(tableSites, wideTable) + Repoint(listSites, wideList);
+	// The game frees the records from the table's start to this end on every reload; left at the
+	// stock end it freed one record at base 0x400000 and ran into the shared empty one when GE-Proton
+	// loaded uni2.exe at 0x779b0000 (crash in RtlFreeHeap, 2026-12-13).
+	const int repointed = Repoint(tableSites, wideTable) + Repoint(listSites, wideList) +
+		Repoint(endSites, wideTable + kWideNumbers * kSlotBytes);
 
-	if (lifted != boundCount || repointed != tableCount + listCount)
+	if (lifted != boundCount || repointed != tableCount + listCount + endCount)
 	{
 		sprintf_s(g_status, "only %d of %d limit check(s) and %d of %d reference(s) were changed, "
 			"so the game is only half changed", lifted, boundCount, repointed,
-			tableCount + listCount);
+			tableCount + listCount + endCount);
 		LOG("BgCeiling: %s", g_status);
 		return false;
 	}

@@ -36,6 +36,7 @@ namespace LuaHost
 
 	struct Instance
 	{
+		uint64_t instanceId = 0;
 		std::string id;
 		std::string name;
 		std::string folder;

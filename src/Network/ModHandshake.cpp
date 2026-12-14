@@ -140,18 +140,35 @@ void Wait()
 	NetLog::Write("handshake: no hello back from %llu", static_cast<unsigned long long>(g_peer));
 }
 
+void SanitiseField(char* text, size_t size)
+{
+	text[size - 1] = 0;
+
+	for (size_t i = 0; i < size && text[i] != 0; ++i)
+	{
+		const unsigned char c = static_cast<unsigned char>(text[i]);
+
+		if (c < 0x20 || c == 0x7f)
+			text[i] = ' ';
+	}
+}
+
 void HandleHello(const uint8_t* data, int size, uint64_t from)
 {
 	if (size < static_cast<int>(sizeof(Hello)) || from == 0 || from != NetLink::Peer())
 		return;
 
-	Track(from);
-
 	Hello hello = {};
 	memcpy(&hello, data, sizeof(hello));
-	hello.modVersion[kVersionBytes - 1] = 0;
-	hello.wanted[kIdBytes - 1] = 0;
-	hello.loaded[kIdBytes - 1] = 0;
+
+	if (hello.header.version != kHelloVersion)
+		return;
+
+	Track(from);
+
+	SanitiseField(hello.modVersion, sizeof(hello.modVersion));
+	SanitiseField(hello.wanted, sizeof(hello.wanted));
+	SanitiseField(hello.loaded, sizeof(hello.loaded));
 
 	InterlockedExchange64(&g_heardFrom, static_cast<LONG64>(from));
 	g_state = ModHandshake::Peer_Modded;
@@ -205,7 +222,7 @@ bool ModHandshake::PeerHasMod()
 
 bool ModHandshake::HeardFrom(uint64_t id)
 {
-	return id != 0 && static_cast<uint64_t>(g_heardFrom) == id;
+	return id != 0 && static_cast<uint64_t>(InterlockedCompareExchange64(&g_heardFrom, 0, 0)) == id;
 }
 
 const char* ModHandshake::PeerVersion()

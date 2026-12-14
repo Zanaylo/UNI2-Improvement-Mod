@@ -3,6 +3,11 @@
 #include "Network/PaletteHub/PaletteHubSession.h"
 #include "Network/Steam/SteamInterfaces.h"
 
+PaletteHubTicket::~PaletteHubTicket()
+{
+	CancelWhenIdle(false);
+}
+
 bool PaletteHubTicket::Take(std::vector<uint8_t>& out)
 {
 	out.clear();

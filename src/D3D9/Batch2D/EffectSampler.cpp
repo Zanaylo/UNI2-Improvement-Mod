@@ -56,4 +56,12 @@ D3D12_CULL_MODE ToCullMode(uint32_t cullMode)
 	return cullMode == kCullClockwise ? D3D12_CULL_MODE_FRONT : D3D12_CULL_MODE_BACK;
 }
 
+uint32_t TextureTableWidth(uint32_t width, uint32_t textureSlot, uint32_t mostSlots)
+{
+	if (textureSlot >= mostSlots || textureSlot < width)
+		return width;
+
+	return textureSlot + 1;
+}
+
 }

@@ -11,6 +11,8 @@ class PaletteHubClient
 public:
 	explicit PaletteHubClient(std::string baseUrl);
 
+	const std::string& BaseUrl() const { return m_baseUrl; }
+
 	bool SignIn(const std::vector<uint8_t>& ticket, const std::string& adminKey, PaletteHubProtocol::Session& out,
 		PaletteHubProtocol::Error& outError) const;
 

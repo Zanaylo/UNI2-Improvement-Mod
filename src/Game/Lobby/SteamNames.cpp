@@ -26,6 +26,7 @@ const char* const kUnknown = "[unknown]";
 
 constexpr DWORD kRetryMs = 20000;
 constexpr size_t kMaxNameBytes = 128;
+constexpr size_t kMaxCachedEntries = 4096;
 
 struct Entry
 {
@@ -44,6 +45,25 @@ bool g_fileRead = false;
 int g_known = 0;
 
 char g_status[160] = "not asked yet";
+
+std::string SanitiseName(const char* raw)
+{
+	std::string clean;
+	const size_t len = strnlen(raw, kMaxNameBytes);
+	clean.reserve(len);
+
+	for (size_t i = 0; i < len; ++i)
+	{
+		const unsigned char c = static_cast<unsigned char>(raw[i]);
+
+		if (c < 0x20 || c == 0x7f)
+			clean.push_back(' ');
+		else
+			clean.push_back(static_cast<char>(c));
+	}
+
+	return clean;
+}
 
 std::string CachePath()
 {
@@ -81,8 +101,11 @@ void ReadCache()
 		if (id == 0 || text[0] == 0)
 			continue;
 
+		if (g_cache.size() >= kMaxCachedEntries && g_cache.find(id) == g_cache.end())
+			continue;
+
 		Entry& entry = g_cache[id];
-		entry.name = text;
+		entry.name = SanitiseName(text);
 		entry.asked = false;
 		entry.askedAt = 0;
 	}
@@ -208,7 +231,12 @@ std::string SteamNames::Resolve(uint64_t steamId)
 
 	ReadCache();
 
-	Entry& entry = g_cache[steamId];
+	auto it = g_cache.find(steamId);
+
+	if (it == g_cache.end() && g_cache.size() >= kMaxCachedEntries)
+		return std::string();
+
+	Entry& entry = it != g_cache.end() ? it->second : g_cache[steamId];
 
 	if (!entry.name.empty())
 		return entry.name;
@@ -233,7 +261,7 @@ std::string SteamNames::Resolve(uint64_t steamId)
 		return std::string();
 	}
 
-	entry.name.assign(name, strnlen(name, kMaxNameBytes));
+	entry.name = SanitiseName(name);
 
 	++g_known;
 	AppendCache(steamId, entry.name);

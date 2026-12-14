@@ -1,5 +1,6 @@
 #include "Addons/LuaHost.h"
 
+#include "Addons/AddonPaths.h"
 #include "Addons/AddonSettings.h"
 #include "Addons/LuaAuthTickets.h"
 #include "Addons/LuaRml.h"
@@ -118,16 +119,18 @@ float ClampWindowCoord(float value, float displayExtent, float windowExtent)
 	return value;
 }
 
+constexpr size_t kMaxPendingHttp = 64;
+
 struct HttpJob
 {
-	LuaHost::Instance* owner = nullptr;
+	uint64_t instanceId = 0;
 	HttpRequest::Request request;
 	int callbackRef = LUA_NOREF;
 };
 
 struct HttpResult
 {
-	LuaHost::Instance* owner = nullptr;
+	uint64_t instanceId = 0;
 	int callbackRef = LUA_NOREF;
 	bool sent = false;
 	HttpRequest::Response response;
@@ -135,6 +138,7 @@ struct HttpResult
 };
 
 std::vector<std::unique_ptr<LuaHost::Instance>> g_instances;
+uint64_t g_nextInstanceId = 1;
 std::recursive_mutex g_vmMutex;
 uint32_t g_lastScene = 0;
 bool g_hasLastScene = false;
@@ -229,7 +233,7 @@ void HttpWorker()
 		}
 
 		HttpResult result;
-		result.owner = job.owner;
+		result.instanceId = job.instanceId;
 		result.callbackRef = job.callbackRef;
 		result.sent = HttpRequest::Send(job.request, result.response, result.error);
 
@@ -264,15 +268,15 @@ bool HasOpenWindow(const LuaHost::Instance& instance)
 	return false;
 }
 
-bool IsLiveInstance(LuaHost::Instance* target)
+LuaHost::Instance* FindInstance(uint64_t instanceId)
 {
 	for (const std::unique_ptr<LuaHost::Instance>& instance : g_instances)
 	{
-		if (instance.get() == target)
-			return true;
+		if (instance->instanceId == instanceId)
+			return instance.get();
 	}
 
-	return false;
+	return nullptr;
 }
 
 void CallNoArgs(LuaHost::Instance& instance, int ref, const char* context)
@@ -338,10 +342,12 @@ void DrainHttpResults()
 
 	for (HttpResult& result : ready)
 	{
-		if (!IsLiveInstance(result.owner) || result.owner->state == nullptr)
+		LuaHost::Instance* const owner = FindInstance(result.instanceId);
+
+		if (owner == nullptr || owner->state == nullptr)
 			continue;
 
-		lua_State* const L = result.owner->state;
+		lua_State* const L = owner->state;
 		lua_rawgeti(L, LUA_REGISTRYINDEX, result.callbackRef);
 		luaL_unref(L, LUA_REGISTRYINDEX, result.callbackRef);
 
@@ -358,7 +364,7 @@ void DrainHttpResults()
 		if (lua_pcall(L, 1, 0, 0) != LUA_OK)
 		{
 			const char* const message = lua_tostring(L, -1);
-			LOG_ERROR("Addon %s (http): %s", result.owner->id.c_str(), message != nullptr ? message : "error");
+			LOG_ERROR("Addon %s (http): %s", owner->id.c_str(), message != nullptr ? message : "error");
 			lua_pop(L, 1);
 		}
 	}
@@ -420,8 +426,16 @@ void LuaHost::EnqueueHttp(Instance* owner, HttpRequest::Request request, int cal
 		return;
 
 	std::lock_guard<std::mutex> lock(g_httpMutex);
+
+	if (g_httpPending.size() >= kMaxPendingHttp)
+	{
+		if (owner->state != nullptr && callbackRef != LUA_NOREF)
+			luaL_unref(owner->state, LUA_REGISTRYINDEX, callbackRef);
+		return;
+	}
+
 	EnsureHttpWorker();
-	g_httpPending.push_back({ owner, std::move(request), callbackRef });
+	g_httpPending.push_back({ owner->instanceId, std::move(request), callbackRef });
 	g_httpWake.notify_one();
 }
 
@@ -452,6 +466,7 @@ bool LuaHost::LoadAddon(const std::string& id, const std::string& name, const st
 	ConfigurePackagePath(L, folder);
 
 	auto instance = std::make_unique<Instance>();
+	instance->instanceId = g_nextInstanceId++;
 	instance->id = id;
 	instance->name = name;
 	instance->folder = folder;
@@ -467,7 +482,14 @@ bool LuaHost::LoadAddon(const std::string& id, const std::string& name, const st
 	RegisterRmlBindings(L);
 	RegisterMissionBindings(L);
 
-	const std::string fullPath = folder + "\\" + entryScript;
+	std::string fullPath;
+
+	if (!AddonPaths::ResolveContained(folder, entryScript, fullPath))
+	{
+		outError = "entry script path escapes addon folder";
+		lua_close(L);
+		return false;
+	}
 
 	if (luaL_loadfile(L, fullPath.c_str()) != LUA_OK)
 	{
@@ -750,29 +772,32 @@ void LuaHost::AcceptDrops(Instance* owner, const DropRouting::Consumer& consumer
 	named.id = DropConsumerId(*owner);
 	owner->acceptsDrops = true;
 
-	DropRouter::Register(named, [owner](const std::vector<std::string>& paths)
+	const uint64_t ownerId = owner->instanceId;
+
+	DropRouter::Register(named, [ownerId](const std::vector<std::string>& paths)
 	{
 		std::lock_guard<std::recursive_mutex> vmLock(g_vmMutex);
+		Instance* const live = FindInstance(ownerId);
 
-		if (!IsLiveInstance(owner) || owner->state == nullptr)
+		if (live == nullptr || live->state == nullptr)
 			return;
 
-		for (int ref : owner->filesDroppedCallbacks)
+		for (int ref : live->filesDroppedCallbacks)
 		{
-			lua_rawgeti(owner->state, LUA_REGISTRYINDEX, ref);
-			lua_createtable(owner->state, static_cast<int>(paths.size()), 0);
+			lua_rawgeti(live->state, LUA_REGISTRYINDEX, ref);
+			lua_createtable(live->state, static_cast<int>(paths.size()), 0);
 
 			for (size_t i = 0; i < paths.size(); ++i)
 			{
-				lua_pushstring(owner->state, paths[i].c_str());
-				lua_rawseti(owner->state, -2, static_cast<lua_Integer>(i) + 1);
+				lua_pushstring(live->state, paths[i].c_str());
+				lua_rawseti(live->state, -2, static_cast<lua_Integer>(i) + 1);
 			}
 
-			if (lua_pcall(owner->state, 1, 0, 0) != LUA_OK)
+			if (lua_pcall(live->state, 1, 0, 0) != LUA_OK)
 			{
-				const char* const message = lua_tostring(owner->state, -1);
-				LOG_ERROR("Addon %s (files_dropped): %s", owner->id.c_str(), message != nullptr ? message : "error");
-				lua_pop(owner->state, 1);
+				const char* const message = lua_tostring(live->state, -1);
+				LOG_ERROR("Addon %s (files_dropped): %s", live->id.c_str(), message != nullptr ? message : "error");
+				lua_pop(live->state, 1);
 			}
 		}
 	});

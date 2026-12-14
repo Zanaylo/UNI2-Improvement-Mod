@@ -81,6 +81,8 @@ bool BindSampler(const SamplerBinding& sampler, const void* effect, IDirect3DBas
 	if (sampler.samplerSlot < EffectProgram::kMostSlots)
 		draw.samplers[sampler.samplerSlot] = ToSampler(sampler.spec, drawLinear);
 
+	draw.textureCount = TextureTableWidth(draw.textureCount, sampler.textureSlot, EffectProgram::kMostSlots);
+
 	return sampler.textureSlot >= EffectProgram::kMostSlots ||
 		textures.Resolve(texture, draw.textures[sampler.textureSlot], reason, capacity);
 }
@@ -153,6 +155,8 @@ bool BindSamplers(const EffectProgram& program, const void* effect, IDirect3DBas
 {
 	for (D3D12_SAMPLER_DESC& sampler : draw.samplers)
 		sampler = ToSampler(SamplerSpec(), drawLinear);
+
+	draw.textureCount = 0;
 
 	for (const SamplerBinding& sampler : program.Samplers())
 	{

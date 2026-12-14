@@ -21,6 +21,10 @@ constexpr int kReceiveTimeoutMs = 90000;
 constexpr DWORD kKeepAliveMs = 15000;
 constexpr DWORD kReadChunk = 4096;
 constexpr size_t kMaxMessage = 1024u * 1024u;
+constexpr size_t kMaxQueuedEvents = 512;
+constexpr size_t kMaxQueuedEventBytes = 8u * 1024u * 1024u;
+constexpr size_t kMaxOutboxMessages = 256;
+constexpr size_t kMaxOutboxBytes = 4u * 1024u * 1024u;
 constexpr USHORT kNormalClose = WINHTTP_WEB_SOCKET_SUCCESS_CLOSE_STATUS;
 constexpr int kHandshakeStatus = 101;
 
@@ -174,15 +178,26 @@ struct WebSocket::Connection::Shared
 	std::mutex mutex;
 	std::condition_variable wake;
 	std::deque<std::string> outbox;
+	size_t outboxBytes = 0;
 	std::vector<Event> events;
+	size_t eventBytes = 0;
 	bool closeRequested = false;
 	bool shutdownSent = false;
 	bool finished = false;
 
-	void Push(EventKind kind, std::string text = std::string(), int code = 0)
+	bool Push(EventKind kind, std::string text = std::string(), int code = 0)
 	{
 		std::lock_guard<std::mutex> lock(mutex);
+
+		if (kind == EventKind::Message &&
+			(events.size() >= kMaxQueuedEvents || kMaxQueuedEventBytes - eventBytes < text.size()))
+		{
+			return false;
+		}
+
+		eventBytes += text.size();
 		events.push_back({ kind, std::move(text), code });
+		return true;
 	}
 
 	bool IsCloseRequested()
@@ -191,15 +206,13 @@ struct WebSocket::Connection::Shared
 		return closeRequested;
 	}
 
-	bool ClaimShutdown()
+	void RequestShutdown()
 	{
-		std::lock_guard<std::mutex> lock(mutex);
-
-		if (shutdownSent)
-			return false;
-
-		shutdownSent = true;
-		return true;
+		{
+			std::lock_guard<std::mutex> lock(mutex);
+			closeRequested = true;
+		}
+		wake.notify_all();
 	}
 
 	void Finish()
@@ -208,6 +221,7 @@ struct WebSocket::Connection::Shared
 			std::lock_guard<std::mutex> lock(mutex);
 			finished = true;
 			outbox.clear();
+			outboxBytes = 0;
 		}
 		wake.notify_all();
 	}
@@ -238,6 +252,7 @@ void WriteLoop(Shared& shared, HINTERNET socket)
 			if (!shared.outbox.empty())
 			{
 				text = std::move(shared.outbox.front());
+				shared.outboxBytes -= text.size();
 				shared.outbox.pop_front();
 			}
 			else
@@ -253,8 +268,14 @@ void WriteLoop(Shared& shared, HINTERNET socket)
 			continue;
 		}
 
-		WinHttpWebSocketSend(socket, WINHTTP_WEB_SOCKET_UTF8_MESSAGE_BUFFER_TYPE,
+		const DWORD sendErr = WinHttpWebSocketSend(socket, WINHTTP_WEB_SOCKET_UTF8_MESSAGE_BUFFER_TYPE,
 			text.empty() ? nullptr : &text[0], static_cast<DWORD>(text.size()));
+
+		if (sendErr != NO_ERROR)
+		{
+			shared.Finish();
+			return;
+		}
 	}
 }
 
@@ -280,6 +301,9 @@ void ReadLoop(Shared& shared, HINTERNET socket)
 
 	for (;;)
 	{
+		if (shared.IsCloseRequested())
+			return;
+
 		DWORD read = 0;
 		WINHTTP_WEB_SOCKET_BUFFER_TYPE type = WINHTTP_WEB_SOCKET_UTF8_MESSAGE_BUFFER_TYPE;
 		const DWORD error = WinHttpWebSocketReceive(socket, buffer, kReadChunk, &read, &type);
@@ -295,9 +319,7 @@ void ReadLoop(Shared& shared, HINTERNET socket)
 			USHORT code = 0;
 			std::string reason = CloseReason(socket, code);
 
-			if (shared.ClaimShutdown())
-				WinHttpWebSocketShutdown(socket, kNormalClose, nullptr, 0);
-
+			shared.RequestShutdown();
 			shared.Push(EventKind::Closed, std::move(reason), code);
 			return;
 		}
@@ -314,7 +336,13 @@ void ReadLoop(Shared& shared, HINTERNET socket)
 			continue;
 
 		if (type == WINHTTP_WEB_SOCKET_UTF8_MESSAGE_BUFFER_TYPE)
-			shared.Push(EventKind::Message, std::move(message));
+		{
+			if (!shared.Push(EventKind::Message, std::move(message)))
+			{
+				shared.Push(EventKind::Closed, "incoming message queue overflow");
+				return;
+			}
+		}
 
 		message.clear();
 	}
@@ -376,12 +404,19 @@ WebSocket::Connection::~Connection()
 
 void WebSocket::Connection::Send(std::string text)
 {
+	if (text.size() > kMaxMessage)
+		return;
+
 	{
 		std::lock_guard<std::mutex> lock(m_shared->mutex);
 
 		if (m_shared->finished || m_shared->closeRequested)
 			return;
 
+		if (m_shared->outbox.size() >= kMaxOutboxMessages || kMaxOutboxBytes - m_shared->outboxBytes < text.size())
+			return;
+
+		m_shared->outboxBytes += text.size();
 		m_shared->outbox.push_back(std::move(text));
 	}
 	m_shared->wake.notify_all();
@@ -402,4 +437,5 @@ void WebSocket::Connection::TakeEvents(std::vector<Event>& out)
 
 	std::lock_guard<std::mutex> lock(m_shared->mutex);
 	out.swap(m_shared->events);
+	m_shared->eventBytes = 0;
 }

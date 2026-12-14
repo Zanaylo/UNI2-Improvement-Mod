@@ -13,6 +13,30 @@ constexpr const char* kForbidden = "<>:\"/\\|?*";
 constexpr const char* kFallbackName = "Online palette";
 constexpr const char* kTrimmed = " .";
 constexpr int kMaxCopies = 999;
+constexpr size_t kMaxStemLength = 64;
+
+bool IsReservedDeviceName(const std::string& name)
+{
+	const size_t dot = name.find('.');
+	std::string stem = dot == std::string::npos ? name : name.substr(0, dot);
+
+	while (!stem.empty() && stem.back() == ' ')
+		stem.pop_back();
+
+	static const char* const kReserved[] = {
+		"CON", "PRN", "AUX", "NUL",
+		"COM1", "COM2", "COM3", "COM4", "COM5", "COM6", "COM7", "COM8", "COM9",
+		"LPT1", "LPT2", "LPT3", "LPT4", "LPT5", "LPT6", "LPT7", "LPT8", "LPT9"
+	};
+
+	for (const char* reserved : kReserved)
+	{
+		if (_stricmp(stem.c_str(), reserved) == 0)
+			return true;
+	}
+
+	return false;
+}
 
 std::string Clean(const std::string& name)
 {
@@ -21,7 +45,7 @@ std::string Clean(const std::string& name)
 	for (const char raw : name)
 	{
 		const unsigned char c = static_cast<unsigned char>(raw);
-		out.push_back(c < 0x20 || strchr(kForbidden, raw) != nullptr ? '_' : raw);
+		out.push_back(c < 0x20 || c == 0x7f || strchr(kForbidden, raw) != nullptr ? '_' : raw);
 	}
 
 	const size_t first = out.find_first_not_of(kTrimmed);
@@ -30,7 +54,19 @@ std::string Clean(const std::string& name)
 		return kFallbackName;
 
 	const size_t last = out.find_last_not_of(kTrimmed);
-	return out.substr(first, last - first + 1);
+	std::string stem = out.substr(first, last - first + 1);
+
+	if (stem.size() > kMaxStemLength)
+	{
+		stem.resize(kMaxStemLength);
+		const size_t trimmedEnd = stem.find_last_not_of(kTrimmed);
+		stem = trimmedEnd == std::string::npos ? kFallbackName : stem.substr(0, trimmedEnd + 1);
+	}
+
+	if (IsReservedDeviceName(stem))
+		stem += "_";
+
+	return stem;
 }
 
 std::string AwayFromCompanionSuffix(const std::string& stem)
@@ -121,13 +157,24 @@ PaletteHubFiles::SaveResult PaletteHubFiles::Save(const std::string& folder, con
 
 	CreateDirectoryA(folder.c_str(), nullptr);
 
-	outFile = FileNameFor(item.name, [&folder](const std::string& name) { return FileExists(folder + "\\" + name); });
+	outFile = FileNameFor(item.name, [&folder, &item](const std::string& name)
+	{
+		if (FileExists(folder + "\\" + name))
+			return true;
 
-	const bool saved = WriteWholeFile(folder + "\\" + outFile, item.file) &&
-		(item.companion.empty() || WriteWholeFile(folder + "\\" + PaletteFile::CompanionOf(outFile), item.companion));
+		return !item.companion.empty() && FileExists(folder + "\\" + PaletteFile::CompanionOf(name));
+	});
 
-	if (!saved)
+	const std::string mainPath = folder + "\\" + outFile;
+
+	if (!WriteWholeFile(mainPath, item.file))
 		return SaveResult::Failed;
+
+	if (!item.companion.empty() && !WriteWholeFile(folder + "\\" + PaletteFile::CompanionOf(outFile), item.companion))
+	{
+		DeleteFileA(mainPath.c_str());
+		return SaveResult::Failed;
+	}
 
 	copies.Add(folder, outFile, item.file);
 	return SaveResult::Saved;

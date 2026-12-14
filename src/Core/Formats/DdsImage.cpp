@@ -276,8 +276,8 @@ void PackColour(const uint8_t (&texels)[16][4], std::vector<uint8_t>& out)
 		std::swap(first, second);
 
 	Block block = {};
-	const uint8_t packed[4] = { static_cast<uint8_t>(first), static_cast<uint8_t>(first >> 8),
-		static_cast<uint8_t>(second), static_cast<uint8_t>(second >> 8) };
+	const uint8_t packed[8] = { static_cast<uint8_t>(first), static_cast<uint8_t>(first >> 8),
+		static_cast<uint8_t>(second), static_cast<uint8_t>(second >> 8), 0, 0, 0, 0 };
 	ReadColour(packed, true, block);
 
 	uint32_t bits = 0;
@@ -319,11 +319,17 @@ bool DdsImage::DecodePlain(const std::vector<uint8_t>& dds, Image& out)
 	if (!ReadSize(dds, out))
 		return false;
 
-	const size_t need = static_cast<size_t>(out.width) * out.height * kBytesPerPixel;
+	const uint32_t bpp = ReadLittle32(dds, 88);
 
-	if (dds.size() < kHeaderBytes + need)
+	if (bpp != kBitsPerPixel)
 		return false;
 
+	const uint64_t need64 = static_cast<uint64_t>(out.width) * static_cast<uint64_t>(out.height) * kBytesPerPixel;
+
+	if (need64 > dds.size() - kHeaderBytes)
+		return false;
+
+	const size_t need = static_cast<size_t>(need64);
 	out.pixels.assign(dds.begin() + kHeaderBytes, dds.begin() + kHeaderBytes + need);
 	return true;
 }
@@ -375,15 +381,31 @@ bool DdsImage::Decode(const std::vector<uint8_t>& dds, Image& out)
 
 std::vector<uint8_t> DdsImage::EncodeArgb(const Image& image)
 {
+	if (image.width <= 0 || image.height <= 0 || image.width > kMaxSide || image.height > kMaxSide)
+		return {};
+
+	const uint64_t need = static_cast<uint64_t>(image.width) * static_cast<uint64_t>(image.height) * kBytesPerPixel;
+
+	if (image.pixels.size() < need)
+		return {};
+
 	std::vector<uint8_t> out = Header(image.width, image.height, 0,
 		static_cast<uint32_t>(image.width * kBytesPerPixel));
-	out.insert(out.end(), image.pixels.begin(), image.pixels.end());
+	out.insert(out.end(), image.pixels.begin(), image.pixels.begin() + static_cast<ptrdiff_t>(need));
 
 	return out;
 }
 
 std::vector<uint8_t> DdsImage::EncodeDxt(const Image& image)
 {
+	if (image.width <= 0 || image.height <= 0 || image.width > kMaxSide || image.height > kMaxSide)
+		return {};
+
+	const uint64_t need = static_cast<uint64_t>(image.width) * static_cast<uint64_t>(image.height) * kBytesPerPixel;
+
+	if (image.pixels.size() < need)
+		return {};
+
 	const bool opaque = IsOpaque(image);
 	const int blocksX = (image.width + kBlockSide - 1) / kBlockSide;
 	const int blocksY = (image.height + kBlockSide - 1) / kBlockSide;

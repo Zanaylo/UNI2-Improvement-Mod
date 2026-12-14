@@ -9,6 +9,7 @@
 #include <Windows.h>
 
 #include <algorithm>
+#include <climits>
 #include <cstdint>
 #include <cstring>
 
@@ -136,8 +137,14 @@ int __fastcall HookedSyncInput(void* self, void* edx, void* values, int size, in
 	const int next = ReadInt(backend + GameOffsets::kSpectatorNextFrame);
 	g_next = next;
 
+	if (next < 0)
+	{
+		Stall();
+		return GameOffsets::kGgpoNotReady;
+	}
+
 	const Input& kept = g_inputs[next % kDepth];
-	const int ready = next >= 0 && kept.frame == next ? g_contiguous - next + 1 : 0;
+	const int ready = kept.frame == next ? g_contiguous - next + 1 : 0;
 
 	if (ready <= 0)
 	{
@@ -212,8 +219,11 @@ void SpectateFeed::Reset()
 
 void SpectateFeed::Store(int first, int count, int bytes, const uint8_t* data)
 {
-	if (first < 0 || count <= 0 || bytes <= 0 || bytes > kBodyBytes - static_cast<int>(sizeof(int32_t)) || data == nullptr)
+	if (first < 0 || count <= 0 || first > INT_MAX - count || bytes <= 0 ||
+		bytes > kBodyBytes - static_cast<int>(sizeof(int32_t)) || data == nullptr)
+	{
 		return;
+	}
 
 	for (int i = 0; i < count; ++i)
 	{

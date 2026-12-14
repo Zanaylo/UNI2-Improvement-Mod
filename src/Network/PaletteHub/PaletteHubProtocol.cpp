@@ -25,6 +25,30 @@ bool ReadBytes(const Json::Value& item, const char* key, std::vector<uint8_t>& o
 	return !text.empty() && Base64::Decode(text, out) && !out.empty();
 }
 
+bool SafeId(const std::string& id)
+{
+	if (id.empty() || id == "." || id == "..")
+		return false;
+
+	return id.find('/') == std::string::npos && id.find('\\') == std::string::npos;
+}
+
+bool ValidBearerToken(const std::string& token)
+{
+	if (token.empty())
+		return false;
+
+	for (const char c : token)
+	{
+		const unsigned char u = static_cast<unsigned char>(c);
+
+		if (u <= 0x20 || u >= 0x7f)
+			return false;
+	}
+
+	return true;
+}
+
 bool ReadItem(const Json::Value& value, PaletteHubProtocol::Item& out)
 {
 	if (!value.IsObject())
@@ -33,7 +57,7 @@ bool ReadItem(const Json::Value& value, PaletteHubProtocol::Item& out)
 	out = PaletteHubProtocol::Item();
 	out.id = value.MemberString("id");
 
-	if (out.id.empty() || !ReadBytes(value, "file", out.file))
+	if (!SafeId(out.id) || !ReadBytes(value, "file", out.file))
 		return false;
 
 	ReadBytes(value, "companion", out.companion);
@@ -61,7 +85,7 @@ bool ReadPack(const Json::Value& value, PaletteHubProtocol::Pack& out)
 	out = PaletteHubProtocol::Pack();
 	out.id = value.MemberString("id");
 
-	if (out.id.empty())
+	if (!SafeId(out.id))
 		return false;
 
 	out.name = value.MemberString("name");
@@ -235,7 +259,7 @@ bool PaletteHubProtocol::ParseSession(const std::string& body, Session& out)
 	out.name = root.MemberString("name");
 	out.admin = root.MemberBool("admin");
 	out.expires = root.MemberUnsigned("expires");
-	return !out.token.empty();
+	return ValidBearerToken(out.token);
 }
 
 bool PaletteHubProtocol::ParseDownload(const std::string& body, uint64_t& outDownloads)

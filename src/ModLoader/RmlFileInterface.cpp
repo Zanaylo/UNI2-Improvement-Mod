@@ -10,6 +10,52 @@
 
 namespace {
 
+bool HasTraversal(const std::string& normalized)
+{
+	if (normalized.find(':') != std::string::npos)
+		return true;
+
+	size_t cursor = 0;
+
+	while (cursor < normalized.size())
+	{
+		const size_t next = normalized.find('/', cursor);
+		const size_t end = next == std::string::npos ? normalized.size() : next;
+		const std::string seg = normalized.substr(cursor, end - cursor);
+
+		if (seg == "..")
+			return true;
+
+		cursor = next == std::string::npos ? normalized.size() : next + 1;
+	}
+
+	return false;
+}
+
+bool IsAllowedIconCachePath(const std::string& path)
+{
+	if (path.size() < 8 || (path[0] == '\\' && path[1] == '\\'))
+		return false;
+
+	if (path.find("..") != std::string::npos)
+		return false;
+
+	std::string lower = path;
+	for (char& c : lower)
+		c = static_cast<char>(tolower(static_cast<unsigned char>(c)));
+
+	if (lower.find("\\cache\\addonicons\\") == std::string::npos)
+		return false;
+
+	auto endsWith = [&lower](const char* ext)
+	{
+		const size_t n = strlen(ext);
+		return lower.size() >= n && lower.compare(lower.size() - n, n, ext) == 0;
+	};
+
+	return endsWith(".png") || endsWith(".jpg") || endsWith(".jpeg") || endsWith(".bmp");
+}
+
 std::string NormalizePath(const std::string& raw)
 {
 	std::string out = raw;
@@ -95,7 +141,7 @@ Rml::FileHandle RmlFileInterface::Open(const Rml::String& path)
 				c = '\\';
 		}
 
-		if (!ReadWholeFile(absPath, data) || data.empty())
+		if (!IsAllowedIconCachePath(absPath) || !ReadWholeFile(absPath, data) || data.empty())
 			return 0;
 
 		const uintptr_t handle = m_nextHandle++;
@@ -104,6 +150,9 @@ Rml::FileHandle RmlFileInterface::Open(const Rml::String& path)
 	}
 
 	const std::string normalized = NormalizePath(path);
+
+	if (normalized.empty() || HasTraversal(normalized))
+		return 0;
 
 	if (!m_diskRoot.empty())
 	{
@@ -158,18 +207,18 @@ bool RmlFileInterface::Seek(Rml::FileHandle file, long offset, int origin)
 		return false;
 
 	Entry& entry = it->second;
-	long target = 0;
+	int64_t target = 0;
 
 	if (origin == SEEK_SET)
-		target = offset;
+		target = static_cast<int64_t>(offset);
 	else if (origin == SEEK_CUR)
-		target = static_cast<long>(entry.pos) + offset;
+		target = static_cast<int64_t>(entry.pos) + static_cast<int64_t>(offset);
 	else if (origin == SEEK_END)
-		target = static_cast<long>(entry.data.size()) + offset;
+		target = static_cast<int64_t>(entry.data.size()) + static_cast<int64_t>(offset);
 	else
 		return false;
 
-	if (target < 0 || static_cast<size_t>(target) > entry.data.size())
+	if (target < 0 || static_cast<uint64_t>(target) > entry.data.size())
 		return false;
 
 	entry.pos = static_cast<size_t>(target);

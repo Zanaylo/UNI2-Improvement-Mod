@@ -2,6 +2,7 @@
 
 #include "Core/ComRef.h"
 #include "D3D9/Device/TextureLocks.h"
+#include "D3D9/Device12/BufferContent.h"
 #include "D3D9/Device12/WindowPlacement.h"
 
 #include <d3d12.h>
@@ -700,7 +701,7 @@ void NotifyParentTextureWrite(FrontEndTexture9* texture, DWORD flags)
 		TextureLocks::NotifyWrite(static_cast<IDirect3DTexture9*>(texture), flags);
 }
 
-class FrontEndVertexBuffer9 final : public IDirect3DVertexBuffer9
+class FrontEndVertexBuffer9 final : public IDirect3DVertexBuffer9, public IBufferContent
 {
 public:
 	FrontEndVertexBuffer9(FrontEndDevice9* device, UINT length, DWORD usage, DWORD fvf, D3DPOOL pool)
@@ -724,6 +725,12 @@ public:
 			AddRef();
 			return S_OK;
 		}
+		if (riid == __uuidof(IBufferContent))
+		{
+			*ppv = static_cast<IBufferContent*>(this);
+			AddRef();
+			return S_OK;
+		}
 		*ppv = nullptr;
 		return E_NOINTERFACE;
 	}
@@ -739,7 +746,7 @@ public:
 	void STDMETHODCALLTYPE PreLoad() override {}
 	D3DRESOURCETYPE STDMETHODCALLTYPE GetType() override { return D3DRTYPE_VERTEXBUFFER; }
 
-	HRESULT STDMETHODCALLTYPE Lock(UINT OffsetToLock, UINT SizeToLock, void** ppbData, DWORD) override
+	HRESULT STDMETHODCALLTYPE Lock(UINT OffsetToLock, UINT SizeToLock, void** ppbData, DWORD Flags) override
 	{
 		if (ppbData == nullptr)
 			return D3DERR_INVALIDCALL;
@@ -758,10 +765,15 @@ public:
 			}
 		}
 		*ppbData = OffsetToLock < m_data.size() ? m_data.data() + OffsetToLock : m_data.data();
+		if ((Flags & D3DLOCK_READONLY) == 0)
+			m_writeCount.fetch_add(1, std::memory_order_relaxed);
 		return D3D_OK;
 	}
 
 	HRESULT STDMETHODCALLTYPE Unlock() override { return D3D_OK; }
+	uint32_t STDMETHODCALLTYPE WriteCount() override { return m_writeCount.load(std::memory_order_relaxed); }
+	const uint8_t* STDMETHODCALLTYPE Bytes() override { return m_data.data(); }
+	UINT STDMETHODCALLTYPE ByteCount() override { return static_cast<UINT>(m_data.size()); }
 	HRESULT STDMETHODCALLTYPE GetDesc(D3DVERTEXBUFFER_DESC* pDesc) override
 	{
 		if (pDesc == nullptr) return D3DERR_INVALIDCALL;
@@ -776,9 +788,10 @@ private:
 	DWORD m_priority = 0;
 	PrivateDataStore m_private;
 	std::vector<uint8_t> m_data;
+	std::atomic<uint32_t> m_writeCount{ 0 };
 };
 
-class FrontEndIndexBuffer9 final : public IDirect3DIndexBuffer9
+class FrontEndIndexBuffer9 final : public IDirect3DIndexBuffer9, public IBufferContent
 {
 public:
 	FrontEndIndexBuffer9(FrontEndDevice9* device, UINT length, DWORD usage, D3DFORMAT format, D3DPOOL pool)
@@ -801,6 +814,12 @@ public:
 			AddRef();
 			return S_OK;
 		}
+		if (riid == __uuidof(IBufferContent))
+		{
+			*ppv = static_cast<IBufferContent*>(this);
+			AddRef();
+			return S_OK;
+		}
 		*ppv = nullptr;
 		return E_NOINTERFACE;
 	}
@@ -816,7 +835,7 @@ public:
 	void STDMETHODCALLTYPE PreLoad() override {}
 	D3DRESOURCETYPE STDMETHODCALLTYPE GetType() override { return D3DRTYPE_INDEXBUFFER; }
 
-	HRESULT STDMETHODCALLTYPE Lock(UINT OffsetToLock, UINT SizeToLock, void** ppbData, DWORD) override
+	HRESULT STDMETHODCALLTYPE Lock(UINT OffsetToLock, UINT SizeToLock, void** ppbData, DWORD Flags) override
 	{
 		if (ppbData == nullptr)
 			return D3DERR_INVALIDCALL;
@@ -835,10 +854,15 @@ public:
 			}
 		}
 		*ppbData = OffsetToLock < m_data.size() ? m_data.data() + OffsetToLock : m_data.data();
+		if ((Flags & D3DLOCK_READONLY) == 0)
+			m_writeCount.fetch_add(1, std::memory_order_relaxed);
 		return D3D_OK;
 	}
 
 	HRESULT STDMETHODCALLTYPE Unlock() override { return D3D_OK; }
+	uint32_t STDMETHODCALLTYPE WriteCount() override { return m_writeCount.load(std::memory_order_relaxed); }
+	const uint8_t* STDMETHODCALLTYPE Bytes() override { return m_data.data(); }
+	UINT STDMETHODCALLTYPE ByteCount() override { return static_cast<UINT>(m_data.size()); }
 	HRESULT STDMETHODCALLTYPE GetDesc(D3DINDEXBUFFER_DESC* pDesc) override
 	{
 		if (pDesc == nullptr) return D3DERR_INVALIDCALL;
@@ -853,6 +877,7 @@ private:
 	DWORD m_priority = 0;
 	PrivateDataStore m_private;
 	std::vector<uint8_t> m_data;
+	std::atomic<uint32_t> m_writeCount{ 0 };
 };
 
 class FrontEndVertexDecl9 final : public IDirect3DVertexDeclaration9

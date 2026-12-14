@@ -16,6 +16,7 @@ constexpr int kSeenMax = 64;
 bool g_installed = false;
 bool g_enabled = false;
 bool g_coversMyName = false;
+SRWLOCK g_seenLock = SRWLOCK_INIT;
 uint64_t g_seen[kSeenMax] = {};
 volatile long g_seenCount = 0;
 
@@ -34,19 +35,26 @@ uint64_t SelfId()
 
 void Remember(uint64_t steamId)
 {
+	AcquireSRWLockExclusive(&g_seenLock);
+
 	const long count = g_seenCount;
 
 	for (long i = 0; i < count; ++i)
 	{
 		if (g_seen[i] == steamId)
+		{
+			ReleaseSRWLockExclusive(&g_seenLock);
 			return;
+		}
 	}
 
-	if (count >= kSeenMax)
-		return;
+	if (count < kSeenMax)
+	{
+		g_seen[count] = steamId;
+		InterlockedIncrement(&g_seenCount);
+	}
 
-	g_seen[count] = steamId;
-	InterlockedIncrement(&g_seenCount);
+	ReleaseSRWLockExclusive(&g_seenLock);
 }
 
 void Summarise()

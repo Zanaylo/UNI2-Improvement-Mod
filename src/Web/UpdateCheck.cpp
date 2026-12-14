@@ -88,7 +88,7 @@ void Publish(const GitHubRelease::Release& latest, const std::vector<GitHubRelea
 	if (newer.empty())
 		strncpy_s(g_status, "you have the latest version", _TRUNCATE);
 	else
-		sprintf_s(g_status, "%s is out, you have %s%s", latest.version.c_str(), UNI2_IM_VERSION,
+		snprintf(g_status, sizeof(g_status), "%.32s is out, you have %s%s", latest.version.c_str(), UNI2_IM_VERSION,
 			skipped ? " (you skipped it)" : "");
 
 	g_skipped.store(skipped);

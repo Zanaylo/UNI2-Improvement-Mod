@@ -24,6 +24,11 @@ void PresentPlanner::SetLeadTicks(int64_t leadTicks)
 	m_leadTicks = leadTicks;
 }
 
+void PresentPlanner::SetPhaseOffsetTicks(int64_t phaseOffsetTicks)
+{
+	m_phaseOffsetTicks = phaseOffsetTicks;
+}
+
 PresentPlanner::Plan PresentPlanner::Next(int64_t nowTicks, int64_t deadlineTicks, int64_t framePeriodTicks,
 	const DisplayGrid& grid) const
 {
@@ -34,7 +39,7 @@ PresentPlanner::Plan PresentPlanner::Next(int64_t nowTicks, int64_t deadlineTick
 	if (refreshes == 0)
 		return { Verdict::RateMismatch, deadlineTicks, 0 };
 
-	const int64_t slot = NearestSlot(deadlineTicks, grid);
+	const int64_t slot = NearestSlot(deadlineTicks, grid, refreshes);
 	if (slot < nowTicks)
 		return { Verdict::Late, nowTicks, refreshes };
 
@@ -53,9 +58,11 @@ int PresentPlanner::RefreshesPerFrame(int64_t framePeriodTicks, int64_t refreshT
 	return mismatch <= m_maxRateMismatch ? static_cast<int>(refreshes) : 0;
 }
 
-int64_t PresentPlanner::NearestSlot(int64_t deadlineTicks, const DisplayGrid& grid) const
+int64_t PresentPlanner::NearestSlot(int64_t deadlineTicks, const DisplayGrid& grid, int refreshes) const
 {
-	const int64_t firstSlot = grid.anchorTicks - m_leadTicks;
-	const int64_t refreshes = FloorDivide(deadlineTicks - firstSlot + grid.refreshTicks / kHalf, grid.refreshTicks);
-	return firstSlot + refreshes * grid.refreshTicks;
+	// Sub-frame phase shifts are only safe when multiple display refreshes exist per 60 Hz game frame.
+	const int64_t phaseShift = refreshes >= 2 ? m_phaseOffsetTicks : 0;
+	const int64_t firstSlot = grid.anchorTicks - m_leadTicks + phaseShift;
+	const int64_t slotRefreshes = FloorDivide(deadlineTicks - firstSlot + grid.refreshTicks / kHalf, grid.refreshTicks);
+	return firstSlot + slotRefreshes * grid.refreshTicks;
 }

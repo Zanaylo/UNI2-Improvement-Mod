@@ -157,7 +157,30 @@ std::string StemOf(const std::string& path)
 	return dot == std::string::npos ? leaf : leaf.substr(0, dot);
 }
 
-std::string SanitizeFileName(const std::string& raw, const std::string& fallback)
+bool IsReservedFileName(const std::string& name)
+{
+	const size_t dot = name.find('.');
+	std::string stem = dot == std::string::npos ? name : name.substr(0, dot);
+
+	while (!stem.empty() && stem.back() == ' ')
+		stem.pop_back();
+
+	static const char* const kReserved[] = {
+		"CON", "PRN", "AUX", "NUL",
+		"COM1", "COM2", "COM3", "COM4", "COM5", "COM6", "COM7", "COM8", "COM9",
+		"LPT1", "LPT2", "LPT3", "LPT4", "LPT5", "LPT6", "LPT7", "LPT8", "LPT9"
+	};
+
+	for (const char* reserved : kReserved)
+	{
+		if (_stricmp(stem.c_str(), reserved) == 0)
+			return true;
+	}
+
+	return false;
+}
+
+std::string CleanFileSegment(const std::string& raw)
 {
 	std::string out;
 
@@ -173,7 +196,27 @@ std::string SanitizeFileName(const std::string& raw, const std::string& fallback
 	while (!out.empty() && (out.back() == ' ' || out.back() == '.'))
 		out.pop_back();
 
-	return out.empty() ? fallback : out;
+	if (out.size() > 64)
+	{
+		out.resize(64);
+		while (!out.empty() && (out.back() == ' ' || out.back() == '.'))
+			out.pop_back();
+	}
+
+	if (out.empty() || out == "." || out == ".." || IsReservedFileName(out))
+		return std::string();
+
+	return out;
+}
+
+std::string SanitizeFileName(const std::string& raw, const std::string& fallback)
+{
+	const std::string primary = CleanFileSegment(raw);
+	if (!primary.empty())
+		return primary;
+
+	const std::string secondary = CleanFileSegment(fallback);
+	return secondary.empty() ? std::string("addon") : secondary;
 }
 
 bool ZipHasAddonManifest(const std::vector<std::string>& names)
@@ -187,12 +230,32 @@ bool ZipHasAddonManifest(const std::vector<std::string>& names)
 	return false;
 }
 
+bool IsValidDriveToken(const std::string& token)
+{
+	if (token.empty() || token.size() > 128)
+		return false;
+
+	for (const char c : token)
+	{
+		const unsigned char uc = static_cast<unsigned char>(c);
+		if (!isalnum(uc) && c != '_' && c != '-')
+			return false;
+	}
+
+	return true;
+}
+
 bool ParseGoogleDriveId(const std::string& url, std::string& outId)
 {
 	outId.clear();
 
-	if (url.find("drive.google.com") == std::string::npos &&
-		url.find("drive.usercontent.google.com") == std::string::npos)
+	if (!AddonCatalog::IsHttpsUrl(url))
+		return false;
+
+	const std::string host = Http::HostOf(url);
+
+	if (!TextList::SameNoCase(host, "drive.google.com") &&
+		!TextList::SameNoCase(host, "drive.usercontent.google.com"))
 	{
 		return false;
 	}
@@ -203,7 +266,7 @@ bool ParseGoogleDriveId(const std::string& url, std::string& outId)
 		const size_t start = fileD + 8;
 		const size_t end = url.find_first_of("/?#&", start);
 		outId = end == std::string::npos ? url.substr(start) : url.substr(start, end - start);
-		return !outId.empty();
+		return IsValidDriveToken(outId);
 	}
 
 	const size_t idParam = url.find("id=");
@@ -212,7 +275,7 @@ bool ParseGoogleDriveId(const std::string& url, std::string& outId)
 		const size_t start = idParam + 3;
 		const size_t end = url.find_first_of("&#/?", start);
 		outId = end == std::string::npos ? url.substr(start) : url.substr(start, end - start);
-		return !outId.empty();
+		return IsValidDriveToken(outId);
 	}
 
 	return false;
@@ -280,7 +343,10 @@ void DeleteTree(const std::string& folder)
 			const std::string child = folder + "\\" + found.cFileName;
 			if ((found.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) != 0)
 			{
-				DeleteTree(child);
+				if ((found.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT) != 0)
+					RemoveDirectoryA(child.c_str());
+				else
+					DeleteTree(child);
 			}
 			else
 			{
@@ -381,11 +447,23 @@ void WriteSourceMeta(const std::string& folder, const SourceMeta& meta)
 
 std::string ReleasePageUrl(const std::string& repoUrl, const std::string& tag)
 {
-	std::string base = repoUrl.empty() ? std::string(kOfficialRepoUrl) : repoUrl;
-	while (!base.empty() && base.back() == '/')
-		base.pop_back();
+	std::string owner;
+	std::string repo;
+	std::string base = AddonCatalog::ParseGitHubRepo(repoUrl, owner, repo)
+		? ("https://github.com/" + owner + "/" + repo)
+		: std::string(kOfficialRepoUrl);
 
-	return tag.empty() ? (base + "/releases/latest") : (base + "/releases/tag/" + tag);
+	if (tag.empty())
+		return base + "/releases/latest";
+
+	for (const char c : tag)
+	{
+		const unsigned char uc = static_cast<unsigned char>(c);
+		if (!isalnum(uc) && c != '.' && c != '_' && c != '-')
+			return base + "/releases/latest";
+	}
+
+	return base + "/releases/tag/" + tag;
 }
 
 std::string FormatByteSize(uint64_t bytes)
@@ -801,9 +879,7 @@ bool SyncRepoFileInGame(const std::vector<InstalledSnapshot>& installed)
 			continue;
 		}
 
-		const bool isHttps = AddonCatalog::IsHttpsUrl(entry.url);
-		const bool isHttp = entry.url.size() >= 10 && _strnicmp(entry.url.c_str(), "http://", 7) == 0;
-		if (!isHttps && !isHttp)
+		if (!AddonCatalog::IsHttpsUrl(entry.url))
 			continue;
 
 		std::string driveId;
@@ -824,8 +900,6 @@ bool SyncRepoFileInGame(const std::vector<InstalledSnapshot>& installed)
 		}
 
 		std::vector<std::string> warnings;
-		if (!isHttps)
-			warnings.push_back("Downloaded over unencrypted HTTP instead of HTTPS.");
 		warnings.push_back("Direct archive download without a signed release manifest or SHA-256 checksum.");
 
 		std::vector<std::string> names;
@@ -1171,7 +1245,8 @@ void DownloadAndApplySingle(int index)
 
 	char tempDir[MAX_PATH] = {};
 	GetTempPathA(MAX_PATH, tempDir);
-	const std::string tempZip = std::string(tempDir) + "uni2_upd_" + snap.id + "_" +
+	const std::string safeId = SanitizeFileName(snap.id, "addon");
+	const std::string tempZip = std::string(tempDir) + "uni2_upd_" + safeId + "_" +
 		std::to_string(GetTickCount()) + ".zip";
 
 	std::string error;
@@ -1512,7 +1587,7 @@ void AddonUpdateCheck::DrawOverlay()
 			ImGui::EndDisabled();
 
 			ImGui::SameLine();
-			if (ImGui::SmallButton(TrLabel("Release")))
+			if (ImGui::SmallButton(TrLabel("Release")) && AddonCatalog::IsTrustedGitHubUrl(u.releasePage))
 				ShellOpen::Open(u.releasePage);
 
 			if (!u.status.empty())

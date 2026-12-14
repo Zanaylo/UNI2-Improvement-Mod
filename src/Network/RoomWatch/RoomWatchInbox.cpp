@@ -34,6 +34,9 @@ int RoomWatchInbox::Drain(std::vector<Packet>& out)
 
 	const int count = m_count;
 
+	if (out.size() < static_cast<size_t>(count))
+		out.resize(static_cast<size_t>(count));
+
 	for (int i = 0; i < count; ++i)
 		out[static_cast<size_t>(i)] = m_packets[static_cast<size_t>(i)];
 

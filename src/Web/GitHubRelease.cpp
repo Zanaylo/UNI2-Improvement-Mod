@@ -37,6 +37,54 @@ bool EndsWith(const std::string& text, const char* suffix)
 	return _stricmp(text.c_str() + text.size() - length, suffix) == 0;
 }
 
+std::string HostOfUrl(const std::string& url)
+{
+	size_t start = url.find("://");
+	start = start == std::string::npos ? 0 : start + 3;
+
+	const size_t end = url.find_first_of("/\\?#", start);
+	std::string authority = url.substr(start, end == std::string::npos ? std::string::npos : end - start);
+
+	const size_t at = authority.rfind('@');
+	if (at != std::string::npos)
+		authority = authority.substr(at + 1);
+
+	const size_t colon = authority.find(':');
+	if (colon != std::string::npos)
+		authority.resize(colon);
+
+	return authority;
+}
+
+bool IsTrustedGitHubUrl(const std::string& url)
+{
+	if (_strnicmp(url.c_str(), "https://", 8) != 0)
+		return false;
+
+	for (const char c : url)
+	{
+		const unsigned char u = static_cast<unsigned char>(c);
+
+		if (u <= 0x20 || u == 0x7f || c == '\\')
+			return false;
+	}
+
+	const std::string host = HostOfUrl(url);
+	return _stricmp(host.c_str(), "github.com") == 0 ||
+		_stricmp(host.c_str(), "api.github.com") == 0 ||
+		_stricmp(host.c_str(), "objects.githubusercontent.com") == 0 ||
+		_stricmp(host.c_str(), "release-assets.githubusercontent.com") == 0;
+}
+
+bool IsSafeReleasePage(const std::string& url)
+{
+	if (!IsTrustedGitHubUrl(url))
+		return false;
+
+	const std::string host = HostOfUrl(url);
+	return _stricmp(host.c_str(), "github.com") == 0;
+}
+
 void ReadAssets(const Json::Value& root, GitHubRelease::Release& out)
 {
 	const Json::Value* const assets = root.Find("assets");
@@ -57,7 +105,7 @@ void ReadAssets(const Json::Value& root, GitHubRelease::Release& out)
 		asset.size = entry->MemberUnsigned("size");
 		asset.id = entry->MemberUnsigned("id");
 
-		if (asset.name.empty() || asset.url.empty())
+		if (asset.name.empty() || !IsTrustedGitHubUrl(asset.url))
 			continue;
 
 		out.assets.push_back(asset);
@@ -75,7 +123,9 @@ bool ReadRelease(const Json::Value& root, GitHubRelease::Release& out)
 	out.version = StripTagPrefix(out.tag);
 	out.title = root.MemberString("name");
 	out.notes = root.MemberString("body");
-	out.page = root.MemberString("html_url", UNI2_IM_RELEASE_PAGE);
+
+	const std::string page = root.MemberString("html_url", UNI2_IM_RELEASE_PAGE);
+	out.page = IsSafeReleasePage(page) ? page : UNI2_IM_RELEASE_PAGE;
 	out.published = root.MemberString("published_at");
 	out.draft = root.MemberBool("draft");
 	out.prerelease = root.MemberBool("prerelease");
