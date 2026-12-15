@@ -66,6 +66,7 @@
 #include "Game/Lobby/NameCensor.h"
 #include "Game/Lobby/PersonaNameHook.h"
 #include "Game/Lobby/RoomNameCensor.h"
+#include "Game/Lobby/RoomHeaderGuard.h"
 #include "Game/Lobby/RoomStage.h"
 #include "Game/Menus/BattleCockpit.h"
 #include "Game/Menus/CharaSelectProbe.h"
@@ -242,7 +243,9 @@ const NamedStep kGameHooks[] = {
 	{ "game hooks: room name censor", [] { RoomNameCensor::Install(); }, FeatureCatalog::Id_Privacy },
 	{ "game hooks: ir hider", [] { IrHider::Install(); }, FeatureCatalog::Id_Privacy },
 	{ "game hooks: announcer keep", [] { AnnouncerKeep::Install(); }, FeatureCatalog::Id_CharacterArt },
+	{ "game hooks: room header guard", [] { RoomHeaderGuard::Install(); } },
 	{ "game hooks: room stage", [] { RoomStage::Install(); }, FeatureCatalog::Id_Stages },
+	{ "game hooks: online stage", [] { OnlineStage::Install(); } },
 	{ "game hooks: colour picker", [] { ColourPicker::Install(); }, FeatureCatalog::Id_Palettes },
 	{ "game hooks: colour window", [] { ColourWindow::Install(); }, FeatureCatalog::Id_Palettes },
 	{ "game hooks: random stage", [] { RandomStage::Install(); }, FeatureCatalog::Id_Stages },

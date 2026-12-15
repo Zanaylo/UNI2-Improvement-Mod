@@ -134,6 +134,11 @@ void ReportLapped()
 		kSlots);
 }
 
+bool IsCustomSpectator(const NetLink::Snapshot& link)
+{
+	return link.backend == NetLink::Backend_Custom && link.customSpectator;
+}
+
 bool IsWatchingARoomMatch(const NetLink::Snapshot& link)
 {
 	const SpectateViewer::State viewer = SpectateViewer::GetState();
@@ -141,7 +146,8 @@ bool IsWatchingARoomMatch(const NetLink::Snapshot& link)
 	if (viewer == SpectateViewer::State_Entering || viewer == SpectateViewer::State_Watching)
 		return false;
 
-	return g_modVals.spectatorCatchUp && link.backend == NetLink::Backend_Spectator && FrameWaitSkip::IsMeasured();
+	const bool watching = link.backend == NetLink::Backend_Spectator || IsCustomSpectator(link);
+	return g_modVals.spectatorCatchUp && watching && FrameWaitSkip::IsMeasured();
 }
 
 }
@@ -159,21 +165,37 @@ void SpectatorCatchUp::Update()
 	}
 
 	Follow(link.session);
-	UseStore(link.session);
 
 	SpectatorBacklog::Reading reading = {};
 
-	if (!ReadBacklog(link.session, reading))
+	if (IsCustomSpectator(link))
 	{
-		StandDown("the spectator session is not running");
-		return;
-	}
+		ReleaseStore();
 
-	if (reading.lapped)
+		if (link.synchronizing)
+		{
+			StandDown("the spectator session is not running");
+			return;
+		}
+
+		reading = { link.peer.localBehind, false };
+	}
+	else
 	{
-		ReportLapped();
-		StandDown("gave up");
-		return;
+		UseStore(link.session);
+
+		if (!ReadBacklog(link.session, reading))
+		{
+			StandDown("the spectator session is not running");
+			return;
+		}
+
+		if (reading.lapped)
+		{
+			ReportLapped();
+			StandDown("gave up");
+			return;
+		}
 	}
 
 	const bool wasCatchingUp = g_rule.IsCatchingUp();

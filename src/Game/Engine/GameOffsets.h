@@ -236,6 +236,7 @@ namespace GameOffsets
 
 	constexpr uintptr_t kFnStageRandomPick = 0x2482e0;
 	constexpr uintptr_t kFnStageUnlocked = 0x11c020;
+	constexpr uintptr_t kFnBlanchStage = 0x447cf0;
 	constexpr uintptr_t kStageRandomHeld = 0x6550c0;
 	constexpr uintptr_t kStageUnlockSwitch = 0x5f1e78;
 	constexpr uintptr_t kStageUnlocks = 0x5bbcc6;
@@ -1376,6 +1377,8 @@ namespace GameOffsets
 	constexpr uintptr_t kBattleStartHandshake = 0x3805598;
 	constexpr uintptr_t kNetworkSubScene = 0x1eb0060;
 	constexpr uintptr_t kNetworkSubTask = 0x1eb006c;
+	constexpr uintptr_t kNetworkRoomScreenLight = 0x1eb007c;
+	constexpr uintptr_t kNetworkHeaderLoaded = 0x83af88;
 	constexpr uintptr_t kNetworkExitStage = 0x1d5a53c;
 	constexpr uintptr_t kNetworkExitResult = 0x1d5a540;
 	constexpr uintptr_t kNetworkExitPending = 0x1d5a544;
@@ -1383,11 +1386,21 @@ namespace GameOffsets
 	constexpr int kNetworkExitResultRoom = 1;
 	constexpr int kNetworkExitStageDispatch = 3;
 	constexpr int kNetworkCommandRoomBattle = 4;
+	constexpr int kRoomTaskPostMatchBarrier1 = 0x0f;
+	constexpr int kRoomTaskPostMatchBarrier2 = 0x10;
+	constexpr int kRoomTaskPostMatchCleanup = 0x11;
+	constexpr int kRoomTaskPostMatchBarrier3 = 0x12;
 	constexpr int kRoomTaskIdle = 0x13;
 	constexpr int kRoomTaskWaitingForMatch = 0x14;
 	constexpr int kRoomTaskBattleStarting = 0x16;
 	constexpr int kRoomTaskBarrier = 0x17;
 	constexpr int kRoomTaskBattle = 0x18;
+	constexpr int kRoomTaskReloadScreen = 0x1a;
+	constexpr uintptr_t kFnRoomPostBattleReset = 0x1deb30;
+	constexpr uintptr_t kFnRoomEnterIdle = 0x2cc400;
+	constexpr uintptr_t kFnRoomHeaderOpenPlain = 0x317e80;
+	constexpr uintptr_t kFnRoomHeaderOpenSearch = 0x317ee0;
+	constexpr uintptr_t kFnRoomHeaderOpenCreate = 0x317f90;
 	constexpr uintptr_t kFnRoomSpectatorPrepare = 0x2cc070;
 	constexpr uintptr_t kFnRoomRulesToBattle = 0x2ca030;
 	constexpr uintptr_t kFnRoomMatchStarting = 0x2cbfa0;

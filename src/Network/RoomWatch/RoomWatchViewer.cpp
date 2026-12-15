@@ -9,6 +9,7 @@
 #include "Network/ModPresence.h"
 #include "Network/NetLink.h"
 #include "Network/NetLog.h"
+#include "Network/RoomWatch/PostMatchBarrierRule.h"
 #include "Network/RoomWatch/RoomWatchWire.h"
 #include "Network/RoomWatch/SpectatorSides.h"
 #include "Network/RoomWatch/WatchOffers.h"
@@ -39,6 +40,7 @@ constexpr DWORD kAskEveryMs = 1000;
 constexpr DWORD kReadyEveryMs = 500;
 constexpr DWORD kAckEveryMs = 500;
 constexpr DWORD kBarrierGraceMs = 2000;
+constexpr DWORD kPostMatchBarrierGraceMs = 2500;
 constexpr DWORD kEnterTimeoutMs = 45000;
 constexpr DWORD kAutoRejoinWindowMs = 12000;
 constexpr DWORD kMessageTtlMs = 5000;
@@ -53,10 +55,12 @@ DWORD g_enteredAt = 0;
 DWORD g_readyAt = 0;
 DWORD g_ackedAt = 0;
 DWORD g_barrierSeenAt = 0;
+PostMatchBarrierRule g_postMatchBarrier(kPostMatchBarrierGraceMs);
 bool g_sessionSeen = false;
 bool g_endpointAdded = false;
 bool g_setupFinished = false;
 bool g_playerNamesApplied = false;
+bool g_hostLeftDuringEnter = false;
 int g_savedRemoteSide = 0;
 uint64_t g_playerSteamIds[2] = {};
 DWORD g_autoRejoinUntil = 0;
@@ -106,6 +110,7 @@ void Stop(const char* status)
 	g_playerSteamIds[0] = 0;
 	g_playerSteamIds[1] = 0;
 	g_playerNamesApplied = false;
+	g_hostLeftDuringEnter = false;
 	SpectatorStore::SetFeedOnly(false);
 	SpectatorStore::Hold(false);
 	SpectatorStore::SetActive(false);
@@ -360,6 +365,7 @@ void Enter(const RoomWatchWire::Accepted& accepted)
 	g_accepted = accepted;
 	g_setupFinished = false;
 	g_playerNamesApplied = false;
+	g_hostLeftDuringEnter = false;
 	CaptureSeatedPlayers();
 
 	if (!TakeHostSides(accepted) || !JoinAsRoomSpectator() || !LeaveRoomScreenForBattle())
@@ -378,7 +384,7 @@ void Enter(const RoomWatchWire::Accepted& accepted)
 
 void AskToBeAdded(DWORD now)
 {
-	if (g_host == 0 || g_endpointAdded || (g_readyAt != 0 && now - g_readyAt < kReadyEveryMs))
+	if (g_host == 0 || g_endpointAdded || g_hostLeftDuringEnter || (g_readyAt != 0 && now - g_readyAt < kReadyEveryMs))
 		return;
 
 	g_readyAt = now;
@@ -476,6 +482,22 @@ void OnHostLeft(uint64_t from)
 		return;
 	}
 
+	if (g_state == State::Entering)
+	{
+		const bool stillOnRoomScreen =
+			ReadGameInt(GameOffsets::kSceneId) == static_cast<int>(GameOffsets::kSceneNetwork) &&
+			ReadGameInt(GameOffsets::kNetworkExitStage) != GameOffsets::kNetworkExitStageDispatch;
+
+		if (!stillOnRoomScreen)
+		{
+			// Already past room dispatch into scene 15; keep FinishSetup and PassBarrier active
+			// so the game does not hang at Barrier 5 and can close the session cleanly back to the room.
+			g_hostLeftDuringEnter = true;
+			NetLog::Write("room watch viewer: the host's match ended while entering, letting the session close cleanly");
+			return;
+		}
+	}
+
 	Stop("the host stopped sharing the match");
 }
 
@@ -499,7 +521,7 @@ void Ask(DWORD now)
 
 void SendAck(DWORD now)
 {
-	if (now - g_ackedAt < kAckEveryMs)
+	if (g_hostLeftDuringEnter || now - g_ackedAt < kAckEveryMs)
 		return;
 
 	g_ackedAt = now;
@@ -539,7 +561,7 @@ void PassBarrier(DWORD now)
 		return;
 	}
 
-	if (now - g_barrierSeenAt < kBarrierGraceMs)
+	if (!g_hostLeftDuringEnter && now - g_barrierSeenAt < kBarrierGraceMs)
 		return;
 
 	ForceBattleReady();
@@ -577,11 +599,23 @@ void Arrive(DWORD now)
 	const bool isSpectatorSession = link.backend == NetLink::Backend_Spectator ||
 		(link.backend == NetLink::Backend_Custom && link.customSpectator);
 
-	if (isSpectatorSession && !link.synchronizing && g_endpointAdded)
+	if (isSpectatorSession)
+		g_sessionSeen = true;
+
+	if (g_hostLeftDuringEnter && !isSpectatorSession &&
+		ReadGameInt(GameOffsets::kSceneId) == static_cast<int>(GameOffsets::kSceneNetwork) &&
+		(g_sessionSeen || g_setupFinished))
+	{
+		LogRoomState("returned to the room after the host's match ended while entering");
+		Stop("the match ended");
+		return;
+	}
+
+	if (isSpectatorSession && !link.synchronizing && (g_endpointAdded || g_hostLeftDuringEnter))
 	{
 		ApplyPlayerNames();
 		g_playerNamesApplied = true;
-		Become(State::Watching, "watching the match in progress");
+		Become(State::Watching, g_hostLeftDuringEnter ? "closing ended match" : "watching the match in progress");
 		return;
 	}
 
@@ -620,6 +654,64 @@ void Follow(DWORD now)
 	Stop("the match ended");
 }
 
+void WriteRoomTask(int task, const char* when)
+{
+	WriteGameInt(GameOffsets::kRoomTaskState, task);
+	LogRoomState(when);
+}
+
+void TakePostMatchStep(PostMatchBarrierRule::Step step)
+{
+	switch (step)
+	{
+	case PostMatchBarrierRule::Step::PassBarrier1:
+		if (RunRoomStep(GameOffsets::kFnRoomPostBattleReset))
+		{
+			WriteRoomTask(GameOffsets::kRoomTaskPostMatchBarrier2,
+				"post-match barrier 1 did not open for a spectator, passed it the way the game does");
+		}
+		return;
+	case PostMatchBarrierRule::Step::PassBarrier2:
+		WriteRoomTask(GameOffsets::kRoomTaskPostMatchCleanup,
+			"post-match barrier 2 did not open for a spectator, passed it the way the game does");
+		return;
+	case PostMatchBarrierRule::Step::LeaveCleanup:
+		WriteRoomTask(GameOffsets::kRoomTaskPostMatchBarrier3,
+			"the players are already in another match, left the post-match cleanup");
+		return;
+	case PostMatchBarrierRule::Step::ReloadRoomScreen:
+		WriteRoomTask(GameOffsets::kRoomTaskReloadScreen,
+			"post-match barrier 3 did not open for a spectator, reloading the full room screen");
+		return;
+	case PostMatchBarrierRule::Step::EnterIdle:
+		if (RunRoomStep(GameOffsets::kFnRoomEnterIdle))
+			LogRoomState("post-match barrier 3 did not open for a spectator, entered room idle the way the game does");
+		return;
+	default:
+		return;
+	}
+}
+
+// A late spectator returning after the room already moved to a rematch misses room-wide barriers 1-3
+// (0x0f/0x10/0x12 at 0x2d252b..0x2d25a2), leaving scene 49 stuck black until 0x2cc400 enters idle.
+// The cleanup (0x11) waits at 0x2cf790 until no member is in a match, so a running rematch holds it to the end.
+void PassPostMatchBarrier(DWORD now)
+{
+	if (NetLink::Lobby() == 0 || !ModPresence::InRoom() ||
+		NetLink::Current().backend != NetLink::Backend_None ||
+		ReadGameInt(GameOffsets::kSceneId) != static_cast<int>(GameOffsets::kSceneNetwork) ||
+		IsSeated())
+	{
+		g_postMatchBarrier.Reset();
+		return;
+	}
+
+	const int task = ReadGameInt(GameOffsets::kRoomTaskState);
+	const bool lightScreen = ReadGameInt(GameOffsets::kNetworkRoomScreenLight) == 1;
+
+	TakePostMatchStep(g_postMatchBarrier.Update(task, lightScreen, now));
+}
+
 void MaybeAutoRejoin(DWORD now)
 {
 	if (g_autoRejoinUntil == 0)
@@ -649,6 +741,7 @@ void RoomWatchViewer::Update()
 	switch (g_state)
 	{
 	case State::Idle:
+		PassPostMatchBarrier(now);
 		MaybeAutoRejoin(now);
 		return;
 	case State::Asking:

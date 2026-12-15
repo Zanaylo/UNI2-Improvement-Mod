@@ -5,6 +5,7 @@
 #include "Game/Stages/ExtraStages.h"
 #include "Game/Engine/GameOffsets.h"
 #include "Game/Stages/StageLibrary.h"
+#include "Hooks/GameHook.h"
 
 #include <Windows.h>
 
@@ -16,8 +17,13 @@ namespace {
 int g_localPick = 0;
 int g_sent = 0;
 int g_received = 0;
+int g_pendingFallback = 0;
+int g_blanchFallback = 0;
 bool g_forced = false;
 uint8_t g_option = 0;
+
+GameHook<void(*)()> g_blanchStageHook("BlanchStage");
+void* g_blanchStageOriginal = nullptr;
 
 char g_status[224] = "no added stage has had to be held back yet";
 
@@ -95,6 +101,62 @@ void HoldIncoming()
 		"stage %d", stage, StageLibrary::kStockStage);
 }
 
+void HoldPending()
+{
+	if (!Online())
+		return;
+
+	int stage = 0;
+
+	if (!ReadStage(GameOffsets::kBgPendingNumber, stage) || stage <= 0 ||
+		StageLibrary::IsGameStage(stage) || ExtraStages::RecordAt(stage) != 0)
+	{
+		return;
+	}
+
+	WriteStage(GameOffsets::kBgPendingNumber, StageLibrary::kStockStage);
+
+	if (stage == g_pendingFallback)
+		return;
+
+	g_pendingFallback = stage;
+
+	LOG("OnlineStage: pending online stage %d has no loaded record, so it plays as stage %d", stage,
+		StageLibrary::kStockStage);
+}
+
+int __stdcall SanitizeBlanchStage(int stage)
+{
+	if (ExtraStages::RecordAt(stage) != 0)
+		return stage;
+
+	const int fallback = StageLibrary::kStockStage;
+	WriteStage(GameOffsets::kBgPendingNumber, fallback);
+
+	if (stage != g_blanchFallback)
+	{
+		g_blanchFallback = stage;
+		LOG("OnlineStage: stage %d has no loaded record before BlanchStage, falling back to stage %d",
+			stage, fallback);
+	}
+
+	return fallback;
+}
+
+// LTCG convention at 0x447cf0: ecx = stage, edx = p1Chara, [esp+4] = p2Chara (caller cleans 4 bytes).
+__declspec(naked) void HookedBlanchStage()
+{
+	__asm
+	{
+		push edx
+		push ecx
+		call SanitizeBlanchStage
+		mov ecx, eax
+		pop edx
+		jmp dword ptr [g_blanchStageOriginal]
+	}
+}
+
 void Hold()
 {
 	void* const option = reinterpret_cast<void*>(RvaToAddress(GameOffsets::kStageSyncOption));
@@ -148,6 +210,18 @@ void ShowLocalStage(int pick)
 
 }
 
+void OnlineStage::Install()
+{
+	if (g_blanchStageHook.IsLive())
+		return;
+
+	if (!g_blanchStageHook.CreateRva(GameOffsets::kFnBlanchStage, &HookedBlanchStage))
+		return;
+
+	g_blanchStageOriginal = reinterpret_cast<void*>(g_blanchStageHook.Original());
+	g_blanchStageHook.SetEnabled(true);
+}
+
 void OnlineStage::OnFrame()
 {
 	if (!IsAddressInGameModule(RvaToAddress(GameOffsets::kMatchRecords)))
@@ -155,6 +229,7 @@ void OnlineStage::OnFrame()
 
 	HoldOutgoing();
 	HoldIncoming();
+	HoldPending();
 
 	int pick = 0;
 

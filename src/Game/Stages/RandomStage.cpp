@@ -130,6 +130,14 @@ int Gather(bool online, int& ours)
 	return count;
 }
 
+bool OnlineMatchFlag()
+{
+	uint8_t flag = 0;
+
+	return TryReadMemory(&flag, reinterpret_cast<const void*>(RvaToAddress(GameOffsets::kOnlineMatchFlag)),
+		sizeof(flag)) && flag != 0;
+}
+
 void Pick()
 {
 	int* const held = Global(GameOffsets::kStageRandomHeld);
@@ -142,7 +150,8 @@ void Pick()
 	int* const pending = Global(GameOffsets::kBgPendingNumber);
 	*pending = 1;
 
-	const bool online = OnlineState::IsNetplay();
+	// On scene 15 (room lobby) the online match flag is set before the netplay session starts.
+	const bool online = OnlineState::IsNetplay() || OnlineMatchFlag();
 	int ours = 0;
 	const int count = Gather(online, ours);
 

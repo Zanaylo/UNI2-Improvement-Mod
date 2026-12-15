@@ -1,8 +1,11 @@
 #include "Game/Battle/MatchBlock.h"
 
+#include "Core/logger.h"
 #include "Core/utils.h"
 #include "Game/Engine/CodeSignatures.h"
 #include "Game/Engine/GameOffsets.h"
+#include "Game/Stages/ExtraStages.h"
+#include "Game/Stages/StageLibrary.h"
 
 namespace {
 
@@ -50,6 +53,13 @@ MatchBlock::Block MatchBlock::Capture()
 bool MatchBlock::Apply(const Block& block)
 {
 	Block copy = block;
+	const int stage = copy.values[kStageSlot];
+
+	if (stage > 0 && !StageLibrary::IsGameStage(stage) && ExtraStages::RecordAt(stage) == 0)
+	{
+		copy.values[kStageSlot] = StageLibrary::kStockStage;
+		LOG("MatchBlock: stage %d has no loaded record, replacing with stage %d", stage, StageLibrary::kStockStage);
+	}
 
 	__try
 	{

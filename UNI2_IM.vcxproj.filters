@@ -618,6 +618,12 @@
     <ClCompile Include="src\Network\RoomWatch\RoomWatchViewer.cpp">
       <Filter>Network\RoomWatch</Filter>
     </ClCompile>
+    <ClCompile Include="src\Network\RoomWatch\PostMatchBarrierRule.cpp">
+      <Filter>Network\RoomWatch</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Game\Lobby\RoomHeaderGuard.cpp">
+      <Filter>Game\Lobby</Filter>
+    </ClCompile>
     <ClCompile Include="src\Network\Spectate\SpectateMatch.cpp">
       <Filter>Network\Spectate</Filter>
     </ClCompile>
@@ -3355,6 +3361,12 @@
     </ClInclude>
     <ClInclude Include="src\Network\RoomWatch\RoomWatchViewer.h">
       <Filter>Network\RoomWatch</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Network\RoomWatch\PostMatchBarrierRule.h">
+      <Filter>Network\RoomWatch</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Game\Lobby\RoomHeaderGuard.h">
+      <Filter>Game\Lobby</Filter>
     </ClInclude>
     <ClInclude Include="src\Network\RoomWatch\RoomWatchWire.h">
       <Filter>Network\RoomWatch</Filter>

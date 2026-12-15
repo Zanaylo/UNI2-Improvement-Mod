@@ -254,6 +254,8 @@
     <ClCompile Include="src\Network\RoomWatch\RoomWatchHost.cpp" />
     <ClCompile Include="src\Network\RoomWatch\RoomWatchInbox.cpp" />
     <ClCompile Include="src\Network\RoomWatch\RoomWatchViewer.cpp" />
+    <ClCompile Include="src\Network\RoomWatch\PostMatchBarrierRule.cpp" />
+    <ClCompile Include="src\Game\Lobby\RoomHeaderGuard.cpp" />
     <ClCompile Include="src\Network\Spectate\SpectateMatch.cpp" />
     <ClCompile Include="src\Network\Spectate\SpectateHost.cpp" />
     <ClCompile Include="src\Network\Spectate\SpectateViewer.cpp" />
@@ -1139,6 +1141,8 @@
     <ClInclude Include="src\Network\RoomWatch\RoomWatchHost.h" />
     <ClInclude Include="src\Network\RoomWatch\RoomWatchInbox.h" />
     <ClInclude Include="src\Network\RoomWatch\RoomWatchViewer.h" />
+    <ClInclude Include="src\Network\RoomWatch\PostMatchBarrierRule.h" />
+    <ClInclude Include="src\Game\Lobby\RoomHeaderGuard.h" />
     <ClInclude Include="src\Network\RoomWatch\RoomWatchWire.h" />
     <ClInclude Include="src\Network\Spectate\SpectateMatch.h" />
     <ClInclude Include="src\Network\Spectate\SpectateHost.h" />

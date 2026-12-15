@@ -593,9 +593,46 @@ void RetryOverlay(IDirect3DDevice9* device)
 	manager.Initialize(window, device);
 }
 
+constexpr int kMaxForegroundAddonSkips = 3;
+constexpr DWORD kMaxForegroundSkipMs = 50;
+int g_addonSkippedPresents = 0;
+DWORD g_lastPresentedTick = 0;
+
 bool IsFastForwardingUnseen()
 {
 	return BackgroundPriority::IsRaised() && SpectatorCatchUp::IsCatchingUp();
+}
+
+bool ShouldSkipPresent()
+{
+	if (IsFastForwardingUnseen())
+	{
+		g_addonSkippedPresents = 0;
+		return true;
+	}
+
+	if (!AddonManager::SkipPresent())
+	{
+		g_addonSkippedPresents = 0;
+		return false;
+	}
+
+	if (BackgroundPriority::IsRaised())
+		return true;
+
+	const DWORD now = GetTickCount();
+
+	// Never starve foreground Present: continuous skipping leaves the scene fade-in stuck black
+	// and can trigger D3D9 device resets during long mid-match catch-ups.
+	if (g_lastPresentedTick == 0 || g_addonSkippedPresents >= kMaxForegroundAddonSkips ||
+		now - g_lastPresentedTick >= kMaxForegroundSkipMs)
+	{
+		g_addonSkippedPresents = 0;
+		return false;
+	}
+
+	++g_addonSkippedPresents;
+	return true;
 }
 
 void ReportModWork(const LARGE_INTEGER& start)
@@ -885,7 +922,7 @@ HRESULT STDMETHODCALLTYPE HookedPresent(IDirect3DDevice9* device, const RECT* so
 	CleanFrame::OnPresent();
 	CharaSmoothing::OnPresent();
 
-	if (device == g_device && (IsFastForwardingUnseen() || AddonManager::SkipPresent()))
+	if (device == g_device && ShouldSkipPresent())
 	{
 		Profiler::EndPresentFrame();
 		SpikeWatch::OnPresent();
@@ -910,6 +947,8 @@ HRESULT STDMETHODCALLTYPE HookedPresent(IDirect3DDevice9* device, const RECT* so
 
 	if (device == g_device)
 	{
+		g_addonSkippedPresents = 0;
+		g_lastPresentedTick = GetTickCount();
 		ExclusiveSupersample::EndPresent(device);
 		ResetClock::OnPresented();
 		DisplaySync::OnPresented();
