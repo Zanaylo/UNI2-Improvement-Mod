@@ -23,6 +23,7 @@ namespace TrainingItems
 		Item_FrameMeterOptions,
 		Item_TrainingSetups,
 		Item_ChargeMeter,
+		Item_ReloadMeter,
 		Item_COUNT
 	};
 

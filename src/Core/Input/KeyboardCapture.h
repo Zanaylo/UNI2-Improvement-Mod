@@ -11,6 +11,7 @@ namespace KeyboardCapture
 
 	void SetModalScreen(bool active);
 	void SetLuaModalScreen(bool active);
+	void SetCameraMode(bool active);
 
 	bool IsKeyCaptureActive();
 	bool HoldsKeyboard();

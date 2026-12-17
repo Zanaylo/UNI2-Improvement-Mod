@@ -20,11 +20,14 @@
 #include "Game/Display/OpacitySteps.h"
 #include "Game/Engine/OnlineState.h"
 #include "Overlay/Framework/WindowManager.h"
+#include "Overlay/Hud/NotificationBar.h"
+#include "Overlay/Hud/Toast.h"
 #include "Overlay/Panels/GraphicsPanel.h"
 #include "Overlay/Panels/ModulesPanel.h"
 #include "Overlay/Panels/PalettesPanel.h"
 #include "Overlay/Panels/ProfilesPanel.h"
 #include "Overlay/Widgets/LanguageCombo.h"
+#include "Overlay/Widgets/StageCameraBinds.h"
 #include "Overlay/Widgets/UiText.h"
 #include "Addons/AddonUpdateCheck.h"
 #include "Web/UpdateCheck.h"
@@ -219,6 +222,7 @@ void DrawConfigSection()
 	else
 	{
 		SetBindCapture(-1, false);
+		StageCameraBinds::CancelCapture();
 	}
 
 	if (ImGui::BeginTabItem(TrLabel("Keyboard")))
@@ -311,6 +315,33 @@ void DrawConfigGeneralTab()
 	}
 
 	UiText::Muted("%s", AddonUpdateCheck::GetStatusText().c_str());
+
+	if (ImGui::Checkbox(TrLabel("Streamer mode"), &g_modVals.streamerMode))
+	{
+		Settings::SaveInt("Overlay", "StreamerMode", g_modVals.streamerMode ? 1 : 0);
+		if (g_modVals.streamerMode)
+		{
+			NotificationBar::Clear();
+			Toast::Clear();
+		}
+	}
+
+	if (ImGui::IsItemHovered())
+	{
+		ImGui::SetTooltip(Tr("Hides all mod and add-on visuals on screen (GekkoNet status, toasts, top bar, "
+			"update popups, HUD overlays) and disables custom music, stages, colours, voices, portraits, and "
+			"mod packs while keeping netcode active. Press %s 4 times quickly to open this window while on."),
+			GetNameFromVirtualKey(g_modVals.toggleOverlayKey));
+	}
+
+	if (g_modVals.streamerMode)
+	{
+		UiText::Muted("Press %s 4 times quickly to open this window while Streamer mode is on.",
+			GetNameFromVirtualKey(g_modVals.toggleOverlayKey));
+	}
+
+	if (g_modVals.streamerMode != Features::IsStreamerModeFrozen())
+		UiText::Warn("Restart the game to finish hiding or restoring in-game menu tabs, custom music, stages, colours, and mods.");
 
 	if (ImGui::Checkbox(TrLabel("Show hitboxes and frame meter in the pause menu"),
 		&g_modVals.drawWhilePaused))
@@ -423,6 +454,10 @@ void DrawKeybindsTab()
 	}
 
 	DrawSaveSlotBinds();
+
+	ImGui::Spacing();
+	ImGui::SeparatorText(Tr("Camera mode"));
+	StageCameraBinds::Draw();
 
 	ImGui::Spacing();
 	if (g_bindCapture >= 0)

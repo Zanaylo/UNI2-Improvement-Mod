@@ -1,5 +1,6 @@
 #include "Game/Menus/TrainingHud.h"
 
+#include "Core/Config/interfaces.h"
 #include "Core/Harness/CleanFrame.h"
 #include "Core/logger.h"
 #include "Game/Engine/GameOffsets.h"
@@ -20,7 +21,7 @@ void __fastcall HookedDraw(void* self, void* unused)
 {
 	g_drawHook.Original()(self, unused);
 
-	if (CleanFrame::IsOn())
+	if (CleanFrame::IsOn() || g_modVals.streamerMode)
 		return;
 
 	g_drawer->Draw(GameOffsets::kTrainingInfoLayer);

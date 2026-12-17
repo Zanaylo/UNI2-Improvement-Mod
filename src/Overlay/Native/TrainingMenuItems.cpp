@@ -12,6 +12,7 @@
 #include "Overlay/Hud/GrdPopupHud.h"
 #include "Overlay/Hud/HealthReadout.h"
 #include "Overlay/Hud/ProrationHud.h"
+#include "Overlay/Hud/ReloadMeterHud.h"
 #include "Overlay/Native/GuideScreen.h"
 #include "Overlay/Native/HudOpacityItems.h"
 #include "Overlay/Native/OptionScreen.h"
@@ -69,6 +70,9 @@ const Binding kBindings[] = {
 	{ 0x1009, "Charge Meter",
 		"Show directional charge bars and charge partitioning for Vatista and Waldstein.",
 		&ChargeMeterHud::IsVisible, &ChargeMeterHud::SetVisible, nullptr },
+	{ 0x100A, "Reload Meter",
+		"Show Eltnum's active reload frame, early/late offset, hit rate and average.",
+		&ReloadMeterHud::IsVisible, &ReloadMeterHud::SetVisible, nullptr },
 	{ 0x1007, "Characters and Effects",
 		"Hide the characters, their shadows and the effects, so only the stage is drawn.",
 		[]() { return !(CharacterDraw::IsHidden() && CharacterDraw::EffectsHidden()); },

@@ -8,6 +8,7 @@
 #include "Core/Config/Features.h"
 #include "Core/Config/IniStore.h"
 #include "Core/Config/Settings.h"
+#include "Core/Config/interfaces.h"
 #include "Core/FileSystem.h"
 #include "Core/Input/KeyboardCapture.h"
 #include "Core/ShellOpen.h"
@@ -163,7 +164,7 @@ public:
 	{
 		const uint32_t frame = g_hudFrame.load();
 
-		if (g_hudPainting || g_hudPaintedFrame == frame || !IsBattleHudLayer(layer))
+		if (g_hudPainting || g_hudPaintedFrame == frame || g_modVals.streamerMode || !IsBattleHudLayer(layer))
 			return layer;
 
 		g_hudPaintedFrame = frame;
@@ -734,7 +735,7 @@ void __stdcall HostRegisterSteamCallbackFilter(bool (__stdcall* drop)(int callba
 bool __stdcall HostDrawGameText(int align, int x, int y, const char* text, uint32_t colour, int layer, int font,
 	int scale)
 {
-	if (text == nullptr || align < GameDraw::Align_Left || align > GameDraw::Align_Right)
+	if (text == nullptr || g_modVals.streamerMode || align < GameDraw::Align_Left || align > GameDraw::Align_Right)
 		return false;
 
 	return GameDraw::Text(static_cast<GameDraw::Align>(align), x, y, text, colour, layer, { font, scale });
@@ -1188,7 +1189,10 @@ void AddonManager::OnFrame()
 	g_hudFrame.fetch_add(1);
 
 	if (g_drawQueueInstalled)
-		DrawQueue::Want(DrawQueue::User_Addons, GameState::IsInMatch() && (LuaHost::WantsHud() || !g_nativeHuds.empty()));
+	{
+		DrawQueue::Want(DrawQueue::User_Addons,
+			!g_modVals.streamerMode && GameState::IsInMatch() && (LuaHost::WantsHud() || !g_nativeHuds.empty()));
+	}
 
 	LuaHost::OnFrame();
 	AddonUpdateCheck::OnFrame();
@@ -1202,7 +1206,7 @@ void AddonManager::OnFrame()
 
 void AddonManager::OnOverlay()
 {
-	if (!g_initialized)
+	if (!g_initialized || g_modVals.streamerMode)
 		return;
 
 	LuaHost::OnOverlay();
@@ -1217,12 +1221,12 @@ void AddonManager::OnOverlay()
 
 bool AddonManager::HasD3D9Renderers()
 {
-	return g_initialized && !g_nativeRenders.empty();
+	return g_initialized && !g_modVals.streamerMode && !g_nativeRenders.empty();
 }
 
 void AddonManager::OnD3D9Render()
 {
-	if (!g_initialized)
+	if (!g_initialized || g_modVals.streamerMode)
 		return;
 
 	for (const NativeCallback& cb : g_nativeRenders)
@@ -1269,6 +1273,9 @@ bool AddonManager::SkipPresent()
 
 bool AddonManager::AnyOverlayOpen()
 {
+	if (g_modVals.streamerMode)
+		return false;
+
 	if (g_nativeBlocksInput.load(std::memory_order_acquire))
 		return true;
 

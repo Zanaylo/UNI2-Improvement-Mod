@@ -124,6 +124,26 @@ bool WindowContainer::AnyWindowOpen() const
 	return false;
 }
 
+bool WindowContainer::AnyInteractiveWindowOpen() const
+{
+	for (const auto& entry : m_windows)
+	{
+		if (entry.first != WindowType_HitboxOverlay && entry.second->IsOpen())
+			return true;
+	}
+
+	return false;
+}
+
+void WindowContainer::CloseInteractive()
+{
+	for (auto& entry : m_windows)
+	{
+		if (entry.first != WindowType_HitboxOverlay && entry.second->IsOpen())
+			entry.second->Close();
+	}
+}
+
 IWindow* WindowContainer::GetWindow(WindowType type) const
 {
 	const auto it = m_windows.find(type);

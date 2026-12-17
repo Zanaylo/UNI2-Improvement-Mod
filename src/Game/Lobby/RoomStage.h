@@ -2,7 +2,9 @@
 
 namespace RoomStage
 {
-	bool Install();
+	int Outgoing(int stage);
+
+	int Incoming(int stage);
 
 	const char* StatusText();
 }

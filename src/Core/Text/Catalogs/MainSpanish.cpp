@@ -1589,6 +1589,8 @@ const LanguageCatalog::Entry kEntries[] = {
 	{ "%s is left out: the game has room for characters up to %s.", u8"%s quedó fuera: el juego solo tiene espacio para personajes hasta el %s." },
 	{ "%s is left out: that number belongs to one of the game's characters.", u8"%s quedó fuera: ese número es de un personaje del juego." },
 	{ "%s is left out: %s, higher in the list, already uses that number.", u8"%s quedó fuera: %s, más arriba en la lista, ya usa ese número." },
+	{ "Added character hidden", u8"Personaje adicional oculto" },
+	{ "Someone in this room doesn't have your character, so you play as Hyde here.", u8"Alguien en esta sala no tiene tu personaje, así que aquí juegas con Hyde." },
 };
 
 }

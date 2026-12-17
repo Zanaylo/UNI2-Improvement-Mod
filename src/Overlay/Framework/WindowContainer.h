@@ -13,6 +13,8 @@ public:
 
 	void UpdateAll();
 	bool AnyWindowOpen() const;
+	bool AnyInteractiveWindowOpen() const;
+	void CloseInteractive();
 
 	IWindow* GetWindow(WindowType type) const;
 

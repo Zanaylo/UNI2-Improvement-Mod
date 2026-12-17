@@ -738,7 +738,13 @@ namespace GameOffsets
 	constexpr uintptr_t kFnSetRoomRows = 0x2eaac0;
 	constexpr uintptr_t kFnRoomMemberWrite = 0x1ecd60;
 	constexpr uintptr_t kFnRoomMemberRead = 0x1ecbc0;
+	constexpr uintptr_t kRoomMemberCharacter = 0x4;
+	constexpr uintptr_t kRoomMemberRecords = 0x1d557f8;
+	constexpr uintptr_t kRoomMatchRecords = 0x1d561c0;
+	constexpr int kRoomMatchSides = 2;
+	constexpr size_t kRoomMemberRecordStride = 0x60;
 	constexpr uintptr_t kRoomMemberStage = 0x24;
+	constexpr uintptr_t kCharacterNumbers = 0x8748ac;
 	constexpr size_t kRoomRowStride = 0x220;
 	constexpr size_t kRoomRowName = 0x8;
 	constexpr size_t kRoomRowNameSize = 0x10;
@@ -1361,6 +1367,7 @@ namespace GameOffsets
 	constexpr uintptr_t kRoomMemberChoice = 0xcbcfb8;
 	constexpr uintptr_t kRoomMemberChoiceLast = 0xcbcfbc;
 	constexpr uintptr_t kRoomLocalMember = 0xcbcfd4;
+	constexpr uintptr_t kRoomMemberSlots = 0xcbcfd8;
 	constexpr uintptr_t kRoomMemberSteamIds = 0xcbcfe8;
 	constexpr size_t kRoomMemberNetStride = 0x198;
 	constexpr uintptr_t kRoomOrderCount = 0x1eaffb8;

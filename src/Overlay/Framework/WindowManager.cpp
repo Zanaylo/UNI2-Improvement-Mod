@@ -10,6 +10,7 @@
 #include "Core/Boot/ProcessTuning.h"
 #include "Network/NetLink.h"
 #include "Core/info.h"
+#include "Core/Config/Features.h"
 #include "Core/Config/Hotkeys.h"
 #include "Core/Harness/CleanFrame.h"
 #include "Game/Menus/BattleCockpit.h"
@@ -29,6 +30,7 @@
 #include "Game/Engine/GameOffsets.h"
 #include "Game/Engine/OnlineState.h"
 #include "Game/Engine/SceneWatch.h"
+#include "Game/Stages/StageCamera.h"
 #include "Hooks/InputProbe.h"
 #include "Core/Boot/LifecycleWatchdog.h"
 #include "Overlay/Framework/DropRouter.h"
@@ -65,8 +67,12 @@ constexpr DWORD kFocusEvidenceMs = 1000;
 constexpr DWORD kGateReportMs = 1000;
 constexpr DWORD kMouseReportMs = 1000;
 constexpr DWORD kRestoreRetryMs = 2000;
+constexpr DWORD kStreamerUnlockMs = 1500;
+constexpr int kStreamerUnlockPresses = 4;
 
 WNDPROC g_originalWndProc = nullptr;
+int g_streamerPresses = 0;
+DWORD g_streamerLastPress = 0;
 
 void RestartFromHotkey()
 {
@@ -250,6 +256,8 @@ void WindowManager::Shutdown()
 	if (!m_initialized)
 		return;
 
+	StageCamera::SetActive(false);
+
 	InputLagMeter::Shutdown();
 	FrameMeter::ShutdownTrace();
 	ProcessTuning::Shutdown();
@@ -308,6 +316,27 @@ LRESULT WindowManager::HandleWindowMessage(HWND window, UINT message, WPARAM wPa
 	if (!m_initialized)
 		return 0;
 
+	if (StageCamera::IsActive())
+	{
+		if (message == WM_MOUSEWHEEL)
+		{
+			StageCamera::AddWheel(GET_WHEEL_DELTA_WPARAM(wParam));
+			outHandled = true;
+			return 0;
+		}
+		if (message == WM_SETCURSOR)
+		{
+			SetCursor(nullptr);
+			outHandled = true;
+			return TRUE;
+		}
+		if (WindowMessages::IsKeyboardMessage(message) || WindowMessages::IsMouseMessage(message))
+		{
+			outHandled = true;
+			return 1;
+		}
+	}
+
 	if (FileDrop::Handle(message, wParam))
 	{
 		outHandled = true;
@@ -327,7 +356,7 @@ LRESULT WindowManager::HandleWindowMessage(HWND window, UINT message, WPARAM wPa
 
 	const bool overlayHasMouse = m_overlayActive && ImGui::GetIO().WantCaptureMouse;
 
-	if (RmlHost::HandleMessage(window, message, wParam, backBufferLParam, overlayHasMouse))
+	if (!g_modVals.streamerMode && RmlHost::HandleMessage(window, message, wParam, backBufferLParam, overlayHasMouse))
 	{
 		outHandled = true;
 		return 1;
@@ -537,7 +566,7 @@ void WindowManager::OpenUpdateNotifier()
 
 void WindowManager::AnnounceUpdate()
 {
-	if (m_updateAnnounced || !UpdateCheck::HasNewer() || UpdateCheck::IsLatestSkipped())
+	if (m_updateAnnounced || g_modVals.streamerMode || !UpdateCheck::HasNewer() || UpdateCheck::IsLatestSkipped())
 		return;
 
 	m_updateAnnounced = true;
@@ -628,19 +657,46 @@ void WindowManager::HandleHotkeys()
 
 	Hotkeys::Poll();
 
+	if (!Standby::IsOn() && !g_modVals.streamerMode && Features::IsLoaded(FeatureCatalog::Id_Stages))
+		StageCamera::OnFrame();
+	else if (StageCamera::IsActive())
+		StageCamera::SetActive(false);
+
 	if (Hotkeys::Pressed(Hotkeys::Action_ToggleOverlay))
 	{
 		IWindow* main = m_container->GetWindow(WindowType_Main);
 		if (main != nullptr)
 		{
-			main->Toggle();
-			LOG("[Hotkeys] %s toggled the main window %s",
-				GetNameFromVirtualKey(g_modVals.toggleOverlayKey),
-				main->IsOpen() ? "open" : "closed");
+			bool allow = true;
+			if (g_modVals.streamerMode && !main->IsOpen())
+			{
+				const DWORD now = GetTickCount();
+				if (g_streamerPresses == 0 || now - g_streamerLastPress > kStreamerUnlockMs)
+					g_streamerPresses = 1;
+				else
+					++g_streamerPresses;
+
+				g_streamerLastPress = now;
+				allow = g_streamerPresses >= kStreamerUnlockPresses;
+				if (allow)
+					g_streamerPresses = 0;
+			}
+			else
+			{
+				g_streamerPresses = 0;
+			}
+
+			if (allow)
+			{
+				main->Toggle();
+				LOG("[Hotkeys] %s toggled the main window %s",
+					GetNameFromVirtualKey(g_modVals.toggleOverlayKey),
+					main->IsOpen() ? "open" : "closed");
+			}
 		}
 	}
 
-	if (Standby::IsOn())
+	if (Standby::IsOn() || g_modVals.streamerMode)
 		return;
 
 	HandleSaveStateHotkeys();
@@ -925,22 +981,25 @@ void WindowManager::Render()
 	AnnounceUpdate();
 	AnnouncePatch();
 
-	m_overlayActive = (m_container != nullptr && m_container->AnyWindowOpen()) || AddonManager::AnyOverlayOpen() ||
-		RmlHost::WantsInput();
+	const bool streamer = g_modVals.streamerMode;
+
+	m_overlayActive = (m_container != nullptr && m_container->AnyWindowOpen()) ||
+		(!streamer && (AddonManager::AnyOverlayOpen() || RmlHost::WantsInput()));
 
 	if (!m_overlayActive)
 		KeyboardCapture::ReleaseAll();
 
-	if (AddonManager::HasD3D9Renderers() && SUCCEEDED(m_device->BeginScene()))
+	if (!streamer && AddonManager::HasD3D9Renderers() && SUCCEEDED(m_device->BeginScene()))
 	{
 		AddonManager::OnD3D9Render();
 		m_device->EndScene();
 	}
 
-	RmlHost::OnRender(m_device);
+	if (!streamer)
+		RmlHost::OnRender(m_device);
 
 	const bool notifying = NotificationBar::HasPending();
-	const bool subtitling = SubtitleHud::IsShowing();
+	const bool subtitling = !streamer && SubtitleHud::IsShowing();
 	const bool toasting = Toast::IsShowing();
 
 	if (!m_overlayActive && !notifying && !subtitling && !toasting)
@@ -963,7 +1022,8 @@ void WindowManager::Render()
 
 	AddonManager::OnOverlay();
 	NotificationBar::Draw();
-	SubtitleHud::Draw();
+	if (!streamer)
+		SubtitleHud::Draw();
 	Toast::Draw();
 
 	ImGui::EndFrame();
@@ -1009,6 +1069,8 @@ void WindowManager::OnDeviceLost()
 	if (!m_initialized)
 		return;
 
+	StageCamera::SetActive(false);
+
 	RmlHost::OnDeviceLost();
 	Overlay12::InvalidateImGuiTextures();
 	ImGui_ImplDX9_InvalidateDeviceObjects();
@@ -1019,6 +1081,8 @@ void WindowManager::OnDeviceReset()
 {
 	if (!m_initialized)
 		return;
+
+	StageCamera::SetActive(false);
 
 	if (ImGui_ImplDX9_CreateDeviceObjects())
 	{

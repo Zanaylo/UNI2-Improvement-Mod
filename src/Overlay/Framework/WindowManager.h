@@ -23,6 +23,7 @@ public:
 
 	bool IsInitialized() const { return m_initialized; }
 	bool IsOverlayActive() const { return m_overlayActive; }
+	HWND GetWindow() const { return m_window; }
 	bool HasFocus() const { return m_hasFocus; }
 	bool WantsInputCapture() const;
 	bool WantsKeyboardCapture() const;

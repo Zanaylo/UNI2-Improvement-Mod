@@ -1,5 +1,6 @@
 #include "D3D9/FrameList/WorldTags.h"
 
+#include <algorithm>
 #include <cfloat>
 #include <cmath>
 #include <cstring>
@@ -13,6 +14,8 @@ constexpr WorldStep kStill = { 0.0f, 0.0f, 0.0f };
 constexpr float kMaxObjectStepSq = 1.0f;
 constexpr float kMaxViewStep = 0.5f;
 constexpr float kOrientationEpsilon = 1e-4f;
+constexpr uint32_t kHashSeed = 2166136261u;
+constexpr uint32_t kHashPrime = 16777619u;
 
 bool SameOrientation(const float* a, const float* b)
 {
@@ -60,6 +63,120 @@ bool IsFighter(const float* position, const FighterStep& fighter, bool shadow)
 
 }
 
+WorldTags::WorldTags()
+{
+	Reset();
+}
+
+void WorldTags::Clear(Tick& tick)
+{
+	tick.count = 0;
+	tick.objectCount = 0;
+	tick.hasView = false;
+	tick.viewCount = 0;
+	tick.freezeCamera = false;
+	std::fill(tick.buckets, tick.buckets + kBuckets, kNone);
+}
+
+int WorldTags::BucketOf(const float* pushed)
+{
+	uint32_t words[kMatrixFloats] = {};
+	memcpy(words, pushed, sizeof(words));
+
+	uint32_t hash = kHashSeed;
+	for (const uint32_t word : words)
+		hash = (hash ^ word ^ (word >> 16)) * kHashPrime;
+
+	return static_cast<int>((hash ^ (hash >> 16)) % kBuckets);
+}
+
+const WorldTags::Tag* WorldTags::FindPushed(const Tick& tick, const float* pushed, int bucket)
+{
+	for (int16_t index = tick.buckets[bucket]; index != kNone; index = tick.tags[index].nextInBucket)
+	{
+		if (memcmp(tick.tags[index].pushed, pushed, sizeof(Tag::pushed)) == 0)
+			return &tick.tags[index];
+	}
+
+	return nullptr;
+}
+
+bool WorldTags::IsSameObject(const Tag& a, const Tag& b)
+{
+	return a.key == b.key && a.side == b.side && a.shadow == b.shadow &&
+		memcmp(a.position, b.position, sizeof(a.position)) == 0;
+}
+
+void WorldTags::SortObjects(Tick& tick)
+{
+	for (int index = 0; index < tick.count; ++index)
+	{
+		const bool repeated = index > 0 && IsSameObject(tick.tags[index - 1], tick.tags[index]);
+		if (!repeated && std::isfinite(tick.tags[index].position[0]))
+			tick.objects[tick.objectCount++] = static_cast<int16_t>(index);
+	}
+
+	const Tag* const tags = tick.tags;
+	std::sort(tick.objects, tick.objects + tick.objectCount, [tags](int16_t a, int16_t b) {
+		if (tags[a].key != tags[b].key)
+			return tags[a].key < tags[b].key;
+
+		return tags[a].position[0] != tags[b].position[0] ? tags[a].position[0] < tags[b].position[0] : a < b;
+	});
+}
+
+const WorldTags::Tag* WorldTags::Nearest(const Tick& tick, const Tag& tag)
+{
+	const Tag* const tags = tick.tags;
+	const int16_t* const first = tick.objects;
+	const int16_t* const last = first + tick.objectCount;
+	const int16_t* const start = std::lower_bound(first, last, tag, [tags](int16_t index, const Tag& wanted) {
+		return tags[index].key != wanted.key ? tags[index].key < wanted.key : tags[index].position[0] < wanted.position[0];
+	});
+
+	const Tag* nearest = nullptr;
+	float best = FLT_MAX;
+	const auto canImprove = [&](const Tag& candidate) {
+		const float across = candidate.position[0] - tag.position[0];
+		return candidate.key == tag.key && across * across < best;
+	};
+	const auto consider = [&](const Tag& candidate) {
+		const float distance = DistanceSquared(candidate.position, tag.position);
+		if (distance >= best)
+			return;
+
+		best = distance;
+		nearest = &candidate;
+	};
+
+	for (const int16_t* right = start; right != last && canImprove(tags[*right]); ++right)
+		consider(tags[*right]);
+
+	for (const int16_t* left = start; left != first && canImprove(tags[left[-1]]); --left)
+		consider(tags[left[-1]]);
+
+	return best <= kMaxObjectStepSq ? nearest : nullptr;
+}
+
+WorldStep WorldTags::StepOf(const Tag& tag, const Tick& previous, const TickMotion& motion)
+{
+	const bool sided = tag.side >= 0 && tag.side < kSides;
+	if (sided && motion.freezeSide[tag.side])
+		return kStill;
+
+	if (sided && IsFighter(tag.position, motion.fighters[tag.side], tag.shadow))
+	{
+		const FighterStep& fighter = motion.fighters[tag.side];
+		return { fighter.stepX, tag.shadow ? 0.0f : fighter.stepY, 0.0f };
+	}
+
+	if (motion.freezeAll)
+		return kStill;
+
+	const Tag* const nearest = Nearest(previous, tag);
+	return nearest != nullptr ? Difference(tag.position, nearest->position) : kStill;
+}
+
 void WorldTags::Add(const float* pushed, const float* objectWorld, uint64_t key, int side, bool shadow)
 {
 	Tick& open = Open();
@@ -76,6 +193,14 @@ void WorldTags::Add(const float* pushed, const float* objectWorld, uint64_t key,
 	tag.side = side;
 	tag.shadow = shadow;
 	tag.step = kStill;
+	tag.nextInBucket = kNone;
+
+	const int bucket = BucketOf(pushed);
+	if (FindPushed(open, pushed, bucket) != nullptr)
+		return;
+
+	tag.nextInBucket = open.buckets[bucket];
+	open.buckets[bucket] = static_cast<int16_t>(open.count - 1);
 }
 
 void WorldTags::NoteView(const float* view)
@@ -107,66 +232,28 @@ void WorldTags::Close(const TickMotion& motion)
 	const Tick& previous = Closed();
 	closed.freezeCamera = motion.freezeCamera;
 	m_open = (m_open + 1) % kTicks;
-	Open().count = 0;
-	Open().hasView = false;
-	Open().viewCount = 0;
-	Open().freezeCamera = false;
+	Clear(Open());
 
 	for (int index = 0; index < closed.count; ++index)
 	{
 		Tag& tag = closed.tags[index];
-		const bool sided = tag.side >= 0 && tag.side < kSides;
-		if (sided && IsFighter(tag.position, motion.fighters[tag.side], tag.shadow))
-		{
-			if (motion.freezeSide[tag.side])
-			{
-				tag.step = kStill;
-				continue;
-			}
-
-			const FighterStep& fighter = motion.fighters[tag.side];
-			tag.step = { fighter.stepX, tag.shadow ? 0.0f : fighter.stepY, 0.0f };
-			continue;
-		}
-
-		if (motion.freezeAll || (sided && motion.freezeSide[tag.side]))
-		{
-			tag.step = kStill;
-			continue;
-		}
-
-		const Tag* nearest = nullptr;
-		float best = FLT_MAX;
-		for (int before = 0; before < previous.count; ++before)
-		{
-			const Tag& candidate = previous.tags[before];
-			const float distance = candidate.key == tag.key ? DistanceSquared(candidate.position, tag.position) : FLT_MAX;
-			if (distance < best)
-			{
-				best = distance;
-				nearest = &candidate;
-			}
-		}
-
-		tag.step = (nearest != nullptr && best <= kMaxObjectStepSq) ? Difference(tag.position, nearest->position) : kStill;
+		const bool repeated = index > 0 && IsSameObject(closed.tags[index - 1], tag);
+		tag.step = repeated ? closed.tags[index - 1].step : StepOf(tag, previous, motion);
 	}
+
+	SortObjects(closed);
 }
 
 bool WorldTags::StepOfWorld(const float* transposed, WorldStep& step) const
 {
 	float pushed[kMatrixFloats] = {};
 	Transpose(transposed, pushed);
-	const Tick& closed = Closed();
-	for (int index = 0; index < closed.count; ++index)
-	{
-		if (memcmp(closed.tags[index].pushed, pushed, sizeof(pushed)) != 0)
-			continue;
+	const Tag* const tag = FindPushed(Closed(), pushed, BucketOf(pushed));
+	if (tag == nullptr)
+		return false;
 
-		step = closed.tags[index].step;
-		return true;
-	}
-
-	return false;
+	step = tag->step;
+	return true;
 }
 
 bool WorldTags::StepOfView(const float* transposed, WorldStep& step) const
@@ -198,12 +285,7 @@ bool WorldTags::StepOfView(const float* transposed, WorldStep& step) const
 void WorldTags::Reset()
 {
 	for (Tick& tick : m_ticks)
-	{
-		tick.count = 0;
-		tick.hasView = false;
-		tick.viewCount = 0;
-		tick.freezeCamera = false;
-	}
+		Clear(tick);
 
 	m_dropped = 0;
 }

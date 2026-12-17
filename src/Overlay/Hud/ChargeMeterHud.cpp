@@ -8,6 +8,7 @@
 #include "Game/Engine/GameState.h"
 #include "Game/Engine/OnlineState.h"
 #include "Game/Menus/TrainingMenu.h"
+#include "Training/FrameStepper.h"
 #include "Training/Meter/ChargeReader.h"
 
 #include <algorithm>
@@ -472,11 +473,14 @@ void ChargeMeterHud::Render(IDirect3DDevice9* device)
 	if (!IsVisible() || device == nullptr)
 		return;
 
-	if (OnlineState::IsOnline() || !GameState::AllowsTrainingTools() ||
-		!GameState::IsInMatch() || TrainingMenu::IsActive())
+	if (OnlineState::IsNetplay() || !GameState::AllowsTrainingTools() ||
+		!GameState::IsTrainingBattle() || !GameState::IsInMatch() || TrainingMenu::IsActive())
 	{
 		return;
 	}
+
+	if (!GameState::IsBattleTicking() && !FrameStepper::IsPaused())
+		return;
 
 	ChargeReader::PlayerState states[kPlayers] = {};
 	bool anyActive = false;

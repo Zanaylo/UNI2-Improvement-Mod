@@ -43,6 +43,11 @@ bool ToastQueue::IsEmpty() const
 	return m_toasts.empty();
 }
 
+void ToastQueue::Clear()
+{
+	m_toasts.clear();
+}
+
 float ToastQueue::AlphaAt(float age)
 {
 	const float fadingIn = age / kFadeSeconds;

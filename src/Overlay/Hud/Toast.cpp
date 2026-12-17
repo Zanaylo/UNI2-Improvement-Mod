@@ -1,5 +1,6 @@
 #include "Overlay/Hud/Toast.h"
 
+#include "Core/Config/interfaces.h"
 #include "Core/Text/Language.h"
 #include "Overlay/Widgets/UiScale.h"
 
@@ -208,7 +209,7 @@ float DrawToast(ImDrawList* draw, const ToastQueue::Shown& toast, float right, f
 
 void Toast::Show(ToastKind kind, const char* title, const char* format, ...)
 {
-	if (title == nullptr || format == nullptr)
+	if (title == nullptr || format == nullptr || g_modVals.streamerMode)
 		return;
 
 	va_list args;
@@ -224,14 +225,26 @@ void Toast::Show(ToastKind kind, const char* title, const char* format, ...)
 	g_queue.Push(kind, title, text);
 }
 
+void Toast::Clear()
+{
+	std::lock_guard<std::mutex> lock(g_queueMutex);
+	g_queue.Clear();
+}
+
 bool Toast::IsShowing()
 {
+	if (g_modVals.streamerMode)
+		return false;
+
 	std::lock_guard<std::mutex> lock(g_queueMutex);
 	return !g_queue.IsEmpty();
 }
 
 void Toast::Draw()
 {
+	if (g_modVals.streamerMode)
+		return;
+
 	std::lock_guard<std::mutex> lock(g_queueMutex);
 	g_queue.Update(ImGui::GetIO().DeltaTime);
 

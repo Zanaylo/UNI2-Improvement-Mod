@@ -163,6 +163,22 @@ bool MatchesActiveBulkPeer(uint64_t from)
 	return targetPeer != 0 && targetPeer == from;
 }
 
+bool KnownUnmoddedRoomPeer(uint64_t peer)
+{
+	if (!ModPresence::InRoom())
+		return false;
+
+	const int count = ModPresence::RoomSize();
+	for (int i = 0; i < count; ++i)
+	{
+		ModPresence::Member member = {};
+		if (ModPresence::MemberAt(i, member) && member.id == peer)
+			return !member.hasMod;
+	}
+
+	return false;
+}
+
 void ApplyCodePatches(bool enable)
 {
 	int active = 0;
@@ -756,6 +772,9 @@ void MatchConnectSpeed::OnFrame()
 		SendFastProfileTo(peer, sendSeq);
 		return;
 	}
+
+	if (KnownUnmoddedRoomPeer(peer))
+		return;
 
 	if (g_probedPeer != peer || g_probedSeq != sendSeq)
 		SendProbe(peer, sendSeq);

@@ -11,6 +11,7 @@ namespace Features
 	bool IsOn(FeatureCatalog::Id id);
 	bool IsLoaded(FeatureCatalog::Id id);
 	bool Shows(FeatureCatalog::Id id);
+	bool IsStreamerModeFrozen();
 
 	void Set(FeatureCatalog::Id id, bool on);
 	bool NeedsRestart();

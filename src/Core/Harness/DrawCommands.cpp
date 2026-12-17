@@ -44,11 +44,20 @@ std::string RunDeviceCensus(const std::vector<std::string>& words)
 std::string RunFrameList(const std::vector<std::string>& words)
 {
 	if (words.size() >= 2 && words[1] == "start")
-		return FrameListProbe::Start() ? "ok recording" : "error " + FrameListProbe::Report();
+	{
+		if (!FrameListProbe::Start())
+			return "error " + FrameListProbe::Report();
+
+		FrameListProbe::Measure();
+		return "ok recording";
+	}
 
 	if (words.size() >= 3 && words[1] == "view")
 	{
 		FrameListView::SetVisible(words[2] == "on");
+		if (FrameListView::IsVisible())
+			FrameListProbe::Measure();
+
 		return FrameListView::IsVisible() ? "ok view on" : "ok view off";
 	}
 

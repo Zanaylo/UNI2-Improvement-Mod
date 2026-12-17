@@ -5,6 +5,7 @@
 #include "Core/TextFile.h"
 #include "Core/logger.h"
 #include "Core/utils.h"
+#include "Game/Characters/AddedCharacters.h"
 #include "Game/Characters/CharaSlots.h"
 #include "Game/Characters/RosterText.h"
 #include "Game/Characters/ScriptCapacity.h"
@@ -267,6 +268,7 @@ void CharaRoster::Layer(FileIndex& into)
 
 	if (!anyDeclared && !into.Has(KeyOf(kCharaTable)))
 	{
+		AddedCharacters::Clear();
 		Remember({}, packs);
 		return;
 	}
@@ -307,7 +309,11 @@ void CharaRoster::Layer(FileIndex& into)
 		LOG("CharaRoster: %d character(s) added to the roster", static_cast<int>(added.size()));
 	}
 
-	RaiseScriptCapacity(into, HighestNumber(RosterText::DefinedNumbers(table)) + 1);
+	const std::vector<int> defined = RosterText::DefinedNumbers(table);
+	const std::vector<int> shipped = RosterText::DefinedNumbers(ArchiveText(kCharaTable.folder, kCharaTable.file));
+
+	AddedCharacters::Learn(into, shipped, defined);
+	RaiseScriptCapacity(into, HighestNumber(defined) + 1);
 }
 
 bool CharaRoster::Report(const std::string& packPath, PackCharacters& out)

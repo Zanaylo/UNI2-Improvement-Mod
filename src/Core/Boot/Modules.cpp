@@ -67,7 +67,7 @@
 #include "Game/Lobby/PersonaNameHook.h"
 #include "Game/Lobby/RoomNameCensor.h"
 #include "Game/Lobby/RoomHeaderGuard.h"
-#include "Game/Lobby/RoomStage.h"
+#include "Game/Lobby/RoomMemberRecord.h"
 #include "Game/Menus/BattleCockpit.h"
 #include "Game/Menus/CharaSelectProbe.h"
 #include "Game/Menus/ColourPicker.h"
@@ -114,6 +114,7 @@
 #include "Overlay/Hud/GrdPopupHud.h"
 #include "Overlay/Hud/HealthReadout.h"
 #include "Overlay/Hud/ProrationHud.h"
+#include "Overlay/Hud/ReloadMeterHud.h"
 #include "Overlay/Native/DisplaySettingsItems.h"
 #include "Overlay/Native/HudOpacityItems.h"
 #include "Overlay/Native/OptionTitle.h"
@@ -220,8 +221,8 @@ const NamedStep kGameHooks[] = {
 	{ "game hooks: async cg free", [] { AsyncCgFree::Install(); } },
 	{ "game hooks: chara tracker", [] { CharaTracker::Install(); } },
 	{ "game hooks: frame stepper", [] { FrameStepper::Initialize(); }, FeatureCatalog::Id_Training },
-	{ "game hooks: character draw", [] { CharacterDraw::Install(); }, FeatureCatalog::Id_Training },
-	{ "game hooks: cut-in draw", [] { CutInDraw::Install(); }, FeatureCatalog::Id_Training },
+	{ "game hooks: character draw", [] { if (!Features::IsStreamerModeFrozen()) CharacterDraw::Install(); }, FeatureCatalog::Id_Training },
+	{ "game hooks: cut-in draw", [] { if (!Features::IsStreamerModeFrozen()) CutInDraw::Install(); }, FeatureCatalog::Id_Training },
 	{ "game hooks: player control", [] { PlayerControl::Initialize(); }, FeatureCatalog::Id_Training },
 	{ "game hooks: palette memory", [] { if (g_modVals.showLegacyPalettes) PaletteMemory::Install(); }, FeatureCatalog::Id_Palettes },
 	{ "game hooks: palette owner probe", [] { PaletteOwnerProbe::Install(); }, FeatureCatalog::Id_Palettes },
@@ -232,19 +233,19 @@ const NamedStep kGameHooks[] = {
 	{ "game hooks: replay rescue", [] { ReplayRescue::Initialize(); }, FeatureCatalog::Id_Replays },
 	{ "game hooks: balance rules", [] { BalanceRules::Install(); } },
 	{ "game hooks: screen shake", [] { ScreenShake::Install(); } },
-	{ "game hooks: training menu", [] { TrainingMenuItems::Install(); } },
-	{ "game hooks: training save states", [] { if (TrainingSaveStates::Install()) SaveStateMenuItems::Install(); }, FeatureCatalog::Id_Training },
-	{ "game hooks: option menu", [] { DisplaySettingsItems::Install(); }, FeatureCatalog::Id_Graphics },
-	{ "game hooks: hud opacity", [] { if (HudOpacity::Install()) HudOpacityItems::Install(); } },
-	{ "game hooks: input history", [] { InputHistoryView::Install(); } },
-	{ "game hooks: training hud", [] { ProrationHud::Install(); }, FeatureCatalog::Id_Training },
+	{ "game hooks: training menu", [] { if (!Features::IsStreamerModeFrozen()) TrainingMenuItems::Install(); } },
+	{ "game hooks: training save states", [] { if (!Features::IsStreamerModeFrozen() && TrainingSaveStates::Install()) SaveStateMenuItems::Install(); }, FeatureCatalog::Id_Training },
+	{ "game hooks: option menu", [] { if (!Features::IsStreamerModeFrozen()) DisplaySettingsItems::Install(); }, FeatureCatalog::Id_Graphics },
+	{ "game hooks: hud opacity", [] { if (!Features::IsStreamerModeFrozen() && HudOpacity::Install()) HudOpacityItems::Install(); } },
+	{ "game hooks: input history", [] { if (!Features::IsStreamerModeFrozen()) InputHistoryView::Install(); } },
+	{ "game hooks: training hud", [] { if (!Features::IsStreamerModeFrozen()) ProrationHud::Install(); }, FeatureCatalog::Id_Training },
 	{ "game hooks: name censor", [] { NameCensor::Install(); }, FeatureCatalog::Id_Privacy },
 	{ "game hooks: replay names", [] { PersonaNameHook::Install(); }, FeatureCatalog::Id_Replays },
 	{ "game hooks: room name censor", [] { RoomNameCensor::Install(); }, FeatureCatalog::Id_Privacy },
 	{ "game hooks: ir hider", [] { IrHider::Install(); }, FeatureCatalog::Id_Privacy },
 	{ "game hooks: announcer keep", [] { AnnouncerKeep::Install(); }, FeatureCatalog::Id_CharacterArt },
 	{ "game hooks: room header guard", [] { RoomHeaderGuard::Install(); } },
-	{ "game hooks: room stage", [] { RoomStage::Install(); }, FeatureCatalog::Id_Stages },
+	{ "game hooks: room member record", [] { RoomMemberRecord::Install(); } },
 	{ "game hooks: online stage", [] { OnlineStage::Install(); } },
 	{ "game hooks: colour picker", [] { ColourPicker::Install(); }, FeatureCatalog::Id_Palettes },
 	{ "game hooks: colour window", [] { ColourWindow::Install(); }, FeatureCatalog::Id_Palettes },
@@ -286,7 +287,7 @@ const Task kPresentBegin[] = {
 const Task kFrame[] = {
 	[] { NetplayTick::Update(); },
 	[] { BackgroundPriority::Update(); },
-	[] { WatchInProgressItem::OnFrame(); },
+	[] { if (!g_modVals.streamerMode && !Features::IsStreamerModeFrozen()) WatchInProgressItem::OnFrame(); },
 	[] { RoundTripSmoothing::OnFrame(); },
 	[] { RoundLog::OnFrame(); },
 	[] { GameResults::OnFrame(); },
@@ -323,11 +324,11 @@ const Task kFrame[] = {
 	[] { if (Loaded(FeatureCatalog::Id_Subtitles)) SubtitleWatch::Update(); },
 	[] { if (Loaded(FeatureCatalog::Id_Music)) BgmControl::OnFrame(); },
 	[] { TrainingSave::OnFrame(); },
-	[] { if (Loaded(FeatureCatalog::Id_Training)) TrainingSaveStates::OnFrame(); },
-	[] { TrainingMenuItems::OnFrame(); },
-	[] { if (Loaded(FeatureCatalog::Id_Graphics)) { DisplaySettingsItems::OnFrame(); } },
-	[] { HudOpacity::OnFrame(); },
-	[] { InputHistoryView::OnFrame(); },
+	[] { if (Loaded(FeatureCatalog::Id_Training) && !Features::IsStreamerModeFrozen()) TrainingSaveStates::OnFrame(); },
+	[] { if (!Features::IsStreamerModeFrozen()) TrainingMenuItems::OnFrame(); },
+	[] { if (Loaded(FeatureCatalog::Id_Graphics) && !Features::IsStreamerModeFrozen()) { DisplaySettingsItems::OnFrame(); } },
+	[] { if (!Features::IsStreamerModeFrozen()) HudOpacity::OnFrame(); },
+	[] { if (!Features::IsStreamerModeFrozen()) InputHistoryView::OnFrame(); },
 	[] { if (Loaded(FeatureCatalog::Id_VoicesAndSound)) { if (SoundPacks::ConsumeScanRequest()) SoundPacks::Scan(); } },
 	[] { if (Loaded(FeatureCatalog::Id_VoicesAndSound)) { if (SoundPacks::ConsumeChanged()) ModFiles::Rescan(); } },
 	[] { SoundVolumeBackground::OnFrame(); },
@@ -344,6 +345,7 @@ const Task kHud[] = {
 	[](IDirect3DDevice9* device) { if (Loaded(FeatureCatalog::Id_Training)) { HudOpacity::Scope scope(HudLayers::Element_Mod); GrdPopupHud::Render(device); } },
 	[](IDirect3DDevice9* device) { if (Loaded(FeatureCatalog::Id_Training)) { HudOpacity::Scope scope(HudLayers::Element_Mod); HealthReadout::Render(device); } },
 	[](IDirect3DDevice9* device) { if (Loaded(FeatureCatalog::Id_Training)) { HudOpacity::Scope scope(HudLayers::Element_Mod); ChargeMeterHud::Render(device); } },
+	[](IDirect3DDevice9* device) { if (Loaded(FeatureCatalog::Id_Training)) { HudOpacity::Scope scope(HudLayers::Element_Mod); ReloadMeterHud::Render(device); } },
 	[](IDirect3DDevice9* device) { HudOpacity::Scope scope(HudLayers::Element_Menus); TrainingMenuItems::Render(device); },
 	[](IDirect3DDevice9* device) { OptionTitle::Render(device); },
 	[](IDirect3DDevice9* device) { FrameListView::Render(device); },
@@ -392,8 +394,8 @@ const Task kTail[] = {
 	[] { if (Loaded(FeatureCatalog::Id_Graphics)) SceneUpscale::OnPresent(); },
 	[] { if (Loaded(FeatureCatalog::Id_Graphics)) StageDetail::OnPresent(); },
 	[] { InputProbe::OnFrame(); },
-	[] { StageColor::OnFrame(); },
-	[] { if (Loaded(FeatureCatalog::Id_Training)) QuickTraining::OnFrame(); },
+	[] { if (!g_modVals.streamerMode && !Features::IsStreamerModeFrozen()) StageColor::OnFrame(); },
+	[] { if (Loaded(FeatureCatalog::Id_Training) && !g_modVals.streamerMode && !Features::IsStreamerModeFrozen()) QuickTraining::OnFrame(); },
 	[] { if (Loaded(FeatureCatalog::Id_Stages)) ExtraStages::OnFrame(); },
 	[] { if (Loaded(FeatureCatalog::Id_Stages)) OnlineStage::OnFrame(); },
 	[] { if (Loaded(FeatureCatalog::Id_Graphics)) PotatoMode::OnFrame(); },
@@ -543,7 +545,7 @@ bool Modules::InstallGameHooks()
 
 void Modules::Run(Group group, IDirect3DDevice9* device)
 {
-	if (group == Group_Hud && CleanFrame::IsOn())
+	if (group == Group_Hud && (CleanFrame::IsOn() || g_modVals.streamerMode))
 		return;
 
 	if (!Loaded(kGroups[group].feature))

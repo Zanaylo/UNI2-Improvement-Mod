@@ -238,6 +238,9 @@
     <ClCompile Include="src\Game\Customize\AnnouncerKeep.cpp" />
     <ClCompile Include="src\Game\Customize\AnnouncerTicks.cpp" />
     <ClCompile Include="src\Game\Lobby\RoomStage.cpp" />
+    <ClCompile Include="src\Game\Lobby\RoomMemberRecord.cpp" />
+    <ClCompile Include="src\Game\Lobby\RoomCharacter.cpp" />
+    <ClCompile Include="src\Game\Lobby\RoomCharacterRule.cpp" />
     <ClCompile Include="src\Game\Lobby\RoomSeat.cpp" />
     <ClCompile Include="src\Network\Steam\SteamFriends.cpp" />
     <ClCompile Include="src\Network\Steam\PresenceText.cpp" />
@@ -336,6 +339,8 @@
     <ClCompile Include="src\Game\Characters\CharaCeilingSites.cpp" />
     <ClCompile Include="src\Game\Characters\CharaRoster.cpp" />
     <ClCompile Include="src\Game\Characters\CharaSlots.cpp" />
+    <ClCompile Include="src\Game\Characters\AddedCharacters.cpp" />
+    <ClCompile Include="src\Game\Characters\GameRoster.cpp" />
     <ClCompile Include="src\Game\Characters\RosterDeclarations.cpp" />
     <ClCompile Include="src\Game\Characters\RosterText.cpp" />
     <ClCompile Include="src\Game\Characters\ScriptCapacity.cpp" />
@@ -386,6 +391,7 @@
     <ClCompile Include="src\Game\Stages\BgClear.cpp" />
     <ClCompile Include="src\Game\Stages\BgMipmaps.cpp" />
     <ClCompile Include="src\Game\Stages\DxtMips.cpp" />
+    <ClCompile Include="src\Game\Stages\StageCamera.cpp" />
     <ClCompile Include="src\Game\Stages\StagePlacement.cpp" />
     <ClCompile Include="src\Game\Stages\StageSettings.cpp" />
     <ClCompile Include="src\Game\Stages\BgVertexProbe.cpp" />
@@ -481,6 +487,8 @@
     <ClCompile Include="src\Network\RoomRoster.cpp" />
     <ClCompile Include="src\Network\LobbyPaletteCodec.cpp" />
     <ClCompile Include="src\Network\LobbyPalettes.cpp" />
+    <ClCompile Include="src\Network\RoomCharacters.cpp" />
+    <ClCompile Include="src\Network\CharacterAnnouncement.cpp" />
     <ClCompile Include="src\Network\ModPresence.cpp" />
     <ClCompile Include="src\Network\PlayerCount.cpp" />
     <ClCompile Include="src\Network\RoomPing.cpp" />
@@ -584,6 +592,7 @@
     <ClCompile Include="src\Overlay\Hud\NotificationBar.cpp" />
     <ClCompile Include="src\Overlay\Widgets\UiText.cpp" />
     <ClCompile Include="src\Overlay\Widgets\BoldText.cpp" />
+    <ClCompile Include="src\Overlay\Widgets\StageCameraBinds.cpp" />
     <ClCompile Include="src\Overlay\Widgets\Cards.cpp" />
     <ClCompile Include="src\Overlay\Widgets\ModStyle.cpp" />
     <ClCompile Include="src\Overlay\Widgets\MarkdownView.cpp" />
@@ -766,8 +775,10 @@
     <ClCompile Include="src\Overlay\Hud\FrameMeterHud.cpp" />
     <ClCompile Include="src\Overlay\Hud\GrdPopupHud.cpp" />
     <ClCompile Include="src\Overlay\Hud\ChargeMeterHud.cpp" />
+    <ClCompile Include="src\Overlay\Hud\ReloadMeterHud.cpp" />
     <ClCompile Include="src\Training\Meter\GrdWatch.cpp" />
     <ClCompile Include="src\Training\Meter\ChargeMeter.cpp" />
+    <ClCompile Include="src\Training\Meter\ReloadMeter.cpp" />
     <ClCompile Include="src\Training\Meter\ChargeReader.cpp" />
     <ClCompile Include="src\D3D9\Draw\DdsTexture.cpp" />
     <ClCompile Include="src\D3D9\Draw\QuadRenderer.cpp" />
@@ -1124,6 +1135,9 @@
     <ClInclude Include="src\Game\Customize\AnnouncerKeep.h" />
     <ClInclude Include="src\Game\Customize\AnnouncerTicks.h" />
     <ClInclude Include="src\Game\Lobby\RoomStage.h" />
+    <ClInclude Include="src\Game\Lobby\RoomMemberRecord.h" />
+    <ClInclude Include="src\Game\Lobby\RoomCharacter.h" />
+    <ClInclude Include="src\Game\Lobby\RoomCharacterRule.h" />
     <ClInclude Include="src\Game\Lobby\RoomSeat.h" />
     <ClInclude Include="src\Network\Steam\SteamFriends.h" />
     <ClInclude Include="src\Network\Steam\PresenceText.h" />
@@ -1230,6 +1244,8 @@
     <ClInclude Include="src\Game\Characters\CharaCeilingPatch.h" />
     <ClInclude Include="src\Game\Characters\CharaCeilingSites.h" />
     <ClInclude Include="src\Game\Characters\CharaSlots.h" />
+    <ClInclude Include="src\Game\Characters\AddedCharacters.h" />
+    <ClInclude Include="src\Game\Characters\GameRoster.h" />
     <ClInclude Include="src\Game\Characters\RosterDeclarations.h" />
     <ClInclude Include="src\Game\Characters\RosterText.h" />
     <ClInclude Include="src\Game\Characters\ScriptCapacity.h" />
@@ -1279,6 +1295,7 @@
     <ClInclude Include="src\Game\Stages\BgClear.h" />
     <ClInclude Include="src\Game\Stages\BgMipmaps.h" />
     <ClInclude Include="src\Game\Stages\DxtMips.h" />
+    <ClInclude Include="src\Game\Stages\StageCamera.h" />
     <ClInclude Include="src\Game\Stages\StagePlacement.h" />
     <ClInclude Include="src\Game\Stages\StageSettings.h" />
     <ClInclude Include="src\Game\Stages\BgVertexProbe.h" />
@@ -1374,6 +1391,8 @@
     <ClInclude Include="src\Network\RoomRoster.h" />
     <ClInclude Include="src\Network\LobbyPaletteCodec.h" />
     <ClInclude Include="src\Network\LobbyPalettes.h" />
+    <ClInclude Include="src\Network\RoomCharacters.h" />
+    <ClInclude Include="src\Network\CharacterAnnouncement.h" />
     <ClInclude Include="src\Network\ModPresence.h" />
     <ClInclude Include="src\Network\PlayerCount.h" />
     <ClInclude Include="src\Network\RoomPing.h" />
@@ -1449,6 +1468,7 @@
     <ClInclude Include="src\Overlay\Hud\NotificationBar.h" />
     <ClInclude Include="src\Overlay\Widgets\UiText.h" />
     <ClInclude Include="src\Overlay\Widgets\BoldText.h" />
+    <ClInclude Include="src\Overlay\Widgets\StageCameraBinds.h" />
     <ClInclude Include="src\Overlay\Widgets\Cards.h" />
     <ClInclude Include="src\Overlay\Widgets\ModStyle.h" />
     <ClInclude Include="src\Overlay\Widgets\MarkdownView.h" />
@@ -1623,8 +1643,10 @@
     <ClInclude Include="src\Overlay\Hud\FrameMeterHud.h" />
     <ClInclude Include="src\Overlay\Hud\GrdPopupHud.h" />
     <ClInclude Include="src\Overlay\Hud\ChargeMeterHud.h" />
+    <ClInclude Include="src\Overlay\Hud\ReloadMeterHud.h" />
     <ClInclude Include="src\Training\Meter\GrdWatch.h" />
     <ClInclude Include="src\Training\Meter\ChargeMeter.h" />
+    <ClInclude Include="src\Training\Meter\ReloadMeter.h" />
     <ClInclude Include="src\Training\Meter\ChargeReader.h" />
     <ClInclude Include="src\D3D9\Draw\DdsTexture.h" />
     <ClInclude Include="src\D3D9\Draw\QuadRenderer.h" />

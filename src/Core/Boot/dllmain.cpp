@@ -227,9 +227,13 @@ void Stage_Netplay()
 void Stage_FileOverrides()
 {
 	CharaCeiling::Report();
-	BgCeiling::Initialize();
-	BgmCeiling::Initialize();
-	BgmPicker::Initialize();
+	if (Features::IsLoaded(FeatureCatalog::Id_Stages))
+		BgCeiling::Initialize();
+	if (Features::IsLoaded(FeatureCatalog::Id_Music))
+	{
+		BgmCeiling::Initialize();
+		BgmPicker::Initialize();
+	}
 	ModFiles::Initialize();
 
 	if (Features::IsLoaded(FeatureCatalog::Id_Stages))
@@ -237,7 +241,7 @@ void Stage_FileOverrides()
 	if (Features::IsLoaded(FeatureCatalog::Id_GamePatches))
 		GamePatches::ApplyRemembered();
 
-	if (ScreenDirector::kOnHold)
+	if (ScreenDirector::kOnHold || Features::IsStreamerModeFrozen())
 		return;
 
 	ScreenTheme::Reload();

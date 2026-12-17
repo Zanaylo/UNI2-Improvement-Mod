@@ -175,6 +175,8 @@ bool g_wasShaking = false;
 DWORD g_presentThread = 0;
 bool g_installed = false;
 bool g_recording = false;
+// Off in live play: pairing 4096 items of one key took 20 ms a tick, and each such tick stalled the online match.
+bool g_measuring = false;
 char g_status[96] = "not started";
 
 uint64_t Mix(uint64_t value)
@@ -415,11 +417,27 @@ public:
 		const uint8_t type = bytes[kTypeOffset];
 		const Kind kind = KindOf(type);
 		const bool owned = g_drawn.active;
+		if (!g_measuring && !(owned && IsWorld(kind)))
+			return layer;
+
 		const uint64_t key = owned ? KeyOf(g_drawn.identity, g_slot, layer, type)
 			: KeyOf(Pair(DrawQueue::PushCaller(), CallerAbove()), 0, layer, type);
 
 		Placed placed = {};
 		const bool projected = IsWorld(kind) && PlaceWorld(bytes, kind, placed);
+		if (projected && owned)
+			g_tags.Add(EffectMatrices::World(), g_drawn.world, key, g_drawn.side, g_drawn.shadow);
+
+		if (g_measuring)
+			MeasureItem(layer, bytes, type, kind, owned, key, placed, projected);
+
+		return layer;
+	}
+
+private:
+	static void MeasureItem(uint32_t layer, const uint8_t* bytes, uint8_t type, Kind kind, bool owned, uint64_t key,
+		Placed& placed, bool projected)
+	{
 		if (!projected && kind != FrameList::Kind_Other)
 			PlaceAsIs(bytes, kind, placed);
 
@@ -436,13 +454,9 @@ public:
 		}
 
 		g_pairing.Add(key, owned, kind, placed.anchor.x, placed.anchor.y);
-		if (projected && owned)
-			g_tags.Add(EffectMatrices::World(), g_drawn.world, key, g_drawn.side, g_drawn.shadow);
 
 		if (g_dumpTicks > 0)
 			DumpItem(layer, bytes, type, kind, placed, projected);
-
-		return layer;
 	}
 };
 
@@ -452,7 +466,9 @@ void __fastcall HookedDrawObject(void* walker, void* unused, void* object)
 {
 	const DrawnObject outer = g_drawn;
 	g_drawn = ReadObject(static_cast<const uint8_t*>(object), GameRva(reinterpret_cast<uint32_t>(_ReturnAddress())));
-	NoteView(g_drawn);
+	if (g_measuring)
+		NoteView(g_drawn);
+
 	if (g_drawn.placed)
 		g_tags.NoteView(g_drawn.view);
 	++g_objectsThisTick;
@@ -664,7 +680,7 @@ ScreenPoint PointOf(const FrameList::FighterPoint& point)
 
 void ScoreFighter(FighterTrack& track, const FrameList::FighterSample& sample)
 {
-	if (track.samples >= kSamplesToPredict)
+	if (g_measuring && track.samples >= kSamplesToPredict)
 	{
 		const ScreenPoint actual = PointOf({ sample.x, sample.y });
 		g_line.fighterLinear.AddError(FrameList::Kind_Chara, PointOf(FrameList::PredictLinear(track.before, track.now)), actual);
@@ -770,7 +786,7 @@ void SwapOutlines()
 	g_outlines[g_outlineWrite].count = 0;
 }
 
-void CloseTick()
+void CloseMeasures()
 {
 	const TickCounts counts = g_pairing.Close(&g_line.errors);
 
@@ -782,7 +798,6 @@ void CloseTick()
 	++g_line.ticks;
 	g_objectsThisTick = 0;
 	TrackCamera();
-	CloseTags(TrackFighters());
 	SwapOutlines();
 
 	if (g_line.ticks < kTicksPerLine)
@@ -791,6 +806,13 @@ void CloseTick()
 	LOG_DEBUG("[FrameList] scene %u: %s", SceneWatch::Current(), Describe(g_line).c_str());
 	Add(g_total, g_line);
 	ResetWindow(g_line);
+}
+
+void CloseTick()
+{
+	CloseTags(TrackFighters());
+	if (g_measuring)
+		CloseMeasures();
 }
 
 void LogFighterWords(int side, const void* fighter)
@@ -875,10 +897,21 @@ void FrameListProbe::Stop()
 		return;
 
 	g_recording = false;
+	g_measuring = false;
 	SetHooksEnabled(false);
 	g_outlines[0].count = 0;
 	g_outlines[1].count = 0;
 	sprintf_s(g_status, "stopped");
+}
+
+void FrameListProbe::Measure()
+{
+	if (g_measuring)
+		return;
+
+	g_pairing.Reset();
+	g_objectsThisTick = 0;
+	g_measuring = true;
 }
 
 std::string FrameListProbe::Report()
@@ -893,6 +926,7 @@ bool FrameListProbe::Dump(int ticks)
 	if (!g_recording)
 		return false;
 
+	Measure();
 	g_dumpTicks = ticks;
 	return true;
 }

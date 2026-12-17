@@ -469,37 +469,46 @@ bool Rebuild()
 
 	FileIndex built;
 
-	if (Features::IsLoaded(FeatureCatalog::Id_ModPacks))
-		ModPacks::Layer(built);
-
-	if (Features::IsLoaded(FeatureCatalog::Id_CharacterArt))
-		PortraitLayer::Layer(built);
-
-	const bool stagesOn = Features::IsLoaded(FeatureCatalog::Id_Stages);
-
-	for (const FileIndex::Map::value_type& entry : user.Entries())
+	if (!Features::IsStreamerModeFrozen())
 	{
-		if (ModFileFilter::Keeps(entry.first, stagesOn))
-			built.Add(entry.first, entry.second);
+		if (Features::IsLoaded(FeatureCatalog::Id_ModPacks))
+			ModPacks::Layer(built);
+
+		if (Features::IsLoaded(FeatureCatalog::Id_CharacterArt))
+			PortraitLayer::Layer(built);
+
+		const bool stagesOn = Features::IsLoaded(FeatureCatalog::Id_Stages);
+
+		for (const FileIndex::Map::value_type& entry : user.Entries())
+		{
+			if (ModFileFilter::Keeps(entry.first, stagesOn))
+				built.Add(entry.first, entry.second);
+		}
+
+		if (stagesOn)
+			BgListOverride::Layer(built);
+
+		if (Features::IsLoaded(FeatureCatalog::Id_ModPacks))
+		{
+			BgmOverride::Layer(built);
+			CharaRoster::Layer(built);
+		}
+
+		if (Features::IsLoaded(FeatureCatalog::Id_Music))
+			BgmPicker::Layer(built);
+		Missions::Layer(built);
+
+		InterlockedExchange(&g_userFileCount, user.Count());
+
+		if (Features::IsLoaded(FeatureCatalog::Id_Music))
+			IndexUserMusic(built);
+		if (Features::IsLoaded(FeatureCatalog::Id_VoicesAndSound))
+			IndexSoundPacks(built);
 	}
-
-	if (stagesOn)
-		BgListOverride::Layer(built);
-
-	if (Features::IsLoaded(FeatureCatalog::Id_ModPacks))
+	else
 	{
-		BgmOverride::Layer(built);
-		CharaRoster::Layer(built);
+		InterlockedExchange(&g_userFileCount, 0);
 	}
-
-	BgmPicker::Layer(built);
-	Missions::Layer(built);
-
-	InterlockedExchange(&g_userFileCount, user.Count());
-
-	IndexUserMusic(built);
-	if (Features::IsLoaded(FeatureCatalog::Id_VoicesAndSound))
-		IndexSoundPacks(built);
 
 	const bool localised = AnyLocalised(built);
 

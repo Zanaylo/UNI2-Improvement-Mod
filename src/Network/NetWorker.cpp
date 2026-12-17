@@ -8,6 +8,7 @@
 #include "Network/NetLink.h"
 #include "Network/NetLog.h"
 #include "Network/PlayerCount.h"
+#include "Network/RoomCharacters.h"
 #include "Network/RoomPing.h"
 #include "Network/Spectate/SpectateHost.h"
 #include "Network/Spectate/SpectateViewer.h"
@@ -68,6 +69,11 @@ void RoomPalettes(const NetLink::Snapshot& snapshot)
 	LobbyPalettes::Tick(snapshot);
 }
 
+void Characters(const NetLink::Snapshot& snapshot)
+{
+	RoomCharacters::Tick(snapshot);
+}
+
 void Ping(const NetLink::Snapshot& snapshot)
 {
 	RoomPing::Tick(snapshot);
@@ -100,6 +106,7 @@ constexpr NamedJob kJobs[] = {
 	{ "link measure", &Measure },
 	{ "room presence", &Presence },
 	{ "room palettes", &RoomPalettes },
+	{ "room characters", &Characters },
 	{ "room ping", &Ping },
 	{ "match kind", &Kind },
 	{ "player count", &Players },

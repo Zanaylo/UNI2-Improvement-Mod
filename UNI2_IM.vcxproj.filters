@@ -570,6 +570,15 @@
     <ClCompile Include="src\Game\Lobby\RoomStage.cpp">
       <Filter>Game\Lobby</Filter>
     </ClCompile>
+    <ClCompile Include="src\Game\Lobby\RoomMemberRecord.cpp">
+      <Filter>Game\Lobby</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Game\Lobby\RoomCharacter.cpp">
+      <Filter>Game\Lobby</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Game\Lobby\RoomCharacterRule.cpp">
+      <Filter>Game\Lobby</Filter>
+    </ClCompile>
     <ClCompile Include="src\Game\Lobby\RoomSeat.cpp">
       <Filter>Game\Lobby</Filter>
     </ClCompile>
@@ -864,6 +873,12 @@
     <ClCompile Include="src\Game\Characters\CharaSlots.cpp">
       <Filter>Game\Characters</Filter>
     </ClCompile>
+    <ClCompile Include="src\Game\Characters\AddedCharacters.cpp">
+      <Filter>Game\Characters</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Game\Characters\GameRoster.cpp">
+      <Filter>Game\Characters</Filter>
+    </ClCompile>
     <ClCompile Include="src\Game\Characters\RosterDeclarations.cpp">
       <Filter>Game\Characters</Filter>
     </ClCompile>
@@ -1012,6 +1027,9 @@
       <Filter>Game\Stages</Filter>
     </ClCompile>
     <ClCompile Include="src\Game\Stages\DxtMips.cpp">
+      <Filter>Game\Stages</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Game\Stages\StageCamera.cpp">
       <Filter>Game\Stages</Filter>
     </ClCompile>
     <ClCompile Include="src\Game\Stages\StagePlacement.cpp">
@@ -1297,6 +1315,12 @@
       <Filter>Network</Filter>
     </ClCompile>
     <ClCompile Include="src\Network\LobbyPalettes.cpp">
+      <Filter>Network</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Network\RoomCharacters.cpp">
+      <Filter>Network</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Network\CharacterAnnouncement.cpp">
       <Filter>Network</Filter>
     </ClCompile>
     <ClCompile Include="src\Network\ModPresence.cpp">
@@ -1606,6 +1630,9 @@
       <Filter>Overlay\Widgets</Filter>
     </ClCompile>
     <ClCompile Include="src\Overlay\Widgets\BoldText.cpp">
+      <Filter>Overlay\Widgets</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Overlay\Widgets\StageCameraBinds.cpp">
       <Filter>Overlay\Widgets</Filter>
     </ClCompile>
     <ClCompile Include="src\Overlay\Widgets\Cards.cpp">
@@ -2142,10 +2169,16 @@
     <ClCompile Include="src\Overlay\Hud\ChargeMeterHud.cpp">
       <Filter>Overlay\Hud</Filter>
     </ClCompile>
+    <ClCompile Include="src\Overlay\Hud\ReloadMeterHud.cpp">
+      <Filter>Overlay\Hud</Filter>
+    </ClCompile>
     <ClCompile Include="src\Training\Meter\GrdWatch.cpp">
       <Filter>Training\Meter</Filter>
     </ClCompile>
     <ClCompile Include="src\Training\Meter\ChargeMeter.cpp">
+      <Filter>Training\Meter</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Training\Meter\ReloadMeter.cpp">
       <Filter>Training\Meter</Filter>
     </ClCompile>
     <ClCompile Include="src\Training\Meter\ChargeReader.cpp">
@@ -3311,6 +3344,15 @@
     <ClInclude Include="src\Game\Lobby\RoomStage.h">
       <Filter>Game\Lobby</Filter>
     </ClInclude>
+    <ClInclude Include="src\Game\Lobby\RoomMemberRecord.h">
+      <Filter>Game\Lobby</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Game\Lobby\RoomCharacter.h">
+      <Filter>Game\Lobby</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Game\Lobby\RoomCharacterRule.h">
+      <Filter>Game\Lobby</Filter>
+    </ClInclude>
     <ClInclude Include="src\Game\Lobby\RoomSeat.h">
       <Filter>Game\Lobby</Filter>
     </ClInclude>
@@ -3629,6 +3671,12 @@
     <ClInclude Include="src\Game\Characters\CharaSlots.h">
       <Filter>Game\Characters</Filter>
     </ClInclude>
+    <ClInclude Include="src\Game\Characters\AddedCharacters.h">
+      <Filter>Game\Characters</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Game\Characters\GameRoster.h">
+      <Filter>Game\Characters</Filter>
+    </ClInclude>
     <ClInclude Include="src\Game\Characters\RosterDeclarations.h">
       <Filter>Game\Characters</Filter>
     </ClInclude>
@@ -3774,6 +3822,9 @@
       <Filter>Game\Stages</Filter>
     </ClInclude>
     <ClInclude Include="src\Game\Stages\DxtMips.h">
+      <Filter>Game\Stages</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Game\Stages\StageCamera.h">
       <Filter>Game\Stages</Filter>
     </ClInclude>
     <ClInclude Include="src\Game\Stages\StagePlacement.h">
@@ -4061,6 +4112,12 @@
     <ClInclude Include="src\Network\LobbyPalettes.h">
       <Filter>Network</Filter>
     </ClInclude>
+    <ClInclude Include="src\Network\RoomCharacters.h">
+      <Filter>Network</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Network\CharacterAnnouncement.h">
+      <Filter>Network</Filter>
+    </ClInclude>
     <ClInclude Include="src\Network\ModPresence.h">
       <Filter>Network</Filter>
     </ClInclude>
@@ -4284,6 +4341,9 @@
       <Filter>Overlay\Widgets</Filter>
     </ClInclude>
     <ClInclude Include="src\Overlay\Widgets\BoldText.h">
+      <Filter>Overlay\Widgets</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Overlay\Widgets\StageCameraBinds.h">
       <Filter>Overlay\Widgets</Filter>
     </ClInclude>
     <ClInclude Include="src\Overlay\Widgets\Cards.h">
@@ -4808,10 +4868,16 @@
     <ClInclude Include="src\Overlay\Hud\ChargeMeterHud.h">
       <Filter>Overlay\Hud</Filter>
     </ClInclude>
+    <ClInclude Include="src\Overlay\Hud\ReloadMeterHud.h">
+      <Filter>Overlay\Hud</Filter>
+    </ClInclude>
     <ClInclude Include="src\Training\Meter\GrdWatch.h">
       <Filter>Training\Meter</Filter>
     </ClInclude>
     <ClInclude Include="src\Training\Meter\ChargeMeter.h">
+      <Filter>Training\Meter</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Training\Meter\ReloadMeter.h">
       <Filter>Training\Meter</Filter>
     </ClInclude>
     <ClInclude Include="src\Training\Meter\ChargeReader.h">

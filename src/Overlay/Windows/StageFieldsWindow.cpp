@@ -6,6 +6,7 @@
 #include "Game/Stages/StageLibrary.h"
 #include "Game/Stages/StagePlacement.h"
 #include "Game/Stages/StageSettings.h"
+#include "Overlay/Widgets/StageCameraBinds.h"
 #include "Overlay/Widgets/UiScale.h"
 #include "Overlay/Widgets/UiText.h"
 #include "Core/Text/Language.h"
@@ -358,6 +359,9 @@ void StageFieldsWindow::DrawCamera()
 
 	if (changed)
 		StagePlacement::Set(m_slot, place);
+
+	ImGui::Spacing();
+	StageCameraBinds::Draw();
 }
 
 void StageFieldsWindow::DrawField(int index)

@@ -25,7 +25,9 @@
 #include "Overlay/Hud/GrdPopupHud.h"
 #include "Overlay/Hud/HealthReadout.h"
 #include "Overlay/Hud/ProrationHud.h"
+#include "Overlay/Hud/ReloadMeterHud.h"
 #include "Overlay/Widgets/ComboNav.h"
+#include "Training/Meter/ReloadMeter.h"
 #include "Overlay/Windows/HitboxOverlay.h"
 #include "Palette/ColourSlots.h"
 #include "Palette/PaletteLibrary.h"
@@ -228,6 +230,26 @@ void DrawChargeMeterToggle()
 	}
 }
 
+void DrawReloadMeterToggle()
+{
+	if (!Shows(TrainingItems::Item_ReloadMeter))
+		return;
+
+	bool visible = ReloadMeterHud::IsVisible();
+	if (ImGui::Checkbox(TrLabel("Eltnum reload meter"), &visible))
+		ReloadMeterHud::SetVisible(visible);
+
+	if (ImGui::IsItemHovered())
+	{
+		ImGui::SetTooltip(Tr("Shows Eltnum's active reload timing (18-24F), early/late frames, hit rate "
+			"and average frame. Training mode only."));
+	}
+
+	ImGui::SameLine();
+	if (ImGui::SmallButton(TrLabel("Reset##reloadstats")))
+		ReloadMeter::Reset();
+}
+
 void DrawHideHudToggle()
 {
 	if (!Shows(TrainingItems::Item_HideHud))
@@ -356,6 +378,7 @@ void DrawHitboxControls()
 	DrawHealthToggle();
 	DrawProrationToggle();
 	DrawChargeMeterToggle();
+	DrawReloadMeterToggle();
 	DrawHideHudToggle();
 	DrawHideCharactersToggle();
 	DrawHideEffectsToggle();

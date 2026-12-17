@@ -19,6 +19,7 @@
 #include "Training/Dummy/DummyRecorder.h"
 #include "Training/Meter/FrameMeter.h"
 #include "Training/Meter/GrdWatch.h"
+#include "Training/Meter/ReloadMeter.h"
 #include "Training/Meter/StateRecorder.h"
 #include "Training/Dummy/PlayerControl.h"
 #include "Training/Combo/ComboRunner.h"
@@ -84,6 +85,7 @@ void SampleObservers()
 		Profiler::Scope scope(Profiler::Section_TickMeter);
 		FrameMeter::SampleFromGameThread();
 		GrdWatch::SampleFromGameThread();
+		ReloadMeter::SampleFromGameThread();
 	}
 
 	Profiler::Scope scope(Profiler::Section_TickRecorder);

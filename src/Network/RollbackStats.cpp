@@ -91,6 +91,7 @@ float ElapsedSeconds(const LARGE_INTEGER& from, const LARGE_INTEGER& to)
 
 void OnNetplayStarted()
 {
+	g_latest = {};
 	g_startCount = 0;
 	g_startArmed = true;
 	g_rateAnchorResimulated = 0;

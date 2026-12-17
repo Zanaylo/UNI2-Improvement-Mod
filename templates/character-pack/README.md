@@ -85,6 +85,8 @@ character is picked, send `UNI2-IM\Logs` with the report.
   packs that each ship their own copy cannot both win. Until that is merged, reuse a game icon with
   `Icon =` when you share a pack.
 - **Online.** Both players need the same character pack, the same number and the same files.
+  In a room, the character is only used when everyone there has it. Otherwise you play as Hyde; pick
+  your character again once everyone has the pack.
 - **Old patches.** A game patch picked in the mod's patch list is read before any pack. One that
   carries its own `BtlCharaTbl.txt` (expected of every patch older than 1.40, which predates Zohar)
   hides the added characters while it is active.

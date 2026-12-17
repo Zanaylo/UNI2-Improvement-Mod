@@ -18,6 +18,7 @@ namespace FrameListProbe
 
 	bool Start();
 	void Stop();
+	void Measure();
 	std::string Report();
 	bool Dump(int ticks);
 

@@ -10,6 +10,7 @@
 #include "Overlay/Hud/GrdPopupHud.h"
 #include "Overlay/Hud/HealthReadout.h"
 #include "Overlay/Hud/ProrationHud.h"
+#include "Overlay/Hud/ReloadMeterHud.h"
 #include "Overlay/Windows/HitboxOverlay.h"
 #include "Training/CharacterDraw.h"
 #include "Training/CutInDraw.h"
@@ -35,6 +36,7 @@ const Toggle kToggles[] = {
 	{ TrainingItems::Item_HealthValues, [] { return HealthReadout::IsVisible(); }, [] { HealthReadout::SetVisible(false); } },
 	{ TrainingItems::Item_Proration, [] { return ProrationHud::IsVisible(); }, [] { ProrationHud::SetVisible(false); } },
 	{ TrainingItems::Item_ChargeMeter, [] { return ChargeMeterHud::IsVisible(); }, [] { ChargeMeterHud::SetVisible(false); } },
+	{ TrainingItems::Item_ReloadMeter, [] { return ReloadMeterHud::IsVisible(); }, [] { ReloadMeterHud::SetVisible(false); } },
 	{ TrainingItems::Item_HideHud, [] { return BattleCockpit::IsHidden(); }, [] { BattleCockpit::SetHidden(false); } },
 	{ TrainingItems::Item_HideCharacters,
 		[] { return CharacterDraw::IsHidden() || CharacterDraw::EffectsHidden() || CutInDraw::IsHidden() ||

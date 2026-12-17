@@ -30,6 +30,7 @@ public:
 
 	void Push(ToastKind kind, const std::string& title, const std::string& text);
 	void Update(float seconds);
+	void Clear();
 
 	int Take(Shown* out, int capacity) const;
 	bool IsEmpty() const;
