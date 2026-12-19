@@ -11,7 +11,7 @@
 
 namespace {
 
-constexpr size_t kGgpoBudgetBytes = 8 * 1024 * 1024;
+constexpr size_t kGgpoBudgetBytes = 2 * 1024 * 1024;
 constexpr const char* kNetPrefix = "Net: ";
 
 std::atomic<bool> g_enabled{ false };
@@ -41,7 +41,7 @@ void NetLog::Shutdown()
 
 bool NetLog::IsEnabled()
 {
-	return g_enabled.load(std::memory_order_relaxed);
+	return IsLoggerOpen() || IsLoggingForced();
 }
 
 void NetLog::SetEnabled(bool enabled)
@@ -51,7 +51,7 @@ void NetLog::SetEnabled(bool enabled)
 
 void NetLog::Write(const char* format, ...)
 {
-	if (!g_enabled.load(std::memory_order_relaxed) || format == nullptr)
+	if (!IsEnabled() || format == nullptr)
 		return;
 
 	va_list args;
@@ -62,11 +62,8 @@ void NetLog::Write(const char* format, ...)
 
 void NetLog::WriteV(const char* prefix, const char* format, va_list args)
 {
-	if (!g_enabled.load(std::memory_order_relaxed) || format == nullptr)
+	if (!IsEnabled() || format == nullptr)
 		return;
-
-	if (!IsLoggerOpen())
-		OpenLoggerNow();
 
 	char combined[64];
 	if (prefix != nullptr && prefix[0] != '\0')

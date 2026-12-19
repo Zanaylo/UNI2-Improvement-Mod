@@ -197,7 +197,7 @@ void ReportFlips(int seat)
 	if (flip.count == 0 || g_frame - flip.last < kFlipQuietFrames)
 		return;
 
-	LOG("palette seat: owner 0x%08x changed side %d time(s) between frame %d and %d, and is now on "
+	LOG_DEBUG("palette seat: owner 0x%08x changed side %d time(s) between frame %d and %d, and is now on "
 		"side %d", static_cast<unsigned>(g_seats[seat].owner), flip.count, flip.first, flip.last,
 		g_seats[seat].side);
 

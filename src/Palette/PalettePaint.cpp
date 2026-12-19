@@ -317,7 +317,7 @@ void PaintSlot(Player& entry, int slot, const uint8_t* const (&sources)[PaletteP
 		if (!CacheAlpha(entry, slot, row))
 		{
 			if (tell)
-				LOG("palette paint: texture %d row %u not read, nothing written",
+				LOG_DEBUG("palette paint: texture %d row %u not read, nothing written",
 					entry.indices[slot], row);
 
 			continue;
@@ -342,7 +342,7 @@ void PaintSlot(Player& entry, int slot, const uint8_t* const (&sources)[PaletteP
 		memcpy(entry.lastNative[slot][row], composed, PalettePaint::kBytes);
 
 		if (tell)
-			LOG("palette paint: texture %d row %u written", entry.indices[slot], row);
+			LOG_DEBUG("palette paint: texture %d row %u written", entry.indices[slot], row);
 
 		ready[count] = native[count];
 		rows[count] = row;
@@ -380,7 +380,7 @@ const uint8_t* SourceFor(const Player& entry)
 
 void LogLatch(int player, uintptr_t owner, uintptr_t was)
 {
-	LOG("palette latch: p%d takes owner 0x%08x, was 0x%08x  seat side %d  screen side %d", player,
+	LOG_DEBUG("palette latch: p%d takes owner 0x%08x, was 0x%08x  seat side %d  screen side %d", player,
 		static_cast<unsigned>(owner), static_cast<unsigned>(was), PaletteSeat::GetSideByOwner(owner),
 		PlayerSides::ScreenSideOf(player));
 }
@@ -735,7 +735,7 @@ void PalettePaint::OnFrame()
 
 		if (!same)
 		{
-			LOG("palette paint: p%d owner 0x%08x names %d texture(s) %d %d %d %d, was %d", player,
+			LOG_DEBUG("palette paint: p%d owner 0x%08x names %d texture(s) %d %d %d %d, was %d", player,
 				static_cast<unsigned>(entry.owner), count,
 				count > 0 ? found[0] : -1, count > 1 ? found[1] : -1,
 				count > 2 ? found[2] : -1, count > 3 ? found[3] : -1, entry.index);

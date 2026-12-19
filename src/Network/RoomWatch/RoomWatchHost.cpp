@@ -121,6 +121,11 @@ bool IsRoomMatch()
 	return ReadGameInt(GameOffsets::kMatchKind) == GameOffsets::kMatchKindPlayer;
 }
 
+bool IsMatchOverScene()
+{
+	return ReadGameInt(GameOffsets::kSceneId) == static_cast<int>(GameOffsets::kSceneWinDemo);
+}
+
 bool MayHost(const NetLink::Snapshot& link)
 {
 	return g_modVals.joinInProgress && IsRoomMatch() && IsPlaying(link) && IsFirstInRoomOrder();
@@ -282,6 +287,15 @@ void OnJoin(uint64_t from, const NetLink::Snapshot& link)
 		return;
 	}
 
+	if (IsMatchOverScene())
+	{
+		const RoomWatchWire::Message leave = RoomWatchWire::Make(RoomWatchWire::Type_Leave, 0);
+		Send(from, &leave, sizeof(leave), kMessageTtlMs, "room watch leave");
+		NetLog::Write("room watch host: rejected join from %llu (match already on victory screen)",
+			static_cast<unsigned long long>(from));
+		return;
+	}
+
 	const uint64_t self = SteamInterfaces::GetLocalSteamId();
 
 	if (from == 0 || from == self || from == NetLink::Peer() || !IsInCurrentLobby(from))
@@ -339,6 +353,13 @@ void OnReady(uint64_t from, const NetLink::Snapshot& link)
 
 	if (watcher == nullptr || watcher->added || !MayHost(link))
 		return;
+
+	if (IsMatchOverScene())
+	{
+		const RoomWatchWire::Message leave = RoomWatchWire::Make(RoomWatchWire::Type_Leave, 0);
+		Send(from, &leave, sizeof(leave), kMessageTtlMs, "room watch leave");
+		return;
+	}
 
 	if (link.backend == NetLink::Backend_Custom)
 	{
@@ -571,7 +592,11 @@ void RoomWatchHost::Update()
 	}
 
 	Stream(link, now);
-	Announce(now);
+
+	if (IsMatchOverScene())
+		Withdraw(RoomWatchWire::Make(RoomWatchWire::Type_Leave, 0));
+	else
+		Announce(now);
 }
 
 void RoomWatchHost::Receive(uint8_t type, const uint8_t* data, int size, uint64_t from)

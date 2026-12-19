@@ -939,11 +939,11 @@ void LogKept(const std::vector<FrameReplay::KeptTarget>& kept)
 		return;
 
 	g_live.keptTargets = static_cast<int>(kept.size());
-	LOG("[FrameReplay] %d targets keep content from one tick to the next; predicted runs save and restore them", g_live.keptTargets);
+	LOG_DEBUG("[FrameReplay] %d targets keep content from one tick to the next; predicted runs save and restore them", g_live.keptTargets);
 	for (const FrameReplay::KeptTarget& target : kept)
 	{
 		const D3D12_RESOURCE_DESC desc = target.target->GetDesc();
-		LOG("[FrameReplay]   %llux%u format %d samples %u", desc.Width, desc.Height, static_cast<int>(desc.Format), desc.SampleDesc.Count);
+		LOG_DEBUG("[FrameReplay]   %llux%u format %d samples %u", desc.Width, desc.Height, static_cast<int>(desc.Format), desc.SampleDesc.Count);
 	}
 }
 

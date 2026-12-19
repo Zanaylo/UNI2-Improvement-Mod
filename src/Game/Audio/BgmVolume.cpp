@@ -145,7 +145,7 @@ void __fastcall HookedSetVolume(int base, int track)
 
 	const bool forced = CurrentWanted(wanted, slot, id);
 
-	LOG("BgmVolume: base %d track %d, slot %d id %d, ours %d/%d, %s %d", base, track, slot, id,
+	LOG_DEBUG("BgmVolume: base %d track %d, slot %d id %d, ours %d/%d, %s %d", base, track, slot, id,
 		g_currentSlot, g_currentId, forced ? "forcing" : "passing through", forced ? wanted : track);
 
 	if (!forced)
@@ -183,7 +183,7 @@ int __fastcall HookedStreamVolume(void* stream, void* unused, int scalar)
 	{
 		g_reportedScalar = scalar;
 
-		LOG("BgmVolume: a scene set the BGM straight to %d, slot %d id %d, holding it to %d", scalar,
+		LOG_DEBUG("BgmVolume: a scene set the BGM straight to %d, slot %d id %d, holding it to %d", scalar,
 			slot, id, scaled);
 	}
 

@@ -80,7 +80,7 @@ bool NetplayTick::Initialize()
 	if (g_initialized)
 		return true;
 
-	NetLog::SetEnabled(g_modVals.netLog);
+	NetLog::SetEnabled(IsLoggerOpen());
 	NetLog::Initialize();
 	WriteHeader();
 
@@ -94,14 +94,14 @@ bool NetplayTick::Initialize()
 	ModHandshake::Initialize();
 	Spectate::Initialize();
 	RoomWatch::Initialize();
-	GgpoLogCapture::SetEnabled(g_modVals.netLogGgpo);
+	GgpoLogCapture::SetEnabled(false);
 
 	PublishPick(true);
 	NetWorker::Start();
 
 	g_initialized = true;
-	LOG("NetplayTick: network layer up, Steam work on a separate thread, network log %s",
-		g_modVals.netLog ? "on" : "off");
+	LOG("NetplayTick: network layer up, Steam work on a separate thread, session log %s",
+		NetLog::IsEnabled() ? "on" : "off");
 	return true;
 }
 

@@ -350,36 +350,55 @@ void Summarise(const NetLink::Snapshot& snapshot)
 
 	if (NetLink::InSession(snapshot) && g_window.frames > 0)
 	{
-		const NetLink::Endpoint& peer = snapshot.peer;
+		static DWORD s_lastSecLogTick = 0;
+		static uint32_t s_lastPeerState = 0xffffffffu;
+		static bool s_lastSync = false;
+		static uintptr_t s_lastSession = 0;
 
+		const NetLink::Endpoint& peer = snapshot.peer;
 		const int frames = snapshot.netplayFrame - g_window.startFrame;
 		const int resimulated = snapshot.savedFrames - g_window.startSaved - frames;
+		const uint32_t peerState = snapshot.hasPeer ? peer.state : 0xffffffffu;
 
-		char netplay[80] = {};
+		const bool stateChanged = snapshot.session != s_lastSession ||
+			peerState != s_lastPeerState || snapshot.synchronizing != s_lastSync;
+		const bool anomalous = g_window.slow > 0 || resimulated >= 4 || snapshot.pacePending > 0 ||
+			g_window.maxPending >= 4;
+		const bool heartbeatDue = s_lastSecLogTick == 0 || snapshot.tick - s_lastSecLogTick >= 15000;
 
-		if (frames < 0 || resimulated < 0)
-			strncpy_s(netplay, "netplay counters reset", _TRUNCATE);
-		else
-			_snprintf_s(netplay, _TRUNCATE, "netplay +%d resim +%d pace %d/%d", frames, resimulated,
-				snapshot.pacePending, snapshot.paceLevel);
+		if (stateChanged || anomalous || heartbeatDue)
+		{
+			s_lastSecLogTick = snapshot.tick;
+			s_lastPeerState = peerState;
+			s_lastSync = snapshot.synchronizing;
+			s_lastSession = snapshot.session;
 
-		char ping[16] = {};
-		char kbps[16] = {};
-		char local[16] = {};
-		char remote[16] = {};
+			char netplay[80] = {};
 
-		NetLog::Write("sec frames %d, interval avg %.1f max %.1f ms, %d over 20 | mod avg %.2f max %.2f ms | "
-			"%s | %s ping %s kbps %s behind %s/%s pend %d max %d%s",
-			g_window.frames, Milliseconds(g_window.intervalSum) / g_window.frames, Milliseconds(g_window.intervalMax),
-			g_window.slow, Milliseconds(g_window.modSum) / g_window.frames, Milliseconds(g_window.modMax),
-			netplay, snapshot.hasPeer ? NetLink::StateName(peer.state) : "no peer",
-			Plausible(peer.ping, 0, kPingMax, ping, sizeof(ping)),
-			Plausible(peer.kbps, 0, kKbpsMax, kbps, sizeof(kbps)),
-			Plausible(peer.localBehind, -kBehindMax, kBehindMax, local, sizeof(local)),
-			Plausible(peer.remoteBehind, -kBehindMax, kBehindMax, remote, sizeof(remote)),
-			peer.pending, g_window.maxPending, snapshot.synchronizing ? " syncing" : "");
+			if (frames < 0 || resimulated < 0)
+				strncpy_s(netplay, "netplay counters reset", _TRUNCATE);
+			else
+				_snprintf_s(netplay, _TRUNCATE, "netplay +%d resim +%d pace %d/%d", frames, resimulated,
+					snapshot.pacePending, snapshot.paceLevel);
+
+			char ping[16] = {};
+			char kbps[16] = {};
+			char local[16] = {};
+			char remote[16] = {};
+
+			NetLog::Write("sec frames %d, interval avg %.1f max %.1f ms, %d over 20 | mod avg %.2f max %.2f ms | "
+				"%s | %s ping %s kbps %s behind %s/%s pend %d max %d%s",
+				g_window.frames, Milliseconds(g_window.intervalSum) / g_window.frames, Milliseconds(g_window.intervalMax),
+				g_window.slow, Milliseconds(g_window.modSum) / g_window.frames, Milliseconds(g_window.modMax),
+				netplay, snapshot.hasPeer ? NetLink::StateName(peer.state) : "no peer",
+				Plausible(peer.ping, 0, kPingMax, ping, sizeof(ping)),
+				Plausible(peer.kbps, 0, kKbpsMax, kbps, sizeof(kbps)),
+				Plausible(peer.localBehind, -kBehindMax, kBehindMax, local, sizeof(local)),
+				Plausible(peer.remoteBehind, -kBehindMax, kBehindMax, remote, sizeof(remote)),
+				peer.pending, g_window.maxPending, snapshot.synchronizing ? " syncing" : "");
+		}
 	}
-	else if (g_window.frames > 0 && (g_window.slow > 0 || Milliseconds(g_window.modMax) * 1000.0 > kHeavyModMicros))
+	else if (g_window.frames > 0 && g_window.slow > 0)
 	{
 		NetLog::Write("perf frames %d, interval avg %.1f max %.1f ms, %d over 20 | mod avg %.2f max %.2f ms",
 			g_window.frames, Milliseconds(g_window.intervalSum) / g_window.frames, Milliseconds(g_window.intervalMax),

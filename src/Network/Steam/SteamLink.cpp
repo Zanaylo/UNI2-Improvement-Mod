@@ -230,6 +230,41 @@ void SteamLink::Measure(uint64_t peer)
 	if (peer == 0)
 		return;
 
+	static uint64_t s_lastPeer = 0;
+	static bool s_lastActive = false;
+	static bool s_lastRelay = false;
+	static int s_lastError = -1;
+	static int s_lastMessagesState = -1;
+	static int s_lastPing = -1;
+	static int s_lastAvailability = -999;
+	static DWORD s_lastLogTick = 0;
+
+	const DWORD now = GetTickCount();
+	const int pingDiff = sample.ping > s_lastPing ? (sample.ping - s_lastPing) : (s_lastPing - sample.ping);
+	const bool poorQuality = sample.messagesRead &&
+		((sample.qualityLocal >= 0.0f && sample.qualityLocal < 0.95f) ||
+		(sample.qualityRemote >= 0.0f && sample.qualityRemote < 0.95f));
+	const bool changed = peer != s_lastPeer ||
+		sample.connectionActive != s_lastActive ||
+		sample.usingRelay != s_lastRelay ||
+		sample.sessionError != s_lastError ||
+		sample.messagesState != s_lastMessagesState ||
+		sample.relayAvailability != s_lastAvailability ||
+		(sample.ping > 0 && s_lastPing > 0 && pingDiff >= 15) ||
+		poorQuality;
+
+	if (!changed && s_lastLogTick != 0 && now - s_lastLogTick < 30000)
+		return;
+
+	s_lastPeer = peer;
+	s_lastActive = sample.connectionActive;
+	s_lastRelay = sample.usingRelay;
+	s_lastError = sample.sessionError;
+	s_lastMessagesState = sample.messagesState;
+	s_lastPing = sample.ping;
+	s_lastAvailability = sample.relayAvailability;
+	s_lastLogTick = now;
+
 	NetLog::Write("steam %llu p2p %s%s, relay %d, queued %d B %d pkt, error %d | messages state %d ping %d "
 		"quality %.2f/%.2f out %.0f in %.0f pkt/s pending %d/%d | relay network %s",
 		static_cast<unsigned long long>(peer), sample.p2pRead ? (sample.connectionActive ? "active" : "inactive") : "unread",

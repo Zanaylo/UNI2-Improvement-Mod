@@ -421,7 +421,7 @@ void Remember(IDirect3DTexture9* texture, bool volatilePool)
 
 	g_seen[slot] = texture;
 
-	LOG("palette texture: 0x%p bound (slot %d of %d, %s)", texture, slot, g_seenCount,
+	LOG_DEBUG("palette texture: 0x%p bound (slot %d of %d, %s)", texture, slot, g_seenCount,
 		volatilePool ? "lost on a device reset" : "survives a device reset");
 }
 
@@ -678,7 +678,7 @@ void RefreshOwners()
 		PaletteTrace::Note("guess gives texture %d to P%d, the %s bound of the match%s", i,
 			player + 1, wasFirst ? "first" : "second", g_swapSides ? ", sides swapped" : "");
 
-		LOG("palette texture: 0x%p is P%d's, the %s of the match's%s", g_seen[i], player + 1,
+		LOG_DEBUG("palette texture: 0x%p is P%d's, the %s of the match's%s", g_seen[i], player + 1,
 			wasFirst ? "first" : "second", g_swapSides ? " (sides swapped)" : "");
 	}
 }
@@ -1076,7 +1076,7 @@ void RemoveAt(int index, const char* why)
 	PaletteTrace::Note("texture %d dropped, %s (%s players 0x%x chara %d)", index, why,
 		OwnerKindName(g_ownerOf[index].kind), g_ownerOf[index].players, g_ownerOf[index].chara);
 
-	LOG("palette texture: 0x%p %s (%s players 0x%x chara %d)", g_seen[index], why,
+	LOG_DEBUG("palette texture: 0x%p %s (%s players 0x%x chara %d)", g_seen[index], why,
 		OwnerKindName(g_ownerOf[index].kind), g_ownerOf[index].players, g_ownerOf[index].chara);
 
 	PaletteTexture::RestoreAll(index);
@@ -1195,7 +1195,7 @@ void PaletteTexture::AssignOwner(int index, TextureOwner owner, Claim claim)
 		OwnerKindName(owner.kind), owner.players, owner.chara,
 		claim == Claim::Hand ? "by hand" : (claim == Claim::Strong ? "strongly" : "by the guess"));
 
-	LOG("palette texture: 0x%p is %s players 0x%x chara %d%s", g_seen[index],
+	LOG_DEBUG("palette texture: 0x%p is %s players 0x%x chara %d%s", g_seen[index],
 		OwnerKindName(owner.kind), owner.players, owner.chara, byHand ? " (by hand)" : "");
 }
 

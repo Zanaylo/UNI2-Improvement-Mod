@@ -285,7 +285,7 @@ void SoundVolumeBackground::OnFrame()
 
 	sprintf_s(g_status, "last burst: %ld volume changes, %ld set in the background, %.1f ms left on the game",
 		calls, deferred, gameMs);
-	LOG("SoundVolumeBackground: %ld volume changes in one frame, %ld moved to the background, %.1f ms setting "
+	LOG_DEBUG("SoundVolumeBackground: %ld volume changes in one frame, %ld moved to the background, %.1f ms setting "
 		"and %.1f ms handing over on the game thread; %ld applied in the background so far in %.0f ms", calls,
 		deferred, gameMs, deferMs, static_cast<long>(g_applied), Profiler::ToMs(g_backgroundTicks));
 }

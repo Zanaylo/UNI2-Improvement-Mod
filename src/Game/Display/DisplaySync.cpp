@@ -491,11 +491,26 @@ void Report()
 	g_hasReport = true;
 	Describe(State::Locking);
 
-	LOG("DisplaySync: %d frames, %d late, %d%% within %.1f ms of the slot (worst %.2f ms), game work worst %.2f ms, "
-		"mod work mean %.2f worst %.2f ms, input bias asked %.1f given %.2f ms, screen %.3f Hz, lead %.1f ms",
-		stats.Frames(), stats.Late(), g_onTargetPercent, kOnTargetWithinMs, TicksToMs(stats.WorstAbsTicks()),
-		TicksToMs(Bias().WorstWorkTicks()), g_modWorkMs.Mean(), g_modWorkMs.Max(), g_modVals.displaySyncDelayBiasMs,
-		g_givenBiasMs, Clock().RefreshHz(), g_modVals.displaySyncLeadMs);
+	static bool s_loggedFirst = false;
+	const bool noteworthy = !s_loggedFirst || stats.Late() > 3 || g_onTargetPercent < 95;
+	s_loggedFirst = true;
+
+	if (noteworthy)
+	{
+		LOG("DisplaySync: %d frames, %d late, %d%% within %.1f ms of the slot (worst %.2f ms), game work worst %.2f ms, "
+			"mod work mean %.2f worst %.2f ms, input bias asked %.1f given %.2f ms, screen %.3f Hz, lead %.1f ms",
+			stats.Frames(), stats.Late(), g_onTargetPercent, kOnTargetWithinMs, TicksToMs(stats.WorstAbsTicks()),
+			TicksToMs(Bias().WorstWorkTicks()), g_modWorkMs.Mean(), g_modWorkMs.Max(), g_modVals.displaySyncDelayBiasMs,
+			g_givenBiasMs, Clock().RefreshHz(), g_modVals.displaySyncLeadMs);
+	}
+	else
+	{
+		LOG_DEBUG("DisplaySync: %d frames, %d late, %d%% within %.1f ms of the slot (worst %.2f ms), game work worst %.2f ms, "
+			"mod work mean %.2f worst %.2f ms, input bias asked %.1f given %.2f ms, screen %.3f Hz, lead %.1f ms",
+			stats.Frames(), stats.Late(), g_onTargetPercent, kOnTargetWithinMs, TicksToMs(stats.WorstAbsTicks()),
+			TicksToMs(Bias().WorstWorkTicks()), g_modWorkMs.Mean(), g_modWorkMs.Max(), g_modVals.displaySyncDelayBiasMs,
+			g_givenBiasMs, Clock().RefreshHz(), g_modVals.displaySyncLeadMs);
+	}
 
 	Stats().Clear();
 	g_modWorkMs.Clear();

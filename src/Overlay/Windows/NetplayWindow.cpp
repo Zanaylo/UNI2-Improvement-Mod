@@ -534,39 +534,21 @@ void NetplayWindow::DrawNetcodeStatus()
 void NetplayWindow::DrawNetworkLogTab()
 {
 	ImGui::TextUnformatted(Tr("Network log"));
-	UiText::Help("Adds connection info to the session log. Send it when you report a connection problem.");
+	UiText::Help("Network events are included automatically when session logging is enabled in Debug -> Log (capped at 2 MB).");
 
-	bool logging = NetLog::IsEnabled();
-
-	if (ImGui::Checkbox(TrLabel("Write network events to the log"), &logging))
+	if (NetLog::IsEnabled())
 	{
-		NetLog::SetEnabled(logging);
-		g_modVals.netLog = logging;
-		Settings::SaveInt("Netplay", "NetLog", logging ? 1 : 0);
+		UiText::Good("Session logging is on.");
+		if (NetLog::Path()[0] != 0)
+			UiText::Muted("%s", NetLog::Path());
 	}
-
-	if (NetLog::Path()[0] != 0)
-		UiText::Muted("%s", NetLog::Path());
+	else
+	{
+		UiText::Muted("Session logging is off.");
+	}
 
 	if (NetLog::Dropped() > 0)
 		UiText::Warn("%u line(s) were dropped because they came faster than the file was written.", NetLog::Dropped());
-
-	bool ggpo = GgpoLogCapture::IsEnabled();
-
-	if (ImGui::Checkbox(TrLabel("Include GGPO's lines"), &ggpo))
-	{
-		GgpoLogCapture::SetEnabled(ggpo);
-		g_modVals.netLogGgpo = GgpoLogCapture::IsEnabled();
-		Settings::SaveInt("Netplay", "CaptureGgpoLog", g_modVals.netLogGgpo ? 1 : 0);
-	}
-
-	UiText::Help("Adds GGPO's messages: syncing, lost packets, disconnects. "
-		"Only needed for detailed reports. Stops at 8 MB.");
-
-	UiText::Muted("%s", GgpoLogCapture::StatusText());
-
-	if (NetLog::IsOverBudget())
-		UiText::Warn("The session log reached 8 MB, so GGPO's lines have stopped. Other lines carry on.");
 
 	ImGui::Separator();
 	ImGui::TextUnformatted(Tr("How the mod stays out of the connection"));

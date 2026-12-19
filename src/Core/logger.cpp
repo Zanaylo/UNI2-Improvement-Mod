@@ -23,13 +23,13 @@
 
 namespace {
 
-constexpr int kMaxSessionLogs = 10;
+constexpr int kMaxSessionLogs = 5;
 
 constexpr size_t kLineBytes = 1024;
 constexpr size_t kPendingReserve = 16 * 1024;
-constexpr size_t kPendingLimit = 2 * 1024 * 1024;
+constexpr size_t kPendingLimit = 512 * 1024;
 constexpr size_t kBytesPerMegabyte = 1024 * 1024;
-constexpr size_t kFileLimit = 16 * kBytesPerMegabyte;
+constexpr size_t kFileLimit = 2 * kBytesPerMegabyte;
 constexpr size_t kHistoryEntries = 2000;
 constexpr DWORD kWriteIntervalMs = 250;
 constexpr std::chrono::milliseconds kFlushWait(200);
@@ -296,7 +296,7 @@ void OpenLoggerInternal(bool forceOpen)
 #endif
 
 	g_sessionStamp = LocalTimeStamp();
-	g_detail.store(DetailEnabledInIni(), std::memory_order_relaxed);
+	g_detail.store(false, std::memory_order_relaxed);
 
 	PruneOldFiles("UNI2_IM_*.log", kMaxSessionLogs);
 
@@ -405,6 +405,10 @@ bool IsLoggingForced()
 void SetLogging(bool enabled)
 {
 	Settings::SaveInt(kDebugSection, kLoggingKey, enabled ? 1 : 0);
+	Settings::SaveInt(kDebugSection, kDetailKey, 0);
+	Settings::SaveInt("Netplay", "NetLog", enabled ? 1 : 0);
+	Settings::SaveInt("Netplay", "CaptureGgpoLog", 0);
+	g_detail.store(false, std::memory_order_relaxed);
 
 	if (enabled)
 	{
