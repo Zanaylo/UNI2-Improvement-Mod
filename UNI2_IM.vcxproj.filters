@@ -768,6 +768,9 @@
     <ClCompile Include="src\Game\Battle\BalanceRules.cpp">
       <Filter>Game\Battle</Filter>
     </ClCompile>
+    <ClCompile Include="src\Game\Battle\Rulesets.cpp">
+      <Filter>Game\Battle</Filter>
+    </ClCompile>
     <ClCompile Include="src\Game\Battle\MatchBlock.cpp">
       <Filter>Game\Battle</Filter>
     </ClCompile>
@@ -2349,6 +2352,9 @@
     <ClCompile Include="src\Core\Boot\ProcessTuning.cpp">
       <Filter>Core\Boot</Filter>
     </ClCompile>
+    <ClCompile Include="src\Core\Boot\StagedAssets.cpp">
+      <Filter>Core\Boot</Filter>
+    </ClCompile>
     <ClCompile Include="src\Core\Boot\StandbyRule.cpp">
       <Filter>Core\Boot</Filter>
     </ClCompile>
@@ -2489,6 +2495,12 @@
     </ClCompile>
     <ClCompile Include="src\D3D9\Device\D3D9On12.cpp">
       <Filter>D3D9\Device</Filter>
+    </ClCompile>
+    <ClCompile Include="src\D3D9\Device12\DeviceLossReport.cpp">
+      <Filter>D3D9\Device12</Filter>
+    </ClCompile>
+    <ClCompile Include="src\D3D9\Device12\DeviceLossText.cpp">
+      <Filter>D3D9\Device12</Filter>
     </ClCompile>
     <ClCompile Include="src\D3D9\Device\RendererChoice.cpp">
       <Filter>D3D9\Device</Filter>
@@ -5210,6 +5222,9 @@
     <ClInclude Include="src\Core\Boot\ProcessTuning.h">
       <Filter>Core\Boot</Filter>
     </ClInclude>
+    <ClInclude Include="src\Core\Boot\StagedAssets.h">
+      <Filter>Core\Boot</Filter>
+    </ClInclude>
     <ClInclude Include="src\Core\Boot\StandbyRule.h">
       <Filter>Core\Boot</Filter>
     </ClInclude>
@@ -5410,6 +5425,12 @@
     </ClInclude>
     <ClInclude Include="src\D3D9\Device\D3D9On12.h">
       <Filter>D3D9\Device</Filter>
+    </ClInclude>
+    <ClInclude Include="src\D3D9\Device12\DeviceLossReport.h">
+      <Filter>D3D9\Device12</Filter>
+    </ClInclude>
+    <ClInclude Include="src\D3D9\Device12\DeviceLossText.h">
+      <Filter>D3D9\Device12</Filter>
     </ClInclude>
     <ClInclude Include="src\D3D9\Device\RendererChoice.h">
       <Filter>D3D9\Device</Filter>

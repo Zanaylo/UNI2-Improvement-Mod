@@ -385,7 +385,10 @@ bool ShowTick(PredictionClock& clock, bool testing)
 	g_mailbox.EndRead();
 
 	if (!submitted)
+	{
+		D3D9On12::CheckDeviceLoss("a frame's commands", E_FAIL);
 		return false;
+	}
 
 	clock.OnTickShown(Now());
 	g_shownSerial = serial;
@@ -446,8 +449,13 @@ void PresentShown()
 		NoteHidden(Visibility::Covered, result);
 	}
 
-	if (FAILED(result) && InterlockedIncrement(&g_presentFailures) == 1)
-		LOG("[Presenter] the swap chain refused a frame (0x%08lx)", static_cast<unsigned long>(result));
+	if (FAILED(result))
+	{
+		if (InterlockedIncrement(&g_presentFailures) == 1)
+			LOG("[Presenter] the swap chain refused a frame (0x%08lx)", static_cast<unsigned long>(result));
+
+		D3D9On12::CheckDeviceLoss("Present", result);
+	}
 
 	ReportPresent();
 	D3D9On12::LogDebugMessages();

@@ -298,6 +298,7 @@
     <ClCompile Include="src\Core\LegacyFolder.cpp" />
     <ClCompile Include="src\Core\FileIndex.cpp" />
     <ClCompile Include="src\Game\Battle\BalanceRules.cpp" />
+    <ClCompile Include="src\Game\Battle\Rulesets.cpp" />
     <ClCompile Include="src\Game\Battle\MatchBlock.cpp" />
     <ClCompile Include="src\Game\Battle\ScreenShake.cpp" />
     <ClCompile Include="src\Game\Menus\MenuInput.cpp" />
@@ -829,6 +830,7 @@
     <ClCompile Include="src\Core\StateTimer.cpp" />
     <ClCompile Include="src\Core\SampleTotals.cpp" />
     <ClCompile Include="src\Core\Boot\ProcessTuning.cpp" />
+    <ClCompile Include="src\Core\Boot\StagedAssets.cpp" />
     <ClCompile Include="src\Core\Boot\StandbyRule.cpp" />
     <ClCompile Include="src\Core\Boot\Standby.cpp" />
     <ClCompile Include="src\Core\Boot\CompatLayerText.cpp" />
@@ -876,6 +878,8 @@
     <ClCompile Include="src\D3D9\Device\DeviceCensusTable.cpp" />
     <ClCompile Include="src\D3D9\Device\DeviceMethods.cpp" />
     <ClCompile Include="src\D3D9\Device\D3D9On12.cpp" />
+    <ClCompile Include="src\D3D9\Device12\DeviceLossReport.cpp" />
+    <ClCompile Include="src\D3D9\Device12\DeviceLossText.cpp" />
     <ClCompile Include="src\D3D9\Device\RendererChoice.cpp" />
     <ClCompile Include="src\D3D9\Device11\AddressMap.cpp" />
     <ClCompile Include="src\D3D9\Device11\CommandList.cpp" />
@@ -1751,6 +1755,7 @@
     <ClInclude Include="src\Core\SampleTotals.h" />
     <ClInclude Include="src\Core\Config\default_ini.h" />
     <ClInclude Include="src\Core\Boot\ProcessTuning.h" />
+    <ClInclude Include="src\Core\Boot\StagedAssets.h" />
     <ClInclude Include="src\Core\Boot\StandbyRule.h" />
     <ClInclude Include="src\Core\Boot\Standby.h" />
     <ClInclude Include="src\Core\Boot\CompatLayerText.h" />
@@ -1818,6 +1823,8 @@
     <ClInclude Include="src\D3D9\Device\DeviceCensusTable.h" />
     <ClInclude Include="src\D3D9\Device\DeviceMethods.h" />
     <ClInclude Include="src\D3D9\Device\D3D9On12.h" />
+    <ClInclude Include="src\D3D9\Device12\DeviceLossReport.h" />
+    <ClInclude Include="src\D3D9\Device12\DeviceLossText.h" />
     <ClInclude Include="src\D3D9\Device\RendererChoice.h" />
     <ClInclude Include="src\D3D9\Device11\AddressMap.h" />
     <ClInclude Include="src\D3D9\Device11\Child.h" />

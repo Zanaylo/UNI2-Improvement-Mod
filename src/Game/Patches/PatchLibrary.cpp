@@ -451,9 +451,8 @@ BalanceRules::Ruleset DetectLegacyRuleset(const std::string& source)
 	if (!FileExists(Combine(source, "script\\btl_LegacyCompat_Init.txt")))
 		return BalanceRules::Ruleset::Uni2;
 
-	return FolderExists(Combine(source, "data\\chr016"))
-		? BalanceRules::Ruleset::Clr
-		: BalanceRules::Ruleset::Uniel;
+	return BalanceRules::LegacyRuleset(FolderExists(Combine(source, "data\\chr016")),
+		FolderExists(Combine(source, "data\\chr018")));
 }
 
 void LoadPatch(int index)

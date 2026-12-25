@@ -88,8 +88,7 @@ int __fastcall HookedMinDamage(void* self, void* unused, int damage)
 
 void Recompute()
 {
-	const bool legacyEra = g_ruleset == BalanceRules::Ruleset::Clr ||
-		g_ruleset == BalanceRules::Ruleset::Uniel;
+	const bool legacyEra = g_ruleset != BalanceRules::Ruleset::Uni2;
 
 	for (int i = 0; i < kCount; ++i)
 	{
@@ -221,75 +220,6 @@ bool BalanceRules::IsActive(int index)
 		return false;
 
 	return g_active[index];
-}
-
-BalanceRules::Ruleset BalanceRules::ParseRuleset(const char* text)
-{
-	if (text == nullptr || text[0] == '\0')
-		return Ruleset::Uni2;
-
-	if (_stricmp(text, "clr") == 0)
-		return Ruleset::Clr;
-
-	if (_stricmp(text, "uniel") == 0)
-		return Ruleset::Uniel;
-
-	return Ruleset::Uni2;
-}
-
-const char* BalanceRules::RulesetName(Ruleset ruleset)
-{
-	switch (ruleset)
-	{
-	case Ruleset::Clr:
-		return "clr";
-	case Ruleset::Uniel:
-		return "uniel";
-	default:
-		return "uni2";
-	}
-}
-
-const char* BalanceRules::RulesetDisplayName(Ruleset ruleset)
-{
-	switch (ruleset)
-	{
-	case Ruleset::Clr:
-		return "UNI1 [cl-r]";
-	case Ruleset::Uniel:
-		return "UNIEL";
-	default:
-		return "UNI2";
-	}
-}
-
-bool BalanceRules::RulesetHasCharacter(Ruleset ruleset, int charaId)
-{
-	if (charaId < 0)
-		return false;
-
-	switch (ruleset)
-	{
-	case Ruleset::Uniel:
-		return charaId <= 15;
-	case Ruleset::Clr:
-		return charaId <= 18 || charaId == 21 || charaId == 24;
-	default:
-		return true;
-	}
-}
-
-int BalanceRules::ExpectedRosterCount(Ruleset ruleset, int installedCount)
-{
-	switch (ruleset)
-	{
-	case Ruleset::Clr:
-		return 21;
-	case Ruleset::Uniel:
-		return 16;
-	default:
-		return installedCount;
-	}
 }
 
 BalanceRules::Ruleset BalanceRules::ActiveRuleset()

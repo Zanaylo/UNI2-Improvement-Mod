@@ -28,6 +28,7 @@ namespace D3D9On12
 	bool FailedToStart();
 	void Choose(RendererChoice::Renderer renderer);
 	void LogDebugMessages();
+	void CheckDeviceLoss(const char* where, HRESULT result);
 	const char* StatusText();
 
 	ID3D12Device* Device();

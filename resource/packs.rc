@@ -1,4 +1,5 @@
 "uni1-clr-patch-data" PATCHPACK "patches\\uni1-clr-patch-data.pack"
+"uni1-st-patch-data" PATCHPACK "patches\\uni1-st-patch-data.pack"
 "uni1-uniel-patch-data" PATCHPACK "patches\\uni1-uniel-patch-data.pack"
 "uni2-patch-data-140" PATCHPACK "patches\\uni2-patch-data-140.pack"
 "uni2-patch-data-143" PATCHPACK "patches\\uni2-patch-data-143.pack"

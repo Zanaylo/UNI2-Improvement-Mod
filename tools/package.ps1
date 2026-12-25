@@ -63,7 +63,7 @@ function Build-Project {
 }
 
 $version = Get-ModVersion
-$stage = Join-Path $export "UNI2-Improvement-Mod-$version-minimal"
+$stage = Join-Path $export "UNI2-Improvement-Mod-$version-dll-only"
 $zip = "$stage.zip"
 $manifest = Join-Path $export "manifest.json"
 
@@ -109,7 +109,7 @@ $manifestJson = [ordered]@{
     updaterExe    = "UNI2IMUpdater.exe"
     variants      = @(
         [ordered]@{
-            name      = "minimal"
+            name      = "dll-only"
             assetName = Split-Path $zip -Leaf
             sha256    = $hash
         }

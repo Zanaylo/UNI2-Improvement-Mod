@@ -6,6 +6,7 @@
 #include "Core/DpiScaling.h"
 #include "Core/Harness/Harness.h"
 #include "Core/Boot/FullscreenOptimizations.h"
+#include "Core/Boot/StagedAssets.h"
 #include "Core/Boot/Standby.h"
 #include "Core/Boot/LifecycleWatchdog.h"
 #include "Core/Config/ConfigBoot.h"
@@ -166,6 +167,14 @@ void Stage_GraphicsSettings()
 	EngineQuality::Apply();
 	SceneScale::Apply();
 	ShaderPack::Refresh();
+}
+
+void Stage_StagedAssets()
+{
+	const StagedAssets::Outcome outcome = StagedAssets::Install(GetModDirectory());
+
+	if (outcome.installed > 0 || outcome.failed > 0)
+		LOG("update assets: %d installed, %d could not be replaced", outcome.installed, outcome.failed);
 }
 
 void Stage_UiAssets()
@@ -388,6 +397,7 @@ DWORD WINAPI InitThread(LPVOID)
 
 	Compat::Detect();
 
+	Modules::RunGuarded("update assets", Stage_StagedAssets);
 	Modules::RunGuarded("settings", Stage_Settings);
 	Modules::RunGuarded("save backup", [] { SaveBackup::TakeDaily(); });
 	Modules::RunGuarded("standby", [] { Standby::Decide(); });

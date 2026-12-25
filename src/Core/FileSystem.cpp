@@ -98,6 +98,32 @@ bool CopyInto(const std::string& from, const std::string& to, int& files)
 	return copied;
 }
 
+std::vector<std::string> ListNames(const std::string& folder, bool folders)
+{
+	std::vector<std::string> names;
+
+	WIN32_FIND_DATAA found = {};
+	const HANDLE search = FindFirstFileA((folder + "\\*").c_str(), &found);
+
+	if (search == INVALID_HANDLE_VALUE)
+		return names;
+
+	do
+	{
+		const bool link = (found.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT) != 0;
+
+		if (IsDots(found.cFileName) || (folders && link))
+			continue;
+
+		if (((found.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) != 0) == folders)
+			names.push_back(found.cFileName);
+	}
+	while (FindNextFileA(search, &found) != 0);
+
+	FindClose(search);
+	return names;
+}
+
 }
 
 bool ReadWholeFile(const std::string& path, std::vector<uint8_t>& out, size_t minimumSize)
@@ -149,23 +175,12 @@ bool SameFolder(const std::string& left, const std::string& right)
 
 std::vector<std::string> ListFileNames(const std::string& folder)
 {
-	std::vector<std::string> names;
+	return ListNames(folder, false);
+}
 
-	WIN32_FIND_DATAA found = {};
-	const HANDLE search = FindFirstFileA((folder + "\\*").c_str(), &found);
-
-	if (search == INVALID_HANDLE_VALUE)
-		return names;
-
-	do
-	{
-		if ((found.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) == 0)
-			names.push_back(found.cFileName);
-	}
-	while (FindNextFileA(search, &found) != 0);
-
-	FindClose(search);
-	return names;
+std::vector<std::string> ListFolderNames(const std::string& folder)
+{
+	return ListNames(folder, true);
 }
 
 bool CopyDirectoryTree(const std::string& from, const std::string& to, int& outFiles)

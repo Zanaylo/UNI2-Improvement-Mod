@@ -191,15 +191,6 @@ ReleasePackage::Variant ReleasePackage::VariantOfDescription(const std::string& 
 
 const GitHubRelease::Asset* ReleasePackage::Pick(const GitHubRelease::Release& release, Variant)
 {
-	// Core binaries are identical across full and minimal packages; prefer the minimal zip so updates skip re-downloading assets.
-	const std::string minimalWanted = std::string("UNI2-Improvement-Mod-") + release.version + kMinimalSuffix;
-
-	if (const GitHubRelease::Asset* const exact = release.FindAsset(minimalWanted.c_str()))
-		return exact;
-
-	if (const GitHubRelease::Asset* const minimal = release.FindAssetEndingWith(kMinimalSuffix))
-		return minimal;
-
 	return PickStandard(release);
 }
 

@@ -8,6 +8,7 @@
 #include "D3D9/Device/RendererChoice.h"
 #include "D3D9/Device11/Driver.h"
 #include "D3D9/Device11/Unsupported.h"
+#include "D3D9/Device12/DeviceLossReport.h"
 #include "D3D9/Device12/Direct3D12FrontEnd.h"
 
 #include <d3d12.h>
@@ -210,6 +211,8 @@ bool CreateDeviceAndQueue()
 	if (DebugLayerAsked())
 		EnableDebugLayer(d3d12);
 
+	DeviceLossReport::EnableTrace(d3d12);
+
 	HRESULT result = create(nullptr, kFeatureLevel, __uuidof(ID3D12Device), reinterpret_cast<void**>(&g_device));
 
 	if (FAILED(result))
@@ -231,7 +234,11 @@ bool CreateDeviceAndQueue()
 
 bool CreateNativeDevice()
 {
-	return RendererChoice::UsesDirect3D11(g_renderer) ? CreateDirect3D11Device() : CreateDeviceAndQueue();
+	const bool created = RendererChoice::UsesDirect3D11(g_renderer) ? CreateDirect3D11Device() : CreateDeviceAndQueue();
+	if (created)
+		DeviceLossReport::LogAdapter(g_device, g_dxgi);
+
+	return created;
 }
 
 void LogUnsupportedCall()
@@ -435,6 +442,11 @@ void D3D9On12::ReleaseSwapBuffers()
 {
 	if (RendererChoice::UsesDirect3D11(Running()))
 		Device11::ReleaseSwapBuffers(g_device);
+}
+
+void D3D9On12::CheckDeviceLoss(const char* where, HRESULT result)
+{
+	DeviceLossReport::Check(g_device, g_dxgi, where, result);
 }
 
 void D3D9On12::LogDebugMessages()
