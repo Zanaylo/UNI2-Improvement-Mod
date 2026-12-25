@@ -68,14 +68,8 @@ DXVK and the kernel already do that job better. Set `[Compat] WineSafeMode = 0` 
 or to check whether one of them is causing a problem.
 
 If nothing happens at all, look for a `UNI2-IM` folder next to `uni2.exe`. If there is no folder, the
-DLL never loaded, so the problem is the step above, not the mod. To get a log from a machine where it
-does load, create `UNI2-IM/UNI2_IM.ini` by hand with only these two lines and start the game once. The
-mod merges it into its settings files and fills in the rest:
-
-```ini
-[Debug]
-Logging = 1
-```
+DLL never loaded, so the problem is the step above, not the mod. If the folder is there, the log of that run
+is in `UNI2-IM/Logs`.
 
 ## RivaTuner, MSI Afterburner and other overlays
 
@@ -88,7 +82,7 @@ The mod no longer writes over anybody. Each hook follows the hooks already insta
 adds itself at the end, which is what the RTSS author asks other programs to do. Both overlays work
 together and load order stops mattering. This is also why the Steam overlay works cleanly now.
 
-If something still goes wrong, set `[Debug] Logging = 1` and run the game once. The log in
+If something still goes wrong, run the game once. The log in
 `UNI2-IM/Logs` names each hook and says what happened to it, and the Debug window shows the same thing
 live. Two RTSS settings fix the rest:
 

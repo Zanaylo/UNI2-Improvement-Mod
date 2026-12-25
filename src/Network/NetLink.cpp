@@ -186,6 +186,9 @@ NetLink::Snapshot Read(const NetLink::Snapshot& previous)
 	if (out.resolved)
 		out.session = ReadDword(sessionAddress);
 
+	const bool newMatch = out.session != 0 && out.session != previous.session;
+	out.match = previous.match + (newMatch ? 1 : 0);
+
 	if (out.session >= 0x10000)
 		out.backend = BackendOf(ReadDword(out.session));
 

@@ -7,6 +7,7 @@ namespace ModHandshake
 	constexpr int kDataIdBytes = 24;
 	constexpr const char* kInstalled = "installed";
 	constexpr int kNoData = -2;
+	constexpr int kDataPending = -3;
 
 	enum PeerState
 	{
@@ -29,6 +30,8 @@ namespace ModHandshake
 
 	void DescribeData(int patchIndex, char* out, int size);
 	int IndexOfData(const char* id);
+	bool IsPending(const char* id);
+	bool SamePatchName(const char* one, const char* other);
 
 	const char* GetStatusText();
 }

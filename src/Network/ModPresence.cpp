@@ -86,7 +86,12 @@ void Scan(uint64_t lobby, DWORD now)
 	g_lastScan = now;
 
 	if (g_self == 0)
-		g_self = SteamInterfaces::GetLocalSteamId();
+	{
+		const uint64_t self = SteamInterfaces::GetLocalSteamId();
+		AcquireSRWLockExclusive(&g_lock);
+		g_self = self;
+		ReleaseSRWLockExclusive(&g_lock);
+	}
 
 	const int count = SteamInterfaces::GetNumLobbyMembers(lobby);
 	const int size = count < ModPresence::kMaxMembers ? count : ModPresence::kMaxMembers;
@@ -229,6 +234,28 @@ bool ModPresence::MemberAt(int index, Member& out)
 	return valid;
 }
 
+bool ModPresence::HasMember(uint64_t id)
+{
+	if (id == 0)
+		return false;
+
+	bool found = false;
+
+	AcquireSRWLockShared(&g_lock);
+
+	for (int i = 0; i < g_roomSize; ++i)
+	{
+		if (g_members[i].id == id)
+		{
+			found = true;
+			break;
+		}
+	}
+
+	ReleaseSRWLockShared(&g_lock);
+	return found;
+}
+
 bool ModPresence::PeerHasMod(uint64_t id)
 {
 	if (id == 0)
@@ -267,33 +294,31 @@ bool ModPresence::PeerHasGekko(uint64_t id)
 	return hasGekko;
 }
 
-bool ModPresence::RoomAgrees(const char* pick)
+bool ModPresence::FindMember(uint64_t id, Member& out)
 {
-	if (pick == nullptr || pick[0] == '\0')
+	if (id == 0)
 		return false;
+
+	bool found = false;
 
 	AcquireSRWLockShared(&g_lock);
 
-	int others = 0;
-	bool agrees = g_roomSize >= 2;
-
-	for (int i = 0; i < g_roomSize && agrees; ++i)
+	for (int i = 0; i < g_roomSize && !found; ++i)
 	{
-		const Member& member = g_members[i];
+		found = g_members[i].id == id;
 
-		if (member.id == 0)
-		{
-			agrees = false;
-			break;
-		}
-
-		if (member.id == g_self)
-			continue;
-
-		++others;
-		agrees = member.hasMod && _stricmp(member.pick, pick) == 0;
+		if (found)
+			out = g_members[i];
 	}
 
 	ReleaseSRWLockShared(&g_lock);
-	return agrees && others > 0;
+	return found;
+}
+
+bool ModPresence::IsSelf(uint64_t id)
+{
+	AcquireSRWLockShared(&g_lock);
+	const bool self = id != 0 && id == g_self;
+	ReleaseSRWLockShared(&g_lock);
+	return self;
 }

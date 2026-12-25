@@ -2,6 +2,7 @@
 
 #include "Core/Config/IniStore.h"
 #include "Core/Config/Settings.h"
+#include "Core/Log/LogRetention.h"
 #include "Core/Log/LogRing.h"
 #include "Core/Log/LogText.h"
 #include "Core/ThreadRole.h"
@@ -11,7 +12,6 @@
 #include <Windows.h>
 #include <share.h>
 
-#include <algorithm>
 #include <atomic>
 #include <chrono>
 #include <cstdarg>
@@ -19,17 +19,14 @@
 #include <cstring>
 #include <mutex>
 #include <string>
-#include <vector>
 
 namespace {
-
-constexpr int kMaxSessionLogs = 5;
 
 constexpr size_t kLineBytes = 1024;
 constexpr size_t kPendingReserve = 16 * 1024;
 constexpr size_t kPendingLimit = 512 * 1024;
 constexpr size_t kBytesPerMegabyte = 1024 * 1024;
-constexpr size_t kFileLimit = 2 * kBytesPerMegabyte;
+constexpr size_t kFileLimit = 20 * kBytesPerMegabyte;
 constexpr size_t kHistoryEntries = 2000;
 constexpr DWORD kWriteIntervalMs = 250;
 constexpr std::chrono::milliseconds kFlushWait(200);
@@ -91,13 +88,7 @@ void FlushRepeats()
 }
 
 constexpr const char* kDebugSection = "Debug";
-constexpr const char* kLoggingKey = "Logging";
 constexpr const char* kDetailKey = "LogDetail";
-
-bool LoggingEnabledInIni()
-{
-	return Ini::GetInt(kDebugSection, kLoggingKey, 0, Settings::GetIniPath().c_str()) != 0;
-}
 
 bool DetailEnabledInIni()
 {
@@ -107,33 +98,6 @@ bool DetailEnabledInIni()
 bool KeptOutOfTheFile(LogLevel level)
 {
 	return level == LogLevel::Debug && !g_detail.load(std::memory_order_relaxed);
-}
-
-void PruneOldFiles(const char* pattern, int keep)
-{
-	const std::string search = GetModLogPath(pattern);
-
-	WIN32_FIND_DATAA found = {};
-	HANDLE handle = FindFirstFileA(search.c_str(), &found);
-	if (handle == INVALID_HANDLE_VALUE)
-		return;
-
-	std::vector<std::string> names;
-	do
-	{
-		if ((found.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) == 0)
-			names.push_back(found.cFileName);
-	}
-	while (FindNextFileA(handle, &found));
-
-	FindClose(handle);
-
-	if (static_cast<int>(names.size()) <= keep)
-		return;
-
-	std::sort(names.begin(), names.end());
-	for (size_t i = 0; i + keep < names.size(); ++i)
-		remove(GetModLogPath(names[i]).c_str());
 }
 
 std::string TakePending()
@@ -282,23 +246,25 @@ void Record(LogLevel level, const char* line)
 	Append("\n");
 }
 
-void OpenLoggerInternal(bool forceOpen)
+void DeleteOldLogs()
+{
+	FILETIME now = {};
+	GetSystemTimeAsFileTime(&now);
+	LogRetention::DeleteExpired(GetModLogPath(""), "UNI2_IM_*.log", now);
+}
+
+}
+
+void OpenLogger()
 {
 	std::lock_guard<std::timed_mutex> lock(g_logMutex);
 	if (g_logFile != nullptr)
 		return;
 
-#if !UNI2_IM_FORCE_LOGGING
-	if (!forceOpen && !LoggingEnabledInIni())
-		return;
-#else
-	(void)forceOpen;
-#endif
-
 	g_sessionStamp = LocalTimeStamp();
 	g_detail.store(false, std::memory_order_relaxed);
 
-	PruneOldFiles("UNI2_IM_*.log", kMaxSessionLogs);
+	DeleteOldLogs();
 
 	g_logFile = _fsopen(GetLogFilePath().c_str(), "w", _SH_DENYWR);
 	if (g_logFile == nullptr)
@@ -320,8 +286,6 @@ void OpenLoggerInternal(bool forceOpen)
 
 	g_open.store(true);
 	StartWriter();
-}
-
 }
 
 const std::string& GetLogSessionStamp()
@@ -350,16 +314,6 @@ size_t GetLogBytesWritten()
 unsigned GetLogDroppedCount()
 {
 	return g_totalDropped.load(std::memory_order_relaxed);
-}
-
-void OpenLogger()
-{
-	OpenLoggerInternal(false);
-}
-
-void OpenLoggerNow()
-{
-	OpenLoggerInternal(true);
 }
 
 void CloseLogger()
@@ -395,30 +349,6 @@ void FlushLogger()
 bool IsLoggerOpen()
 {
 	return g_open.load();
-}
-
-bool IsLoggingForced()
-{
-	return UNI2_IM_FORCE_LOGGING != 0;
-}
-
-void SetLogging(bool enabled)
-{
-	Settings::SaveInt(kDebugSection, kLoggingKey, enabled ? 1 : 0);
-	Settings::SaveInt(kDebugSection, kDetailKey, 0);
-	Settings::SaveInt("Netplay", "NetLog", enabled ? 1 : 0);
-	Settings::SaveInt("Netplay", "CaptureGgpoLog", 0);
-	g_detail.store(false, std::memory_order_relaxed);
-
-	if (enabled)
-	{
-		OpenLogger();
-		LOG("logging turned on from the overlay");
-		return;
-	}
-
-	LOG("logging turned off from the overlay");
-	CloseLogger();
 }
 
 void SetLogDetail(bool detailed)

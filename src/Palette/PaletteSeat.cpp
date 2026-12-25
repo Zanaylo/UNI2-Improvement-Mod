@@ -58,14 +58,21 @@ const PaletteSeat::Seat* Busiest(int side, bool liveOnly)
 	{
 		const PaletteSeat::Seat& seat = g_seats[i];
 
-		if (!Serves(seat, side) || seat.texture == 0)
+		if (seat.texture == 0)
+			continue;
+
+		if (liveOnly ? !DrewSideLately(seat, side) : !Serves(seat, side))
 			continue;
 
 		if (liveOnly && !IsLive(seat))
 			continue;
 
-		if (best == nullptr || seat.draws > best->draws)
+		if (best == nullptr ||
+			seat.lastSeenOnSide[side] > best->lastSeenOnSide[side] ||
+			(seat.lastSeenOnSide[side] == best->lastSeenOnSide[side] && seat.draws > best->draws))
+		{
 			best = &seat;
+		}
 	}
 
 	return best;
@@ -76,9 +83,7 @@ const PaletteSeat::Seat* Occupant(int side)
 	if (side < 0 || side >= PaletteSeat::kSides)
 		return nullptr;
 
-	const PaletteSeat::Seat* const live = Busiest(side, true);
-
-	return live != nullptr ? live : Busiest(side, false);
+	return Busiest(side, true);
 }
 
 int FindSeat(uintptr_t owner)

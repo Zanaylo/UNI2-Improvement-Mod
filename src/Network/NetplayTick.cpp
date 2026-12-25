@@ -16,6 +16,9 @@
 #include "Network/NetLog.h"
 #include "Network/NetWorker.h"
 #include "Network/OnlinePatch.h"
+#include "Network/OnlineTrainingBattle.h"
+#include "Network/ReceiveGuard.h"
+#include "Network/RoomDataGuard.h"
 #include "Network/RollbackStats.h"
 #include "Network/RoomPing.h"
 #include "Network/RoomRoster.h"
@@ -47,8 +50,8 @@ void WriteHeader()
 		UNI2_IM_SUPPORTED_GAME_STAMP, IsMeasuredGameBuild() ? "resolved" : "NOT resolved, online features are off");
 
 	NetLog::Write("settings: SharePalettes %d, ShowOnlinePalettes %d, RoomRosterFix %d, RepublishPingLocation %d, "
-		"AllowSpectators %d, CaptureGgpoLog %d", g_settings.sharePalettes, g_settings.showOnlinePalettes,
-		g_settings.roomRosterFix, g_settings.republishPingLocation, g_settings.spectateAllow, g_settings.netLogGgpo);
+		"AllowSpectators %d", g_settings.sharePalettes, g_settings.showOnlinePalettes,
+		g_settings.roomRosterFix, g_settings.republishPingLocation, g_settings.spectateAllow);
 
 	NetLog::Write("frame pacing settings: TimerResolution %d, PowerThrottlingOptOut %d, DisplaySync %d, "
 		"HybridFrameWait %d, SkipPostPresentSleep %d, GameThreadPriority %d, PumpWait %d, "
@@ -80,8 +83,6 @@ bool NetplayTick::Initialize()
 	if (g_initialized)
 		return true;
 
-	NetLog::SetEnabled(IsLoggerOpen());
-	NetLog::Initialize();
 	WriteHeader();
 
 	NetGate::SetPeerVerifier(&PeerVerified);
@@ -92,6 +93,7 @@ bool NetplayTick::Initialize()
 
 	OpponentLog::Initialize();
 	ModHandshake::Initialize();
+	OnlineTrainingBattle::Initialize();
 	Spectate::Initialize();
 	RoomWatch::Initialize();
 	GgpoLogCapture::SetEnabled(false);
@@ -100,8 +102,7 @@ bool NetplayTick::Initialize()
 	NetWorker::Start();
 
 	g_initialized = true;
-	LOG("NetplayTick: network layer up, Steam work on a separate thread, session log %s",
-		NetLog::IsEnabled() ? "on" : "off");
+	LOG("NetplayTick: network layer up, Steam work on a separate thread");
 	return true;
 }
 
@@ -125,7 +126,10 @@ void NetplayTick::Update()
 	VersusCatchUp::Update();
 	RoomTrace::Update();
 	RollbackStats::Update();
+	ReceiveGuard::OnFrame();
+	RoomDataGuard::OnFrame();
 	OnlinePatch::Update();
+	OnlineTrainingBattle::OnFrame();
 	OpponentLog::Update();
 }
 

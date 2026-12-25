@@ -277,6 +277,16 @@ std::string Settings::GetIniPath()
 	return GetModRootPath(kIniFileName);
 }
 
+int Settings::GetInt(const char* section, const char* key, int fallback)
+{
+	return ReadIniInt(section, key, fallback, GetIniPath());
+}
+
+std::string Settings::GetString(const char* section, const char* key, const char* fallback)
+{
+	return ReadIniString(section, key, fallback != nullptr ? fallback : "", GetIniPath());
+}
+
 void Settings::SaveInt(const char* section, const char* key, int value)
 {
 	char buffer[32] = {};

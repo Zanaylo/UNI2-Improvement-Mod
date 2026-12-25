@@ -541,7 +541,7 @@ void GraphicsPanel::DrawDxvk()
 
 	Help("Download DXVK yourself (github.com/doitsujin/dxvk) and extract it. Press \"Pick the DXVK "
 		"folder...\", tick the box and restart the game. Every change here needs a restart.\n\n"
-		"The mod copies x32\\d3d9.dll into UNI2-IM\\DXVK. Nothing in the game folder is touched. DXVK "
+		"The mod copies the DXVK dlls into UNI2-IM\\DXVK. Nothing in the game folder is touched. DXVK "
 		"translates the game's Direct3D 9 calls to Vulkan, unlike dgVoodoo which goes through "
 		"Direct3D 11/12.\n\n"
 		"The first few matches after enabling this load slower while DXVK compiles and caches "

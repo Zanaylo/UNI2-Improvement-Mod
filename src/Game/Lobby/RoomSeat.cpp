@@ -2,12 +2,14 @@
 
 #include "Core/utils.h"
 #include "Game/Engine/GameOffsets.h"
+#include "Network/NetLink.h"
 
 #include <cstdint>
 
 namespace {
 
 constexpr int kSeats = 2;
+constexpr int32_t kSlotOccupied = 1;
 
 bool Read(uintptr_t rva, void* out, size_t size)
 {
@@ -38,4 +40,22 @@ int RoomSeat::Local()
 	}
 
 	return kNone;
+}
+
+uint64_t RoomSeat::SeatedSteamId(int seat)
+{
+	if (seat < 0 || seat >= kSeats || NetLink::Lobby() == 0)
+		return 0;
+
+	const uintptr_t entry = GameOffsets::kLobbySlotTable + static_cast<uintptr_t>(seat) * GameOffsets::kLobbySlotStride;
+	int32_t state = 0;
+	uint64_t steamId = 0;
+
+	if (!Read(entry + GameOffsets::kLobbySlotStateOffset, &state, sizeof(state)) || state != kSlotOccupied ||
+		!Read(entry + GameOffsets::kLobbySlotSteamIdOffset, &steamId, sizeof(steamId)))
+	{
+		return 0;
+	}
+
+	return steamId;
 }

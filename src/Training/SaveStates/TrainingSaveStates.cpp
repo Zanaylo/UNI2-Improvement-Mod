@@ -8,7 +8,13 @@
 #include "Game/Engine/OnlineState.h"
 #include "Game/Menus/TrainingMenu.h"
 #include "Hooks/GameHook.h"
+#include "Training/FrameStepper.h"
+#include "Training/Meter/FrameMeter.h"
+#include "Training/SaveStates/LoadStateCountdown.h"
+#include "Training/SaveStates/RecordingState.h"
+#include "Training/SaveStates/ResetTimer.h"
 #include "Training/SaveStates/SaveStateBlob.h"
+#include "Training/SaveStates/MatchCountdown.h"
 
 #include <Windows.h>
 
@@ -25,6 +31,8 @@
 
 namespace {
 
+constexpr uint32_t kNativeSaveCommand = 1;
+constexpr uint32_t kNativeLoadCommand = 2;
 constexpr char kFolderRelative[] = "Training\\SaveStates";
 constexpr uint32_t kMinHeapPointer = 0x10000u;
 constexpr uint32_t kMaxPatterns = 8192u;
@@ -92,6 +100,7 @@ struct SlotEntry
 	uint64_t sessionId = 0;
 	SaveStateBlob::Snapshot diskSnapshot;
 	std::vector<uint8_t> sessionData;
+	RecordingState recording;
 };
 
 struct SaveJob
@@ -118,6 +127,7 @@ typedef int(__fastcall* SerializeEffectListFn)(void* list, void* unused, uint8_t
 typedef int(__fastcall* SerializeHitRecordFn)(uint8_t* buffer, void* entry);
 typedef int(__fastcall* SerializeTrackedSlotDataFn)(void* slotData, void* unused, uint8_t* buffer);
 typedef int(__stdcall* DeserializeHudOverlayFn)(uint8_t* buffer);
+typedef void(__fastcall* ApplyDummySettingsFn)(int side, int keepSlot);
 typedef int(__fastcall* DeserializePaniManagerFn)(void* manager, void* unused, uint8_t* buffer);
 typedef int(__fastcall* DeserializePaniAnimeFn)(void* anime, void* unused, uint8_t* buffer, uint8_t flag);
 
@@ -131,6 +141,7 @@ GameHook<SerializeTrackedSlotDataFn> g_serializeTrackedSlotDataHook("SerializeTr
 GameHook<DeserializeHudOverlayFn> g_deserializeHudOverlayHook("DeserializeHudOverlay");
 GameHook<DeserializePaniManagerFn> g_deserializePaniManagerHook("DeserializePaniManager");
 GameHook<DeserializePaniAnimeFn> g_deserializePaniAnimeHook("DeserializePaniAnime");
+GameHook<ApplyDummySettingsFn> g_applyDummySettingsHook("ApplyDummySettings");
 
 bool g_installed = false;
 bool g_hooksEnabled = true;
@@ -148,6 +159,9 @@ uint64_t g_sessionId = 0;
 bool g_matchScanDone = false;
 bool g_userTouchedSlot = false;
 SlotEntry g_slots[TrainingSaveStates::kSlotCount];
+RecordingState g_nativeRecording;
+bool g_nativeLoadRunning = false;
+LoadStateCountdown g_loadCountdown;
 
 std::mutex g_ioMutex;
 std::condition_variable g_ioCv;
@@ -161,6 +175,31 @@ bool IsStandbyActive()
 	uint8_t flag = 0;
 	return TryReadMemory(&flag, reinterpret_cast<const void*>(RvaToAddress(GameOffsets::kTrainingStandbyFlag)),
 		sizeof(flag)) && flag != 0;
+}
+
+bool TriggerNativeCommand(uint32_t command)
+{
+	if (!TryWriteDword(reinterpret_cast<void*>(RvaToAddress(GameOffsets::kTrainingSaveStatePending)), 1u))
+		return false;
+
+	return TryWriteDword(reinterpret_cast<void*>(RvaToAddress(GameOffsets::kTrainingSaveStateCommand)), command);
+}
+
+void ReloadHeldState()
+{
+	if (g_loadCountdown.BeginReload(g_selectedSlot.load()) && !TriggerNativeCommand(kNativeLoadCommand))
+		g_loadCountdown.Forget();
+}
+
+void CountDownLoadedState()
+{
+	const FrameMeter::AutoPauseConfig config = FrameMeter::GetAutoPause();
+	const bool enabled = ResetTimer::TakeLoadFromReset() ? config.countdownOnReset : config.countdownOnLoadState;
+	const int frames = g_loadCountdown.OnStateLoaded(enabled, config.resumeDelayFrames,
+		g_selectedSlot.load());
+
+	ResetTimer::OnStateLoaded();
+	MatchCountdown::Start(frames, &ReloadHeldState);
 }
 
 uint8_t* NativeSaveBuffer()
@@ -813,8 +852,33 @@ uint32_t ReadPaniManagerLiveOwner(const void* mgr)
 	}
 }
 
+bool IsNativeSave(const uint8_t* buffer)
+{
+	return buffer >= NativeSaveBuffer() && buffer < NativeSaveBuffer() + GameOffsets::kTrainingSaveStateBufferBytes;
+}
+
+void __fastcall HookedApplyDummySettings(int side, int keepSlot)
+{
+	g_applyDummySettingsHook.Original()(side, keepSlot);
+
+	if (!g_nativeLoadRunning)
+		return;
+
+	g_nativeLoadRunning = false;
+
+	{
+		std::lock_guard<std::mutex> lock(g_mutex);
+		RecordingStates::Restore(g_nativeRecording);
+	}
+
+	CountDownLoadedState();
+}
+
 int __stdcall HookedDeserializeHudOverlay(uint8_t* buffer)
 {
+	if (IsNativeSave(buffer))
+		g_nativeLoadRunning = true;
+
 	if (buffer != nullptr)
 	{
 		const uintptr_t base = RvaToAddress(GameOffsets::kHudOverlaySlots);
@@ -984,6 +1048,11 @@ bool ActivateSlotIntoNativeBuffer(int slot, bool clearValidOnMiss = true)
 	if (!TryWriteDword(reinterpret_cast<void*>(RvaToAddress(GameOffsets::kTrainingSaveStateValid)), 1u))
 		return false;
 
+	{
+		std::lock_guard<std::mutex> lock(g_mutex);
+		g_nativeRecording = g_slots[slot].recording;
+	}
+
 	if (fromDisk)
 	{
 		LOG("TrainingSaveStates: preloaded slot %d from disk (%u bytes)",
@@ -1011,6 +1080,7 @@ void StartNewMatchLocked(int p1, int p2, const SaveStateBlob::Anchors& anchors, 
 		g_slots[i].sessionId = 0;
 		g_slots[i].diskSnapshot = {};
 		g_slots[i].sessionData.clear();
+		g_slots[i].recording = {};
 	}
 
 	g_selectedSlot.store(0);
@@ -1674,6 +1744,7 @@ int __stdcall HookedSerializeBattleState(int mode, uint8_t* buffer, int unused)
 	g_capture.lastBattleObjectEnd = nullptr;
 	CaptureLiveAnchors(g_capture.anchors);
 
+	const RecordingState recording = RecordingStates::Capture();
 	const int written = g_serializeStateHook.Original()(mode, buffer, unused);
 
 	g_capture.active = false;
@@ -1715,6 +1786,8 @@ int __stdcall HookedSerializeBattleState(int mode, uint8_t* buffer, int unused)
 		slot.hasSessionData = true;
 		slot.sessionId = g_sessionId;
 		slot.sessionData = snapshot.data;
+		slot.recording = recording;
+		g_nativeRecording = recording;
 		slot.hasDiskFile = willPersist;
 		slot.hasDiskSnapshot = false;
 		slot.diskSnapshot = {};
@@ -1759,17 +1832,10 @@ void ParkHooksOutsideTraining()
 	g_hooksEnabled = wanted;
 	SetHooksEnabled(wanted, g_serializeActiveObjectTableHook, g_serializeCharaHook, g_serializeEffectListHook,
 		g_serializeHitRecordHook, g_serializeObjectHook, g_serializeTrackedSlotDataHook, g_serializeStateHook,
-		g_deserializeHudOverlayHook, g_deserializePaniManagerHook, g_deserializePaniAnimeHook);
+		g_deserializeHudOverlayHook, g_deserializePaniManagerHook, g_deserializePaniAnimeHook,
+		g_applyDummySettingsHook);
 
 	LOG("TrainingSaveStates: hooks %s", wanted ? "back on" : "parked outside training");
-}
-
-bool TriggerNativeCommand(uint32_t command)
-{
-	if (!TryWriteDword(reinterpret_cast<void*>(RvaToAddress(GameOffsets::kTrainingSaveStatePending)), 1u))
-		return false;
-
-	return TryWriteDword(reinterpret_cast<void*>(RvaToAddress(GameOffsets::kTrainingSaveStateCommand)), command);
 }
 
 }
@@ -1803,6 +1869,8 @@ bool TrainingSaveStates::Install()
 		return false;
 	}
 
+	g_applyDummySettingsHook.InstallRva(GameOffsets::kFnApplyDummySettings, &HookedApplyDummySettings);
+
 	EnsureIoWorkerStarted();
 	g_installed = true;
 	LOG("TrainingSaveStates: hooks installed");
@@ -1826,7 +1894,10 @@ void TrainingSaveStates::OnFrame()
 		ParkHooksOutsideTraining();
 
 	if (!IsAvailable())
+	{
+		g_loadCountdown.Forget();
 		return;
+	}
 
 	SyncMatchFast();
 
@@ -1915,7 +1986,7 @@ bool TrainingSaveStates::SaveSlotDirect(int slot)
 	if (TrainingMenu::IsActive())
 		return TrainingMenu::CloseWithAction(GameOffsets::kTrainingMenuActionSaveState);
 
-	return TriggerNativeCommand(1u);
+	return TriggerNativeCommand(kNativeSaveCommand);
 }
 
 bool TrainingSaveStates::LoadSlotDirect(int slot)
@@ -1939,5 +2010,5 @@ bool TrainingSaveStates::LoadSlotDirect(int slot)
 	if (TrainingMenu::IsActive())
 		return TrainingMenu::CloseWithAction(GameOffsets::kTrainingMenuActionLoadState);
 
-	return TriggerNativeCommand(2u);
+	return TriggerNativeCommand(kNativeLoadCommand);
 }

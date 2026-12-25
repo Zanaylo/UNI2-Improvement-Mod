@@ -287,7 +287,7 @@ void HitboxOverlay::Draw()
 	if (g_modVals.streamerMode)
 		return;
 
-	if (!GameState::IsInMatch() || OnlineState::IsOnline() || !Camera::IsAvailable() || TrainingMenu::IsHeld())
+	if (!GameState::AllowsTrainingOverlays() || !Camera::IsAvailable() || TrainingMenu::IsHeld())
 		return;
 
 	if (!GameState::IsBattleTicking() && !FrameStepper::IsPaused() && !ReplayState::IsPlaying() && !g_modVals.drawWhilePaused)

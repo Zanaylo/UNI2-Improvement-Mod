@@ -26,6 +26,8 @@ constexpr uint8_t kMsgAck = 3;
 constexpr DWORD kFastProfileTtlMs = 8000;
 constexpr DWORD kProbeTtlMs = 3000;
 constexpr DWORD kMutexTimeoutMs = 100;
+constexpr DWORD kPostCommitGuardMs = 5000;
+constexpr DWORD kFastSendGraceMs = 1200;
 
 constexpr uint16_t kVanillaProbeInterval = 10;
 constexpr uint16_t kFastProbeInterval = 45;
@@ -124,6 +126,13 @@ uint64_t g_peerRespondedMod = 0;
 uint64_t g_sentFastPeer = 0;
 uint16_t g_sentFastSeq = 0;
 uint32_t g_sentFastCrc = 0;
+DWORD g_sentFastAt = 0;
+
+uint64_t g_committedRecvPeer = 0;
+uint16_t g_committedRecvSeq = 0;
+uint32_t g_committedRecvSize = 0;
+DWORD g_committedRecvAt = 0;
+int32_t g_lastLoggedRecvState = 0;
 
 BulkRle::Reassembler g_reassembler;
 uint8_t g_sendSnapshot[BulkRle::kMaxRawBytes] = {};
@@ -361,6 +370,7 @@ bool SendFastProfileTo(uint64_t peer, uint16_t seq)
 	g_sentFastPeer = peer;
 	g_sentFastSeq = seq;
 	g_sentFastCrc = rawCrc;
+	g_sentFastAt = GetTickCount();
 	g_lastCompressedBytes = static_cast<uint32_t>(encodedLen);
 	g_lastRawBytes = static_cast<uint32_t>(rawSize);
 
@@ -436,6 +446,11 @@ void CommitReceivedProfile(uint64_t from, uint16_t seq, uint32_t rawCrc32, const
 		return;
 
 	InterlockedIncrement(&g_fastRecvCount);
+	g_committedRecvPeer = from;
+	g_committedRecvSeq = seq;
+	g_committedRecvSize = static_cast<uint32_t>(decodedLen);
+	g_committedRecvAt = GetTickCount();
+	g_lastLoggedRecvState = -1;
 	g_lastRawBytes = static_cast<uint32_t>(decodedLen);
 	g_lastCompressedBytes = static_cast<uint32_t>(g_reassembler.EncodedBytes());
 	SendAck(from, seq, rawCrc32);
@@ -443,6 +458,78 @@ void CommitReceivedProfile(uint64_t from, uint16_t seq, uint32_t rawCrc32, const
 	NetLog::Write("fast connect: received RLE profile from %llu (%u -> %u B, seq %u)",
 		static_cast<unsigned long long>(from), static_cast<unsigned>(g_lastCompressedBytes),
 		static_cast<unsigned>(decodedLen), static_cast<unsigned>(seq));
+}
+
+// High-ping vanilla chunk 0 can arrive after our fast RLE commit and flip recvState back to 1.
+void GuardPostCommitRecv()
+{
+	if (g_committedRecvPeer == 0 || g_committedRecvSize == 0)
+		return;
+
+	const DWORD now = GetTickCount();
+	if (now - g_committedRecvAt >= kPostCommitGuardMs || !MatchesActiveBulkPeer(g_committedRecvPeer))
+	{
+		g_committedRecvPeer = 0;
+		g_committedRecvSize = 0;
+		return;
+	}
+
+	int32_t recvState = 0;
+	uint16_t recvSeq = 0;
+	uint32_t recvOffset = 0;
+	uint32_t recvTotal = 0;
+	if (!ReadGame(GameOffsets::kBulkRecvState, recvState) || !ReadGame(GameOffsets::kBulkRecvSeq, recvSeq))
+		return;
+
+	ReadGame(GameOffsets::kBulkRecvOffset, recvOffset);
+	ReadGame(GameOffsets::kBulkRecvTotal, recvTotal);
+
+	if (recvState != g_lastLoggedRecvState)
+	{
+		NetLog::Write("fast connect: post-commit recvState %d -> %d (seq %u, offset %u/%u, +%lu ms)",
+			g_lastLoggedRecvState, recvState, static_cast<unsigned>(recvSeq), static_cast<unsigned>(recvOffset),
+			static_cast<unsigned>(recvTotal), static_cast<unsigned long>(now - g_committedRecvAt));
+		g_lastLoggedRecvState = recvState;
+	}
+
+	if (recvState != 1 || recvSeq != g_committedRecvSeq)
+		return;
+
+	HANDLE bulkMutex = nullptr;
+	if (!ReadGame(GameOffsets::kBulkMutex, bulkMutex) || bulkMutex == nullptr)
+		return;
+
+	const DWORD wait = WaitForSingleObject(bulkMutex, 0);
+	if (wait != WAIT_OBJECT_0 && wait != WAIT_ABANDONED)
+		return;
+
+	uint32_t recvBuf = 0;
+	uint32_t recvCap = 0;
+	bool healed = false;
+	if (ReadGame(GameOffsets::kBulkRecvState, recvState) &&
+		ReadGame(GameOffsets::kBulkRecvSeq, recvSeq) &&
+		ReadGame(GameOffsets::kBulkRecvBuf, recvBuf) &&
+		ReadGame(GameOffsets::kBulkRecvCap, recvCap) &&
+		recvState == 1 &&
+		recvSeq == g_committedRecvSeq &&
+		recvBuf == static_cast<uint32_t>(RvaToAddress(GameOffsets::kBulkRecvBuffer)) &&
+		g_committedRecvSize <= recvCap &&
+		TryWriteMemory(reinterpret_cast<void*>(static_cast<uintptr_t>(recvBuf)), g_recvDecoded, g_committedRecvSize))
+	{
+		WriteGame(GameOffsets::kBulkRecvTotal, g_committedRecvSize);
+		WriteGame(GameOffsets::kBulkRecvOffset, g_committedRecvSize);
+		WriteGame(GameOffsets::kBulkRecvState, static_cast<int32_t>(-1));
+		healed = true;
+	}
+
+	ReleaseMutex(bulkMutex);
+
+	if (healed)
+	{
+		g_lastLoggedRecvState = -1;
+		NetLog::Write("fast connect: healed vanilla recvState reset after RLE commit (seq %u)",
+			static_cast<unsigned>(g_committedRecvSeq));
+	}
 }
 
 void HandleFastProfile(const uint8_t* data, int size, uint64_t from)
@@ -589,25 +676,46 @@ void __cdecl DetourBulkSendChunk()
 		ReadGame(GameOffsets::kBulkSendTotal, total) &&
 		ReadGame(GameOffsets::kBulkSendBuf, buf) &&
 		offset == 0 &&
-		total == BulkRle::kMaxRawBytes &&
 		buf == static_cast<uint32_t>(RvaToAddress(GameOffsets::kBulkSendBuffer)))
 	{
-		uint32_t part1 = 0;
-		uint32_t part2 = 0;
+		uint16_t sendSeq = 0;
 		uint32_t packed = 0;
+		const uint64_t peer = ActiveBulkPeer();
 
-		if (ReadGame(GameOffsets::kProfilePart1Len, part1) &&
-			ReadGame(GameOffsets::kProfilePart2Len, part2) &&
-			ReadGame(GameOffsets::kProfilePackedFlag, packed))
+		if (peer != 0 &&
+			ReadGame(GameOffsets::kBulkSendSeq, sendSeq) &&
+			ReadGame(GameOffsets::kProfilePackedFlag, packed) &&
+			packed == 1 &&
+			(ModPresence::PeerHasMod(peer) || g_peerRespondedMod == peer))
 		{
-			const size_t trimmed = BulkRle::ComputeTrimmedSize(part1, part2, packed, total);
+			if (g_sentFastPeer != peer || g_sentFastSeq != sendSeq)
+				SendFastProfileTo(peer, sendSeq);
 
-			if (trimmed < total)
+			if (g_sentFastPeer == peer && g_sentFastSeq == sendSeq &&
+				GetTickCount() - g_sentFastAt < kFastSendGraceMs)
 			{
-				WriteGame(GameOffsets::kBulkSendTotal, static_cast<uint32_t>(trimmed));
-				InterlockedIncrement(&g_vanillaTrimCount);
-				NetLog::Write("fast connect: trimmed bulk transfer %u -> %u B", static_cast<unsigned>(total),
-					static_cast<unsigned>(trimmed));
+				return;
+			}
+		}
+
+		if (total == BulkRle::kMaxRawBytes)
+		{
+			uint32_t part1 = 0;
+			uint32_t part2 = 0;
+
+			if (ReadGame(GameOffsets::kProfilePart1Len, part1) &&
+				ReadGame(GameOffsets::kProfilePart2Len, part2) &&
+				ReadGame(GameOffsets::kProfilePackedFlag, packed))
+			{
+				const size_t trimmed = BulkRle::ComputeTrimmedSize(part1, part2, packed, total);
+
+				if (trimmed < total)
+				{
+					WriteGame(GameOffsets::kBulkSendTotal, static_cast<uint32_t>(trimmed));
+					InterlockedIncrement(&g_vanillaTrimCount);
+					NetLog::Write("fast connect: trimmed bulk transfer %u -> %u B", static_cast<unsigned>(total),
+						static_cast<unsigned>(trimmed));
+				}
 			}
 		}
 	}
@@ -734,6 +842,7 @@ void MatchConnectSpeed::OnFrame()
 		return;
 
 	UpdateProbeInterval(true);
+	GuardPostCommitRecv();
 
 	int32_t sendState = 0;
 

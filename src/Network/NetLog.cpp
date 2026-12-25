@@ -14,7 +14,6 @@ namespace {
 constexpr size_t kGgpoBudgetBytes = 2 * 1024 * 1024;
 constexpr const char* kNetPrefix = "Net: ";
 
-std::atomic<bool> g_enabled{ false };
 std::atomic<bool> g_overBudgetLogged{ false };
 char g_path[MAX_PATH] = "";
 
@@ -29,24 +28,14 @@ void SyncPath()
 
 }
 
-void NetLog::Initialize()
-{
-}
-
 void NetLog::Shutdown()
 {
-	if (g_enabled.load(std::memory_order_relaxed))
-		FlushLogger();
+	FlushLogger();
 }
 
 bool NetLog::IsEnabled()
 {
-	return IsLoggerOpen() || IsLoggingForced();
-}
-
-void NetLog::SetEnabled(bool enabled)
-{
-	g_enabled.store(enabled || IsLoggingForced(), std::memory_order_relaxed);
+	return IsLoggerOpen();
 }
 
 void NetLog::Write(const char* format, ...)

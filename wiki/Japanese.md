@@ -62,7 +62,7 @@ Linux では **互換セーフモード** が自動で有効になります。�
 
 この MOD は他のツールのフックを上書きしません。RTSS や Steam オーバーレイと一緒に使えて、読み込み順も関係ありません。
 
-それでも問題が出るときは、`[Debug] Logging = 1` を設定して 1 回起動してください。`UNI2-IM/Logs` のログに、どのフックで何が起きたかが出ます。RTSS 側では次の 2 つを設定してください。
+それでも問題が出るときは、ゲームを 1 回起動してください。`UNI2-IM/Logs` のログに、どのフックで何が起きたかが出ます。RTSS 側では次の 2 つを設定してください。
 
 - **Settings → General → Injection properties → "Use Microsoft Detours API hooking"**
 - **ゲームの RTSS プロファイル → Application detection level → None**

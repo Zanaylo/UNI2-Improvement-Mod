@@ -21,6 +21,13 @@ PostMatchBarrierRule::Step StepFor(int task, bool roomScreenIsLight)
 	}
 }
 
+bool IsPostMatchClearedTask(int task)
+{
+	return task == GameOffsets::kRoomTaskIdle ||
+		task == GameOffsets::kRoomTaskWaitingForMatch ||
+		task == GameOffsets::kRoomTaskReloadScreen;
+}
+
 }
 
 PostMatchBarrierRule::PostMatchBarrierRule(uint32_t graceMs)
@@ -28,13 +35,39 @@ PostMatchBarrierRule::PostMatchBarrierRule(uint32_t graceMs)
 {
 }
 
+void PostMatchBarrierRule::Arm()
+{
+	Reset();
+	m_armed = true;
+}
+
+void PostMatchBarrierRule::Disarm()
+{
+	Reset();
+	m_armed = false;
+}
+
+bool PostMatchBarrierRule::IsArmed() const
+{
+	return m_armed;
+}
+
 PostMatchBarrierRule::Step PostMatchBarrierRule::Update(int task, bool roomScreenIsLight, uint32_t now)
 {
+	if (!m_armed)
+	{
+		Reset();
+		return Step::None;
+	}
+
 	const Step step = StepFor(task, roomScreenIsLight);
 
 	if (step == Step::None)
 	{
-		Reset();
+		if (IsPostMatchClearedTask(task))
+			Disarm();
+		else
+			Reset();
 		return Step::None;
 	}
 
@@ -49,6 +82,10 @@ PostMatchBarrierRule::Step PostMatchBarrierRule::Update(int task, bool roomScree
 		return Step::None;
 
 	m_steppedIn = true;
+
+	if (step == Step::EnterIdle || step == Step::ReloadRoomScreen)
+		Disarm();
+
 	return step;
 }
 

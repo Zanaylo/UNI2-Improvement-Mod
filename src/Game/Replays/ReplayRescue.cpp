@@ -4,6 +4,8 @@
 #include "Game/Replays/ReplayFiles.h"
 #include "Network/GameResults.h"
 #include "Network/NetLog.h"
+#include "Network/OnlineTrainingBattle.h"
+#include "Network/OnlineTrainingRoom.h"
 
 #include <cstdio>
 #include <string>
@@ -28,6 +30,9 @@ class Rescuer final : public GameResults::Listener
 public:
 	void OnGameEnded(const GameResults::Report& report) override
 	{
+		if (OnlineTrainingBattle::IsActive() || OnlineTrainingRoom::IsTrainingRoom())
+			return;
+
 		if (report.ending == GameResults::Ending::Decided)
 			return;
 

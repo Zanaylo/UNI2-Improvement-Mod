@@ -597,7 +597,7 @@ bool AcquireSwapBuffers()
 {
 	for (UINT index = 0; index < kSwapBuffers; ++index)
 	{
-		const HRESULT result = g_swapChain->GetBuffer(index, __uuidof(ID3D12Resource), g_swapBuffers[index].OutVoid());
+		const HRESULT result = D3D9On12::SwapBuffer(g_swapChain.Get(), index, g_swapBuffers[index].Out());
 
 		if (FAILED(result))
 		{
@@ -611,7 +611,7 @@ bool AcquireSwapBuffers()
 
 bool CreateSwapChain(HWND window)
 {
-	const HMODULE dxgi = D3D9On12::LoadSystemModule("dxgi.dll");
+	const HMODULE dxgi = D3D9On12::DxgiModule();
 	const auto createFactory = dxgi == nullptr ? nullptr
 		: reinterpret_cast<CreateDXGIFactory2_t>(GetProcAddress(dxgi, "CreateDXGIFactory2"));
 
@@ -650,7 +650,7 @@ bool CreateSwapChain(HWND window)
 	desc.Flags = SwapChainFlags();
 
 	ComRef<IDXGISwapChain1> swapChain;
-	result = factory->CreateSwapChainForHwnd(D3D9On12::Queue(), window, &desc, nullptr, nullptr, swapChain.Out());
+	result = factory->CreateSwapChainForHwnd(D3D9On12::SwapChainOwner(), window, &desc, nullptr, nullptr, swapChain.Out());
 
 	if (FAILED(result))
 	{
@@ -733,6 +733,7 @@ void ReleaseFrameResources()
 	for (ComRef<ID3D12Resource>& buffer : g_swapBuffers)
 		buffer.Reset();
 
+	D3D9On12::ReleaseSwapBuffers();
 	g_mailbox.Reset();
 	g_width = 0;
 	g_height = 0;

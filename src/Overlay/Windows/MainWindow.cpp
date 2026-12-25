@@ -29,6 +29,7 @@
 #include "Screens/ScreenTheme.h"
 #include "Overlay/Widgets/BoldText.h"
 #include "Overlay/Widgets/Cards.h"
+#include "Overlay/Widgets/GekkoNetInstall.h"
 #include "Overlay/Widgets/ModStyle.h"
 #include "Overlay/Widgets/UiText.h"
 #include "Overlay/Framework/WindowManager.h"
@@ -507,6 +508,7 @@ void MainWindow::DrawOnlineTab()
 
 void MainWindow::DrawModTab()
 {
+	GekkoNetInstall::Draw();
 	AddonManager::DrawMainWindowSection();
 	DrawModsSection();
 }
@@ -528,17 +530,8 @@ void MainWindow::DrawLogSection()
 	LauncherTitle("Log", WindowType_Log);
 	DrawLogCounts();
 
-	const bool forced = IsLoggingForced();
-	bool logging = forced || IsLoggerOpen();
-
-	ImGui::BeginDisabled(forced);
-
-	if (ImGui::Checkbox(TrLabel("Write the mod's log"), &logging))
-		SetLogging(logging);
-
-	ImGui::EndDisabled();
-	Description(forced ? "Always on in this build." :
-		"Writes a compact session log (including network events, capped at 2 MB) to the Logs folder. Default: off.");
+	Description("Always on. Everything goes to one file per session in the Logs folder, kept for 3 days. "
+		"Send that file with any bug report.");
 }
 
 void MainWindow::DrawDebugViewSection()

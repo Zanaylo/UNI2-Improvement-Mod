@@ -1,4 +1,4 @@
-#include "Overlay/Panels/Direct3D12Panel.h"
+#include "Overlay/Panels/DirectXPanel.h"
 
 #include "Core/Config/Settings.h"
 #include "Core/Config/interfaces.h"
@@ -37,41 +37,53 @@ void Pick(RendererChoice::Renderer renderer)
 {
 	D3D9On12::Choose(renderer);
 
-	if (renderer != RendererChoice::Renderer_D3D12)
+	if (!RendererChoice::PresentsItself(renderer))
 		return;
 
 	Dxvk::SetEnabled(false);
 	DgVoodoo::SetEnabled(false);
 }
 
-void DrawRendererChoice()
+void DrawOption(const char* label, RendererChoice::Renderer renderer)
 {
-	ImGui::SeparatorText(Tr("Renderer"));
+	if (ImGui::RadioButton(TrLabel(label), D3D9On12::Chosen() == renderer))
+		Pick(renderer);
+}
 
-	const RendererChoice::Renderer chosen = D3D9On12::Chosen();
+void DrawRunningState()
+{
+	const RendererChoice::Renderer running = D3D9On12::Running();
 
-	if (ImGui::RadioButton(TrLabel("Direct3D 9 (the game's own)"), chosen == RendererChoice::Renderer_D3D9))
-		Pick(RendererChoice::Renderer_D3D9);
+	if (D3D9On12::FailedToStart())
+	{
+		Warn("The chosen renderer could not start: %s", D3D9On12::StatusText());
+		return;
+	}
 
-	if (ImGui::RadioButton(TrLabel("Direct3D 12 (test)"), chosen == RendererChoice::Renderer_D3D12))
-		Pick(RendererChoice::Renderer_D3D12);
-
-	Help("Direct3D 12 draws the game through the mod and shows it the way DXVK does, so in a borderless "
-		"window Windows can skip its compositor. Predicted frames need it. Turns DXVK and dgVoodoo off. "
-		"Restart the game to apply. Game default: Direct3D 9.");
-
-	const bool running = D3D9On12::PresentsItself();
-
-	if ((chosen == RendererChoice::Renderer_D3D12) != running)
+	if (D3D9On12::Chosen() != running)
 	{
 		Warn("Restart the game to apply.");
 		return;
 	}
 
-	if (running)
-		Good("Running on Direct3D 12.");
+	if (RendererChoice::PresentsItself(running))
+		Good("Running on %s.", RendererChoice::Label(running));
 	else
-		Muted("Running on Direct3D 9.");
+		Muted("Running on %s.", RendererChoice::Label(running));
+}
+
+void DrawRendererChoice()
+{
+	ImGui::SeparatorText(Tr("Renderer"));
+
+	DrawOption("Direct3D 9 (Native)", RendererChoice::Renderer_D3D9);
+	DrawOption("Direct3D 11 (test)", RendererChoice::Renderer_D3D11);
+	DrawOption("Direct3D 12 (test)", RendererChoice::Renderer_D3D12);
+
+	DrawRunningState();
+	Help("Direct3D 11 and Direct3D 12 draw the game through the mod, so in a borderless window "
+		"Windows can skip its compositor. Predicted frames need one of them. Turns DXVK and dgVoodoo off. "
+		"Restart the game to apply. Game default: Direct3D 9.");
 }
 
 void UpdateRate()
@@ -104,7 +116,7 @@ void DrawPredictionState()
 {
 	if (!D3D9On12::PresentsItself())
 	{
-		Muted("Needs Direct3D 12.");
+		Muted("Needs Direct3D 11 or Direct3D 12.");
 		return;
 	}
 
@@ -148,14 +160,14 @@ void DrawPredictedFrames()
 
 	Help("The game makes 60 frames a second. On a faster screen this fills the refreshes in between with "
 		"the last frame moved ahead: characters, effects and camera. The game and your inputs do not change. "
-		"Needs Direct3D 12. Game default: off.");
+		"Needs Direct3D 11 or Direct3D 12. Game default: off.");
 
 	DrawPredictionState();
 }
 
 }
 
-void Direct3D12Panel::Draw()
+void DirectXPanel::Draw()
 {
 	DrawRendererChoice();
 	ImGui::Spacing();

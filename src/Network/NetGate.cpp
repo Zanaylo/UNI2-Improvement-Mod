@@ -7,18 +7,20 @@ namespace {
 NetGate::PeerVerifier g_verifier = nullptr;
 
 uint64_t g_budgetPeer = 0;
+uint32_t g_budgetMatch = 0;
 volatile LONG g_peerBytes = 0;
 DWORD g_lastPeerSend = 0;
 DWORD g_lastDirectSend = 0;
 DWORD g_directWindowStart = 0;
 int g_directWindowBytes = 0;
 
-void Rebudget(uint64_t peer)
+void Rebudget(uint64_t peer, uint32_t match)
 {
-	if (peer == g_budgetPeer)
+	if (peer == g_budgetPeer && match == g_budgetMatch)
 		return;
 
 	g_budgetPeer = peer;
+	g_budgetMatch = match;
 	InterlockedExchange(&g_peerBytes, 0);
 	g_lastPeerSend = 0;
 }
@@ -57,7 +59,7 @@ NetGate::Verdict JudgePeer(const NetGate::Request& request, const NetLink::Snaps
 	if (snapshot.peer.id != request.to)
 		return Drop(why, "the opponent changed");
 
-	Rebudget(snapshot.peer.id);
+	Rebudget(snapshot.peer.id, snapshot.match);
 
 	if (g_verifier == nullptr || !g_verifier(request.to))
 		return Drop(why, "the opponent is not known to run the mod, so nothing is sent to them");

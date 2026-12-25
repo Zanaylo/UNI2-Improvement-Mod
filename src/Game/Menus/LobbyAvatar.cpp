@@ -2,8 +2,10 @@
 
 #include "Core/Config/interfaces.h"
 #include "Core/logger.h"
+#include "Game/Lobby/RoomSeat.h"
 #include "Network/LobbyPaletteCodec.h"
 #include "Network/LobbyPalettes.h"
+#include "Network/Steam/SteamInterfaces.h"
 #include "Palette/NetworkPick.h"
 #include "Palette/PaletteLibrary.h"
 #include "Palette/PalettePaint.h"
@@ -21,6 +23,7 @@ constexpr int kNoCharacter = -1;
 constexpr int kNoColour = -1;
 constexpr int kCandidates = LobbyPalettes::kMaxMembers + 1;
 constexpr uint64_t kLocalId = 0;
+constexpr uint64_t kTestMemberId = 1;
 
 struct LocalAvatar
 {
@@ -50,6 +53,7 @@ struct Seat
 	bool decided;
 	unsigned revision;
 	unsigned localRevision;
+	uint64_t seatSteamId;
 	uint8_t signature[PaletteSignature::kBytes];
 	bool staged;
 	char status[64];
@@ -174,14 +178,27 @@ void Wear(int side, const Candidate& candidate)
 	LOG("lobby avatar: p%d wears %s", side + 1, seat.status);
 }
 
-void Decide(int side, const uint8_t* shown, int count)
+void Decide(int side, const uint8_t* shown, int count, uint64_t seatSteamId, uint64_t localSteamId)
 {
 	const uint8_t* signatures[kCandidates] = {};
+	int mapping[kCandidates] = {};
+	int eligible = 0;
 
 	for (int i = 0; i < count; ++i)
-		signatures[i] = g_candidates[i].signature;
+	{
+		const uint64_t id = g_candidates[i].id;
+		const bool allow = seatSteamId == 0 || id == kTestMemberId ||
+			(seatSteamId == localSteamId ? id == kLocalId : id == seatSteamId);
 
-	const int match = PaletteSignature::FindMatch(shown, signatures, count);
+		if (!allow)
+			continue;
+
+		signatures[eligible] = g_candidates[i].signature;
+		mapping[eligible] = i;
+		++eligible;
+	}
+
+	const int match = PaletteSignature::FindMatch(shown, signatures, eligible);
 
 	if (match == PaletteSignature::kNone)
 	{
@@ -189,38 +206,59 @@ void Decide(int side, const uint8_t* shown, int count)
 		return;
 	}
 
-	Wear(side, g_candidates[match]);
+	Wear(side, g_candidates[mapping[match]]);
 }
 
-bool AlreadyDecided(const Seat& seat, const uint8_t* signature, unsigned revision)
+bool AlreadyDecided(const Seat& seat, const uint8_t* signature, unsigned revision, uint64_t seatSteamId)
 {
 	return seat.decided && revision == seat.revision && g_localRevision == seat.localRevision &&
+		seat.seatSteamId == seatSteamId &&
 		memcmp(signature, seat.signature, PaletteSignature::kBytes) == 0;
 }
 
-void Follow(int side, unsigned revision, int& count)
+void Follow(int side, unsigned revision, uint64_t localSteamId, int& count)
 {
 	Seat& seat = g_seats[side];
+	const uint64_t seatSteamId = RoomSeat::SeatedSteamId(side);
+
+	if (seat.decided && seat.seatSteamId != seatSteamId)
+	{
+		seat.decided = false;
+		seat.seatSteamId = seatSteamId;
+		WearNothing(side);
+		Describe();
+	}
+
 	uint8_t shown[PalettePaint::kBytes] = {};
 
 	if (!PalettePaint::ReadGameColours(side, shown))
+	{
+		if (seat.decided || seat.staged)
+		{
+			seat.decided = false;
+			seat.seatSteamId = seatSteamId;
+			WearNothing(side);
+			Describe();
+		}
 		return;
+	}
 
 	uint8_t signature[PaletteSignature::kBytes] = {};
 	PaletteSignature::Take(shown, signature);
 
-	if (AlreadyDecided(seat, signature, revision))
+	if (AlreadyDecided(seat, signature, revision, seatSteamId))
 		return;
 
 	seat.decided = true;
 	seat.revision = revision;
 	seat.localRevision = g_localRevision;
+	seat.seatSteamId = seatSteamId;
 	memcpy(seat.signature, signature, PaletteSignature::kBytes);
 
 	if (count < 0)
 		count = GatherMembers(GatherLocal());
 
-	Decide(side, shown, count);
+	Decide(side, shown, count, seatSteamId, localSteamId);
 	Describe();
 }
 
@@ -231,10 +269,11 @@ void LobbyAvatar::OnFrame()
 	RefreshLocal();
 
 	const unsigned revision = LobbyPalettes::Revision();
+	const uint64_t localSteamId = SteamInterfaces::GetLocalSteamId();
 	int gathered = -1;
 
 	for (int side = 0; side < kSides; ++side)
-		Follow(side, revision, gathered);
+		Follow(side, revision, localSteamId, gathered);
 }
 
 void LobbyAvatar::Forget()
@@ -243,6 +282,7 @@ void LobbyAvatar::Forget()
 	{
 		Seat& seat = g_seats[side];
 		seat.decided = false;
+		seat.seatSteamId = 0;
 		seat.status[0] = '\0';
 
 		if (!seat.staged)

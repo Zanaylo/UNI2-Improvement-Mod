@@ -6,6 +6,7 @@
 #include "Core/utils.h"
 #include "Game/Engine/GameOffsets.h"
 #include "Game/Engine/OnlineState.h"
+#include "Network/OnlineTrainingBattle.h"
 #include "Hooks/GameHook.h"
 #include "Training/CutInDraw.h"
 
@@ -79,7 +80,7 @@ bool ShouldHideObject(void* object)
 	if (!g_modVals.hideCharacters && !g_modVals.hidePlayerEffects && !g_modVals.hideExFlash)
 		return false;
 
-	if (OnlineState::IsOnline())
+	if (OnlineState::IsOnline() && !OnlineTrainingBattle::IsActive())
 		return false;
 
 	const int team = TeamOf(object);

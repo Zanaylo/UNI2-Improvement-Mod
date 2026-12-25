@@ -6,6 +6,8 @@
 #include "Game/Engine/SceneWatch.h"
 #include "Game/Engine/MemoryMap.h"
 #include "Game/Engine/OnlineState.h"
+#include "Game/Replays/ReplayTakeover.h"
+#include "Network/OnlineTrainingBattle.h"
 
 #include <Windows.h>
 
@@ -70,6 +72,11 @@ bool GameState::IsTrainingBattle()
 	return mode == 3 || mode == 4 || mode == 5;
 }
 
+bool GameState::IsPracticeBattle()
+{
+	return IsTrainingBattle() || ReplayTakeover::IsActive();
+}
+
 bool GameState::IsSingleMode()
 {
 	const int mode = GetBattleMode();
@@ -103,6 +110,11 @@ bool GameState::IsBattleTicking()
 bool GameState::AllowsTrainingTools()
 {
 	return IsInMatch() && !OnlineState::IsOnline();
+}
+
+bool GameState::AllowsTrainingOverlays()
+{
+	return IsInMatch() && (!OnlineState::IsOnline() || OnlineTrainingBattle::IsActive());
 }
 
 bool GameState::AllowsPalettes()

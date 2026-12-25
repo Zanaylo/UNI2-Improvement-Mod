@@ -7,6 +7,7 @@ namespace GameState
 	int GetBattleMode();
 	int GetTrainingFlag();
 	bool IsTrainingBattle();
+	bool IsPracticeBattle();
 
 	bool IsInMatch();
 
@@ -17,6 +18,7 @@ namespace GameState
 	bool IsBattleTicking();
 
 	bool AllowsTrainingTools();
+	bool AllowsTrainingOverlays();
 
 	bool AllowsPalettes();
 

@@ -159,9 +159,8 @@ void PatchWindow::DrawRestart()
 
 	if (chosen >= 0 && !online)
 	{
-		UiText::Warn("Online: %s is only used in player matches where everyone in the room has the "
-			"mod and the same patch. Ranked, casual and everyone else get the installed game, "
-			"switched before the match starts.", NameOf(GamePatches::Get(chosen)));
+		UiText::Warn("Online: %s is used in player matches when both players have the mod and "
+			"picked it. Ranked, casual and other matches use the installed game.", NameOf(GamePatches::Get(chosen)));
 	}
 
 	bool automatic = GamePatches::IsAuto();

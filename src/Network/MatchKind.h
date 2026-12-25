@@ -12,6 +12,7 @@ namespace MatchKind
 	};
 
 	void Tick(const NetLink::Snapshot& snapshot);
+	bool IsKnown();
 	Kind Classify();
 
 	const char* Describe(Kind kind);

@@ -5,6 +5,8 @@
 #include "Game/Engine/CodeSignatures.h"
 #include "Game/Engine/GameOffsets.h"
 #include "Game/Replays/ReplayRecord.h"
+#include "Network/OnlineTrainingBattle.h"
+#include "Network/OnlineTrainingRoom.h"
 
 #include <Windows.h>
 
@@ -87,6 +89,9 @@ bool IsTakeState(uint32_t wanted)
 
 bool LiveRecording::IsRecording()
 {
+	if (OnlineTrainingBattle::IsActive() || OnlineTrainingRoom::IsTrainingRoom())
+		return false;
+
 	return IsTakeState(GameOffsets::kReplayTakeRecording);
 }
 
@@ -128,6 +133,9 @@ bool LiveRecording::ClearWinnerSide(int unwritten)
 bool LiveRecording::Capture(std::vector<uint8_t>& outPayload)
 {
 	outPayload.clear();
+
+	if (OnlineTrainingBattle::IsActive() || OnlineTrainingRoom::IsTrainingRoom())
+		return false;
 
 	const uintptr_t serialize = CodeSignatures::Address(GameOffsets::kFnSerializeReplay);
 	const uintptr_t release = CodeSignatures::Address(GameOffsets::kFnFreeByteVector);

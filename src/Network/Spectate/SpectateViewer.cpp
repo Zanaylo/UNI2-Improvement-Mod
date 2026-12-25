@@ -232,6 +232,12 @@ bool FollowPatch()
 	const int index = ModHandshake::IndexOfData(patch);
 	char status[192] = {};
 
+	if (index == ModHandshake::kDataPending)
+	{
+		g_matchReady = true;
+		return false;
+	}
+
 	if (index == ModHandshake::kNoData)
 	{
 		snprintf(status, sizeof(status), "the host plays on %.48s, which you do not have. Waiting for the next match", patch);

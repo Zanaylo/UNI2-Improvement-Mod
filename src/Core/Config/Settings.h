@@ -74,6 +74,9 @@ namespace Settings
 	void ApplySettings();
 	std::string GetIniPath();
 
+	int GetInt(const char* section, const char* key, int fallback);
+	std::string GetString(const char* section, const char* key, const char* fallback);
+
 	void SaveInt(const char* section, const char* key, int value);
 	void SaveString(const char* section, const char* key, const char* value);
 	void SaveFloat(const char* section, const char* key, float value);

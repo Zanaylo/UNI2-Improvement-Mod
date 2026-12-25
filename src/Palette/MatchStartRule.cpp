@@ -10,3 +10,11 @@ MatchStartRule::Start MatchStartRule::Decide(bool hasSlotFile, bool extendedSlot
 
 	return Start::Remembered;
 }
+
+MatchStartRule::Start MatchStartRule::DecideAfterReload(bool sameCharacter, bool hadFile, bool hasSlotFile)
+{
+	if (sameCharacter)
+		return hadFile ? Start::Kept : Start::GamePick;
+
+	return hasSlotFile ? Start::SlotFile : Start::Remembered;
+}

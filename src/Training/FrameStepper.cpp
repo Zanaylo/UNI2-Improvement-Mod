@@ -23,6 +23,8 @@
 #include "Training/Meter/StateRecorder.h"
 #include "Training/Dummy/PlayerControl.h"
 #include "Training/Combo/ComboRunner.h"
+#include "Training/SaveStates/ResetTimer.h"
+#include "Training/SaveStates/TakeoverSaveStates.h"
 #include "Training/StopTime.h"
 #include "Game/Engine/CodeSignatures.h"
 
@@ -50,6 +52,10 @@ int g_stepSize = 1;
 bool g_repaintRequested = false;
 
 FrameStepper::FreezeMode g_mode = FrameStepper::FreezeMode::TickSuppress;
+FrameStepper::FreezeMode g_modeBeforeHold = FrameStepper::FreezeMode::TickSuppress;
+bool g_holding = false;
+FrameStepper::BeforeResumeFn g_beforeResume = nullptr;
+FrameStepper::BeforeResumeFn g_onRelease = nullptr;
 
 int g_stopTimeFrames = kDefaultStopTimeFrames;
 int g_refreshTicks = kDefaultRefreshTicks;
@@ -66,13 +72,54 @@ void ReleaseStopTime()
 	g_stopTimeHeld = false;
 }
 
+void EndHold()
+{
+	g_beforeResume = nullptr;
+	g_onRelease = nullptr;
+
+	if (!g_holding)
+		return;
+
+	g_holding = false;
+	g_mode = g_modeBeforeHold;
+}
+
 void ForgetPause()
 {
+	EndHold();
 	g_paused = false;
 	g_pendingSteps = 0;
 	g_resumeCountdown = 0;
 	g_pendingResumeDelay = 0;
 	g_stopTimeHeld = false;
+}
+
+void BeginHold(int frames, FrameStepper::FreezeMode mode)
+{
+	if (!g_holding)
+		g_modeBeforeHold = g_mode;
+
+	g_holding = true;
+	g_onRelease = nullptr;
+	g_stopTimeHeld = false;
+	FrameStepper::FreezeFor(frames, mode);
+}
+
+bool CanHold(int frames)
+{
+	return frames > 0 && !OnlineState::IsOnline() && GameState::AllowsTrainingTools();
+}
+
+void ReleaseHold()
+{
+	const FrameStepper::BeforeResumeFn onRelease = g_onRelease;
+	EndHold();
+
+	if (onRelease == nullptr)
+		return;
+
+	ReleaseStopTime();
+	onRelease();
 }
 
 uint64_t g_callCount = 0;
@@ -113,6 +160,9 @@ void __fastcall HookedFrameUpdate(void* outputByte, void* unused)
 	MemoryMap::InvalidateEffectSlotCache();
 	HitboxData::InvalidateFrameCache();
 
+	TakeoverSaveStates::OnGameTick();
+	ResetTimer::BeforeTick();
+
 	{
 		Profiler::Scope scope(Profiler::Section_TickDummy);
 		DummyRecorder::Update();
@@ -131,6 +181,7 @@ void __fastcall HookedFrameUpdate(void* outputByte, void* unused)
 		{
 			g_resumeCountdown = 0;
 			g_paused = false;
+			ReleaseHold();
 
 			if (g_stopTimeHeld)
 			{
@@ -138,12 +189,16 @@ void __fastcall HookedFrameUpdate(void* outputByte, void* unused)
 				g_stopTimeHeld = false;
 			}
 		}
+		else if (g_resumeCountdown == 1 && g_beforeResume != nullptr)
+		{
+			g_beforeResume();
+		}
 	}
 
 	const bool freezing = g_paused && allowed;
 
 	if (freezing && FrameStepper::GetEffectiveMode() == FrameStepper::FreezeMode::StopTime &&
-		!FrameMeter::IsSuperFlashRunning())
+		(g_holding || !FrameMeter::IsSuperFlashRunning()))
 	{
 
 		const bool advancing = g_pendingSteps > 0;
@@ -226,7 +281,11 @@ void __fastcall HookedFrameUpdate(void* outputByte, void* unused)
 	for (int extra = 0; extra < FrameStepper::kMostCatchUpUpdates && g_catchUp != nullptr && g_catchUp(); ++extra)
 		RunGameUpdate(outputByte, unused);
 
-	SampleObservers();
+	const bool showingHeldFrame = g_holding && g_resumeCountdown > 0;
+
+	if (!showingHeldFrame)
+		SampleObservers();
+
 	ComboRunner::AfterTick();
 	Profiler::EndTickFrame();
 }
@@ -301,7 +360,7 @@ bool FrameStepper::SuppressesTicks()
 	if (GetEffectiveMode() == FreezeMode::TickSuppress)
 		return true;
 
-	return FrameMeter::IsSuperFlashRunning();
+	return !g_holding && FrameMeter::IsSuperFlashRunning();
 }
 
 bool FrameStepper::NeedsFrozenFrameReplay()
@@ -325,7 +384,10 @@ void FrameStepper::SetPaused(bool paused)
 	{
 
 		if (paused)
+		{
 			g_resumeCountdown = 0;
+			g_beforeResume = nullptr;
+		}
 
 		return;
 	}
@@ -340,6 +402,7 @@ void FrameStepper::SetPaused(bool paused)
 	g_paused = paused;
 	g_pendingSteps = 0;
 	g_resumeCountdown = 0;
+	EndHold();
 
 	if (paused)
 	{
@@ -460,6 +523,8 @@ void FrameStepper::FreezeFor(int frames, FreezeMode mode)
 	if (frames <= 0 || OnlineState::IsOnline() || !GameState::AllowsTrainingTools())
 		return;
 
+	g_beforeResume = nullptr;
+
 	if (IsModeSupported(mode))
 		g_mode = mode;
 
@@ -471,6 +536,33 @@ void FrameStepper::FreezeFor(int frames, FreezeMode mode)
 	g_pendingResumeDelay = 0;
 	g_resumeCountdown = frames;
 	g_ticksSinceApply = g_refreshTicks;
+}
+
+void FrameStepper::StartCountdown(int frames, BeforeResumeFn beforeResume)
+{
+	if (!CanHold(frames))
+		return;
+
+	BeginHold(frames, FreezeMode::TickSuppress);
+	g_beforeResume = beforeResume;
+
+	// The picture on screen is still the one from before the load or reset: a held tick draws nothing.
+	RequestStep(1);
+}
+
+void FrameStepper::StartHitstopCountdown(int frames, BeforeResumeFn onRelease)
+{
+	if (!CanHold(frames))
+		return;
+
+	BeginHold(frames, FreezeMode::StopTime);
+	g_onRelease = onRelease;
+}
+
+bool FrameStepper::PausesWithHitstop()
+{
+	const FreezeMode mode = g_holding ? g_modeBeforeHold : g_mode;
+	return mode == FreezeMode::StopTime && IsModeSupported(mode) && !ReplayState::IsPlaying();
 }
 
 void FrameStepper::SetManualResumeDelay(int frames)
@@ -498,6 +590,9 @@ uint64_t FrameStepper::GetCallCount()
 
 void FrameStepper::Update()
 {
-	if (SceneWatch::Raw() != GameOffsets::kSceneBattle)
-		ForgetPause();
+	if (SceneWatch::Raw() == GameOffsets::kSceneBattle)
+		return;
+
+	ForgetPause();
+	ResetTimer::Forget();
 }

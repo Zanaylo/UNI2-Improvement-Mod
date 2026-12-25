@@ -4,6 +4,7 @@
 #include "Core/logger.h"
 #include "Core/utils.h"
 #include "Game/Engine/GameOffsets.h"
+#include "Game/Menus/TrainingMenuPages.h"
 #include "Hooks/GameHook.h"
 #include "Hooks/HookManager.h"
 #include "Game/Engine/CodeSignatures.h"
@@ -95,6 +96,7 @@ typedef int(__fastcall* TurnPageFn)(void* self, void* unused, int delta);
 typedef int(__fastcall* ResetPageFn)(void* self, void* unused, int page);
 typedef int(__fastcall* CloseFn)(void* self, void* unused, int actionId);
 typedef void(__fastcall* PushItemFn)(void* self, void* unused, const MenuItem* item);
+typedef void(__fastcall* SetTextFn)(void* self, void* unused, const char* text);
 typedef void*(__fastcall* ReallocateFn)(void* self, void* unused, void* where, const void* value);
 
 GameHook<BuildFn> g_buildHook("TrainingMenuBuild");
@@ -377,9 +379,14 @@ void RememberPage(void* menu)
 		: -1;
 }
 
-int Wrap(int value, int count)
+unsigned HiddenPages()
 {
-	return (value % count + count) % count;
+	unsigned hidden = 0;
+
+	for (int i = 0; i < g_clientCount; ++i)
+		hidden |= g_clients[i]->HiddenGamePages();
+
+	return hidden;
 }
 
 int Physical(int logical)
@@ -424,6 +431,88 @@ bool AppendTitle(GameVector& page, const TrainingMenu::PageSpec& spec)
 	title.type = GameOffsets::kMenuItemTypeTitle;
 
 	return PushItem(page, title);
+}
+
+void HideRow(void* menu, int id)
+{
+	for (int page = 0; page < GameOffsets::kTrainingMenuPageCount; ++page)
+	{
+		const GameVector& items = Pages(menu)[page];
+		GameVector& rows = SelectableRows(menu)[page];
+
+		if (rows.Count() > kMaxRows)
+			continue;
+
+		RowList kept = {};
+		ReadRows(rows, kept);
+		int count = 0;
+
+		for (int i = 0; i < kept.count; ++i)
+		{
+			const int index = kept.rows[i];
+			const MenuItem* const item = index >= 0 && index < items.Count()
+				? static_cast<const MenuItem*>(items.begin[index])
+				: nullptr;
+
+			if (item == nullptr || item->id != id)
+				kept.rows[count++] = index;
+		}
+
+		if (count == kept.count || count == 0)
+			continue;
+
+		kept.count = count;
+		AssignRows(rows, kept);
+	}
+}
+
+// The game frees both texts when the menu closes; a pointer into the mod here corrupted the heap (0xc0000374).
+bool Label(MenuItem& item, const char* word, const char* info)
+{
+	const SetTextFn setWord = GameFunction<SetTextFn>(GameOffsets::kFnMenuItemSetWord);
+	const SetTextFn setInfo = GameFunction<SetTextFn>(GameOffsets::kFnMenuItemSetInfo);
+
+	if (setWord == nullptr || setInfo == nullptr)
+		return false;
+
+	setWord(&item, nullptr, word);
+	setInfo(&item, nullptr, info);
+	return true;
+}
+
+void ChangeGameRows(void* menu)
+{
+	for (int c = 0; c < g_clientCount; ++c)
+	{
+		const TrainingMenu::IClient* const client = g_clients[c];
+		const int count = client != nullptr ? client->GameRowCount() : 0;
+
+		for (int i = 0; i < count; ++i)
+		{
+			const TrainingMenu::GameRowSpec row = client->GameRow(i);
+
+			if (row.word == nullptr)
+			{
+				HideRow(menu, row.id);
+				continue;
+			}
+
+			if (MenuItem* const item = FindItem(menu, row.id))
+				Label(*item, row.word, row.info);
+		}
+	}
+}
+
+void ChangeGameRowsGuarded(void* menu)
+{
+	__try
+	{
+		ChangeGameRows(menu);
+	}
+	__except (EXCEPTION_EXECUTE_HANDLER)
+	{
+		LOG("TrainingMenu: changing the game's rows faulted");
+	}
 }
 
 int AppendPages(void* menu)
@@ -567,6 +656,32 @@ bool ConfirmedModRow(void* menu)
 	return MenuInput::Read(Player(menu), input) && input.confirm && client->OnConfirm(SelectedId(menu));
 }
 
+bool ConfirmedGameRow(void* menu)
+{
+	if ((HoldsMenu(menu) && g_extra.activeExtra >= 0) || Field<int>(menu, GameOffsets::kTrainingMenuWindowActive) == 0)
+		return false;
+
+	bool wanted = false;
+
+	for (int c = 0; c < g_clientCount; ++c)
+		wanted = wanted || (g_clients[c] != nullptr && g_clients[c]->GameRowCount() > 0);
+
+	MenuInput::State input = {};
+
+	if (!wanted || !MenuInput::Read(Player(menu), input) || !input.confirm)
+		return false;
+
+	const int id = SelectedId(menu);
+
+	for (int c = 0; c < g_clientCount; ++c)
+	{
+		if (g_clients[c] != nullptr && g_clients[c]->OnConfirmGameRow(id))
+			return true;
+	}
+
+	return false;
+}
+
 bool HoldForModal(void* menu)
 {
 	TrainingMenu::IModal* const modal = g_modal.load();
@@ -619,6 +734,7 @@ int __fastcall HookedBuild(void* menu, void* unused)
 	if (built == 0)
 		return built;
 
+	ChangeGameRowsGuarded(menu);
 	ReportBuild(AppendPageGuarded(menu));
 
 	if (!g_extra.ready)
@@ -696,7 +812,7 @@ void __fastcall HookedUpdate(void* menu, void* unused)
 	g_menu = menu;
 	ReloadOpenMenuIfRequested(menu);
 
-	if (!HoldForModal(menu) && !ConfirmedModRow(menu))
+	if (!HoldForModal(menu) && !ConfirmedModRow(menu) && !ConfirmedGameRow(menu))
 	{
 		ClampCursor(menu);
 
@@ -736,13 +852,16 @@ int __fastcall HookedOpenPicker(void* menu, void* unused, int id, int flag)
 
 int __fastcall HookedTurnPage(void* menu, void* unused, int delta)
 {
-	if (!HoldsMenu(menu) || delta == 0)
+	const bool held = HoldsMenu(menu);
+	const unsigned hidden = HiddenPages();
+
+	if (delta == 0 || (!held && hidden == 0))
 		return g_turnHook.Original()(menu, unused, delta);
 
-	const int total = GameOffsets::kTrainingMenuPageCount + g_extra.pageCount;
+	const int total = GameOffsets::kTrainingMenuPageCount + (held ? g_extra.pageCount : 0);
 	const int from = LogicalPage(menu);
 	const int to = delta == GameOffsets::kTrainingMenuFirstPageDelta ? 0
-		: Wrap(from + (delta > 0 ? 1 : -1), total);
+		: TrainingMenuPages::Next(from, delta > 0 ? 1 : -1, total, hidden);
 	const int nextExtra = to >= GameOffsets::kTrainingMenuPageCount
 		? to - GameOffsets::kTrainingMenuPageCount
 		: -1;
@@ -760,7 +879,9 @@ int __fastcall HookedTurnPage(void* menu, void* unused, int delta)
 		Field<int>(menu, GameOffsets::kTrainingMenuCursorShown) = g_extra.cursors[nextExtra];
 	}
 
-	ClampCursor(menu);
+	if (held)
+		ClampCursor(menu);
+
 	return result;
 }
 
@@ -788,13 +909,20 @@ int __fastcall HookedResetPage(void* menu, void* unused, int page)
 
 void __cdecl AdjustDots(uintptr_t caller, int* arguments)
 {
-	if (caller - GetGameBaseAddress() != GameOffsets::kMenuPageDotsTrainingReturn || !HoldsLiveMenu())
+	if (caller - GetGameBaseAddress() != GameOffsets::kMenuPageDotsTrainingReturn)
 		return;
 
-	arguments[1] += g_extra.pageCount;
+	if (HoldsLiveMenu())
+	{
+		arguments[1] += g_extra.pageCount;
 
-	if (g_extra.activeExtra >= 0)
-		arguments[0] = GameOffsets::kTrainingMenuPageCount + g_extra.activeExtra;
+		if (g_extra.activeExtra >= 0)
+			arguments[0] = GameOffsets::kTrainingMenuPageCount + g_extra.activeExtra;
+	}
+
+	const unsigned hidden = HiddenPages();
+	arguments[0] -= TrainingMenuPages::HiddenBefore(arguments[0], hidden);
+	arguments[1] -= TrainingMenuPages::HiddenBefore(arguments[1], hidden);
 }
 
 __declspec(naked) void HookedDots()
@@ -956,6 +1084,16 @@ bool TrainingMenu::SetItemWord(int id, const char* word)
 		return false;
 
 	return TryWriteMemory(const_cast<char*>(item->word), word, nextLength + 1);
+}
+
+bool TrainingMenu::LabelItem(int id, const char* word, const char* info)
+{
+	MenuItem* const item = g_menu != nullptr && word != nullptr ? FindItem(g_menu, id) : nullptr;
+
+	if (item == nullptr)
+		return false;
+
+	return Label(*item, word, info);
 }
 
 bool TrainingMenu::IsActive()

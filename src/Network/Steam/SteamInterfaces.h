@@ -16,9 +16,11 @@ namespace SteamInterfaces
 	uint64_t GetLocalSteamId();
 
 	bool SetLobbyMemberData(uint64_t lobby, const char* key, const char* value);
+	bool SetLobbyData(uint64_t lobby, const char* key, const char* value);
 
 	int GetNumLobbyMembers(uint64_t lobby);
 	int GetLobbyMemberLimit(uint64_t lobby);
+	uint64_t GetLobbyByIndex(int index);
 	uint64_t GetLobbyMemberByIndex(uint64_t lobby, int index);
 	const char* GetLobbyMemberData(uint64_t lobby, uint64_t member, const char* key);
 	const char* GetLobbyData(uint64_t lobby, const char* key);

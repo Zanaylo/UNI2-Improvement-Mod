@@ -15,6 +15,7 @@
 #include "Network/InputDelay.h"
 #include "Network/InputDelayRule.h"
 #include "Network/MatchConnectSpeed.h"
+#include "Network/StandbyRecovery.h"
 #include "Network/ModChannel.h"
 #include "Network/ModHandshake.h"
 #include "Network/ModPresence.h"
@@ -383,7 +384,17 @@ void NetplayWindow::DrawMatchConnect()
 		Settings::SaveInt(kNetplaySection, "StandbyLagFix", standbyFix ? 1 : 0);
 	}
 
+	bool standbyRecovery = g_modVals.standbyErrorRecovery;
+
+	if (ImGui::Checkbox(TrLabel("Stay in training queue after standby connection errors"), &standbyRecovery))
+	{
+		g_modVals.standbyErrorRecovery = standbyRecovery;
+		StandbyRecovery::SetEnabled(standbyRecovery);
+		Settings::SaveInt(kNetplaySection, "StandbyErrorRecovery", standbyRecovery ? 1 : 0);
+	}
+
 	const MatchConnectSpeed::Stats stats = MatchConnectSpeed::GetStats();
+	const StandbyRecovery::Stats recoveryStats = StandbyRecovery::GetStats();
 
 	if (!stats.installed)
 	{
@@ -405,6 +416,9 @@ void NetplayWindow::DrawMatchConnect()
 
 	if (stats.standbyLagFixEnabled && stats.standbySkipCount > 0)
 		UiText::Muted("Training standby mutex hitches avoided: %ld", stats.standbySkipCount);
+
+	if (recoveryStats.installed && recoveryStats.enabled && recoveryStats.recoveredCount > 0)
+		UiText::Muted("Training standby errors recovered: %ld", recoveryStats.recoveredCount);
 }
 
 void NetplayWindow::DrawRoomWatch()
@@ -534,18 +548,10 @@ void NetplayWindow::DrawNetcodeStatus()
 void NetplayWindow::DrawNetworkLogTab()
 {
 	ImGui::TextUnformatted(Tr("Network log"));
-	UiText::Help("Network events are included automatically when session logging is enabled in Debug -> Log (capped at 2 MB).");
+	UiText::Help("Connection info is part of the mod's log, on the lines that start with Net.");
 
-	if (NetLog::IsEnabled())
-	{
-		UiText::Good("Session logging is on.");
-		if (NetLog::Path()[0] != 0)
-			UiText::Muted("%s", NetLog::Path());
-	}
-	else
-	{
-		UiText::Muted("Session logging is off.");
-	}
+	if (NetLog::Path()[0] != 0)
+		UiText::Muted("%s", NetLog::Path());
 
 	if (NetLog::Dropped() > 0)
 		UiText::Warn("%u line(s) were dropped because they came faster than the file was written.", NetLog::Dropped());

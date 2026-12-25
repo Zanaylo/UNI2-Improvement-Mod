@@ -204,10 +204,10 @@ bool FixedBatchRenderer::CompileShaders(char* status, size_t capacity)
 
 	ComRef<ID3DBlob> errors;
 	const std::string shader = std::string(kScreenToClipHlsl) + kShader;
-	HRESULT result = compile(shader.data(), shader.size(), "FixedBatch", nullptr, nullptr, "VertexMain", "vs_5_1", 0, 0,
+	HRESULT result = compile(shader.data(), shader.size(), "FixedBatch", nullptr, nullptr, "VertexMain", "vs_5_0", 0, 0,
 		m_vertexShader.Out(), errors.Out());
 	if (SUCCEEDED(result))
-		result = compile(shader.data(), shader.size(), "FixedBatch", nullptr, nullptr, "PixelMain", "ps_5_1", 0, 0, m_pixelShader.Out(),
+		result = compile(shader.data(), shader.size(), "FixedBatch", nullptr, nullptr, "PixelMain", "ps_5_0", 0, 0, m_pixelShader.Out(),
 			errors.Out());
 
 	if (FAILED(result))

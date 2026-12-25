@@ -14,6 +14,7 @@ namespace SpectatorStore
 
 	void SetFeedOnly(bool feedOnly);
 	bool IsFeedOnly();
+	void MarkHostEnded();
 
 	void StoreHistory(int first, int count, int bytes, const uint8_t* data);
 

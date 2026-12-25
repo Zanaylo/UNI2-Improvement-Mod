@@ -5,30 +5,24 @@ problem happened, not a later one.
 
 | File | What it is |
 |---|---|
-| `UNI2_IM_<date>_<time>.log` | the session log, one per run, the twenty newest kept |
-| `UNI2_IM_NET_<date>_<time>.log` | the network log, the ten newest kept |
+| `UNI2_IM_<date>_<time>.log` | everything the mod logs, one file per run, kept for 3 days |
 | `crash_<date>_<time>_<kind>.dmp` | a crash or hang dump, the ten newest kept |
 | `UNI2_IM_meter_<date>_<time>_NN.csv` | frame meter traces, only with `[Debug] MeterTrace = 1` |
 
-Both logs are off until you turn them on. The session log needs `[Debug] Logging = 1` in
-`UNI2-IM\Config\Debug.ini`. The network log has a tick box, **Write the network log**, in the Netplay
-window's Network log tab, or `[Netplay] NetLog = 1` in `UNI2-IM\Config\Netplay.ini`.
+The log is always on: there is nothing to turn on. It holds the mod, the network and the GekkoNet lines in one
+file, up to 20 MB. When the game starts, the mod deletes the logs older than 3 days, so copy the file before
+that if you want to keep it.
 
 ## A match felt worse with the mod
 
-Turn the network log on, play the match that feels wrong, then send `UNI2_IM_NET_*.log`. Nothing is written
-before you turn it on, so it has to be on for the run where it happened.
+Play the match that feels wrong, then send the `UNI2_IM_*.log` of that run. The network lines start with `Net:`.
 
-It holds one line per second of the match with the frame times, how long the mod
+There is one line per second of the match with the frame times, how long the mod
 itself took each frame, the rollbacks, the ping and how many of your inputs the other side has not confirmed.
 It also records every packet the mod sent, and the reason whenever it held one back.
 
 That file is what separates the three possible answers: the mod costing you frames, the connection itself, or
 the other player's machine.
-
-If you want the whole picture, turn on **Include GGPO's own lines** in the Netplay window's Network log tab
-first. That adds what the netcode says about syncing and lost packets, which the game normally throws away.
-The lines it writes every frame are counted once a second instead of written out, so the file stays small.
 
 ## The game crashed
 

@@ -28,4 +28,7 @@ namespace PaletteChoice
 	void NoteBare(int player);
 
 	unsigned GetGeneration(int player);
+
+	void HoldForReload();
+	void DropReloadHold();
 }

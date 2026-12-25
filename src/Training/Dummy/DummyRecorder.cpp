@@ -10,6 +10,7 @@
 #include "Overlay/Framework/WindowManager.h"
 #include "Training/Meter/FrameMeter.h"
 #include "Training/FrameStepper.h"
+#include "Training/SaveStates/ResetTimer.h"
 #include "Game/Engine/CodeSignatures.h"
 
 #include <MinHook.h>
@@ -269,6 +270,11 @@ void UpdateForcedSlots()
 	}
 }
 
+bool IsCountdownAhead()
+{
+	return FrameStepper::GetResumeCountdown() > 0 || ResetTimer::IsWaiting();
+}
+
 void UpdateReversalAfterRestart()
 {
 	const FrameMeter::AutoPauseConfig config = FrameMeter::GetAutoPause();
@@ -314,7 +320,7 @@ void UpdateReversalAfterRestart()
 
 	if (g_reversalWaiting)
 	{
-		if (FrameStepper::GetResumeCountdown() > 0)
+		if (IsCountdownAhead())
 			return;
 
 		g_reversalWaiting = false;
@@ -328,6 +334,12 @@ void UpdateReversalAfterRestart()
 
 	if (!restarted || !config.reversalAfterRestart || !GameState::AllowsTrainingTools())
 		return;
+
+	if (IsCountdownAhead())
+	{
+		g_reversalWaiting = true;
+		return;
+	}
 
 	if (config.reversalAfterCountdown && config.resumeDelayFrames > 0)
 	{

@@ -8,6 +8,7 @@
 #include "Hooks/GameHook.h"
 #include "Hooks/HookManager.h"
 #include "Network/ModChannel.h"
+#include "Network/NetGate.h"
 #include "Network/NetLink.h"
 #include "Network/NetLog.h"
 #include "Network/Spectate/SpectateCode.h"
@@ -471,7 +472,8 @@ void Stream(DWORD now, const NetLink::Snapshot& link)
 	g_streamedAt = now;
 
 	const int confirmed = ConfirmedFrameFor(link);
-	const bool linkBusy = link.netplayActive && link.hasPeer && link.peer.pending > 0;
+	const bool linkBusy = link.netplayActive && link.hasPeer &&
+		NetGate::IsLinkBusy(link.peer.pending, link.peer.ping);
 	bool catchUpServed = false;
 	size_t index = 0;
 

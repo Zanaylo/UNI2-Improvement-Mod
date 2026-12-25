@@ -77,6 +77,7 @@
     <Link>
       <SubSystem>Windows</SubSystem>
       <ModuleDefinitionFile>resource\dinput8.def</ModuleDefinitionFile>
+      <EntryPointSymbol>ModuleEntry</EntryPointSymbol>
       <ImageHasSafeExceptionHandlers>false</ImageHasSafeExceptionHandlers>
       <AdditionalDependencies>d3d9.lib;dbghelp.lib;winmm.lib;imm32.lib;rmlui.lib;freetype.lib;%(AdditionalDependencies)</AdditionalDependencies>
       <AdditionalLibraryDirectories>$(ProjectDir)depends\rmlui\lib\Win32\$(Configuration);%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>
@@ -110,12 +111,6 @@
       <OptimizeReferences>true</OptimizeReferences>
       <GenerateDebugInformation>true</GenerateDebugInformation>
     </Link>
-  </ItemDefinitionGroup>
-
-  <ItemDefinitionGroup Condition="'$(EnableLogging)'=='true'">
-    <ClCompile>
-      <PreprocessorDefinitions>FORCE_LOGGING;%(PreprocessorDefinitions)</PreprocessorDefinitions>
-    </ClCompile>
   </ItemDefinitionGroup>
 
   <ItemDefinitionGroup Condition="'$(FullEmbeds)'=='true'">
@@ -188,6 +183,8 @@
     <ClCompile Include="src\Core\Text\Catalogs\MainPortuguese.cpp" />
     <ClCompile Include="src\Core\Text\Catalogs\MainSpanish.cpp" />
     <ClCompile Include="src\Overlay\Widgets\LanguageCombo.cpp" />
+    <ClCompile Include="src\Overlay\Widgets\GekkoNetInstall.cpp" />
+    <ClCompile Include="src\Overlay\Widgets\GekkoNetCardRule.cpp" />
     <ClCompile Include="src\Overlay\Panels\MiscPanel.cpp" />
     <ClCompile Include="src\Game\Customize\PortraitLayer.cpp" />
     <ClCompile Include="src\Game\Customize\PortraitPicks.cpp" />
@@ -222,6 +219,7 @@
     <ClCompile Include="src\Core\Formats\ImageOps.cpp" />
     <ClCompile Include="src\Core\Formats\DdsImage.cpp" />
     <ClCompile Include="src\Core\Boot\dllmain.cpp" />
+    <ClCompile Include="src\Core\Boot\ModuleEntry.cpp" />
     <ClCompile Include="src\D3D9\Device\GraphicsWrapper.cpp" />
     <ClCompile Include="src\D3D9\Device\DgVoodoo.cpp" />
     <ClCompile Include="src\D3D9\Device\Dxvk.cpp" />
@@ -258,6 +256,7 @@
     <ClCompile Include="src\Network\RoomWatch\RoomWatchInbox.cpp" />
     <ClCompile Include="src\Network\RoomWatch\RoomWatchViewer.cpp" />
     <ClCompile Include="src\Network\RoomWatch\PostMatchBarrierRule.cpp" />
+    <ClCompile Include="src\Network\RoomWatch\NextMatchRule.cpp" />
     <ClCompile Include="src\Game\Lobby\RoomHeaderGuard.cpp" />
     <ClCompile Include="src\Network\Spectate\SpectateMatch.cpp" />
     <ClCompile Include="src\Network\Spectate\SpectateHost.cpp" />
@@ -309,6 +308,11 @@
     <ClCompile Include="src\Game\Patches\GamePatches.cpp" />
     <ClCompile Include="src\Game\Patches\InstalledBuild.cpp" />
     <ClCompile Include="src\Game\Patches\PatchLibrary.cpp" />
+    <ClCompile Include="src\Game\Patches\PatchDigestCache.cpp" />
+    <ClCompile Include="src\Game\Patches\PatchDigest.cpp" />
+    <ClCompile Include="src\Game\Patches\PatchRoster.cpp" />
+    <ClCompile Include="src\Game\Patches\PatchTutorial.cpp" />
+    <ClCompile Include="src\Game\Patches\ScriptConstants.cpp" />
     <ClCompile Include="src\Overlay\Windows\PatchWindow.cpp" />
     <ClCompile Include="src\Game\Audio\UserMusic.cpp" />
     <ClCompile Include="src\Game\Audio\SeListFile.cpp" />
@@ -341,6 +345,9 @@
     <ClCompile Include="src\Game\Characters\CharaSlots.cpp" />
     <ClCompile Include="src\Game\Characters\AddedCharacters.cpp" />
     <ClCompile Include="src\Game\Characters\GameRoster.cpp" />
+    <ClCompile Include="src\Game\Characters\CharacterLock.cpp" />
+    <ClCompile Include="src\Game\Characters\LockedCardArt.cpp" />
+    <ClCompile Include="src\Game\Characters\LockedCards.cpp" />
     <ClCompile Include="src\Game\Characters\RosterDeclarations.cpp" />
     <ClCompile Include="src\Game\Characters\RosterText.cpp" />
     <ClCompile Include="src\Game\Characters\ScriptCapacity.cpp" />
@@ -451,10 +458,16 @@
     <ClCompile Include="src\Network\RollbackStats.cpp" />
     <ClCompile Include="src\Network\SaveStatePatch.cpp" />
     <ClCompile Include="src\Network\SaveStatePool.cpp" />
+    <ClCompile Include="src\Network\GgpoInputPacket.cpp" />
+    <ClCompile Include="src\Network\ReceiveGuard.cpp" />
+    <ClCompile Include="src\Network\RoomDataGuard.cpp" />
     <ClCompile Include="src\Network\TimeSyncPatch.cpp" />
     <ClCompile Include="src\Network\TimeSyncTuning.cpp" />
     <ClCompile Include="src\Network\BulkRle.cpp" />
     <ClCompile Include="src\Network\MatchConnectSpeed.cpp" />
+    <ClCompile Include="src\Network\RoomSearchDedup.cpp" />
+    <ClCompile Include="src\Network\StandbyRecovery.cpp" />
+    <ClCompile Include="src\Network\StandbyRecoveryRule.cpp" />
     <ClCompile Include="src\Network\NetcodeChoice.cpp" />
     <ClCompile Include="src\Network\BackgroundUpload.cpp" />
     <ClCompile Include="src\Network\BattleProgress.cpp" />
@@ -511,6 +524,7 @@
     <ClCompile Include="src\Core\Config\IniDocument.cpp" />
     <ClCompile Include="src\Core\Config\IniStore.cpp" />
     <ClCompile Include="src\Core\logger.cpp" />
+    <ClCompile Include="src\Core\Log\LogRetention.cpp" />
     <ClCompile Include="src\Core\Log\LogText.cpp" />
     <ClCompile Include="src\Core\Log\LogRing.cpp" />
     <ClCompile Include="src\Core\Log\LogFormat.cpp" />
@@ -661,6 +675,9 @@
     <ClCompile Include="src\Network\ModHandshake.cpp" />
     <ClCompile Include="src\Network\MatchKind.cpp" />
     <ClCompile Include="src\Network\OnlinePatch.cpp" />
+    <ClCompile Include="src\Network\OnlineTrainingBattle.cpp" />
+    <ClCompile Include="src\Network\OnlineTrainingPanels.cpp" />
+    <ClCompile Include="src\Network\OnlineTrainingRoom.cpp" />
     <ClCompile Include="src\Game\Battle\BattleDataReload.cpp" />
     <ClCompile Include="src\Palette\PaletteBinder.cpp" />
     <ClCompile Include="src\Palette\PaletteDrawProbe.cpp" />
@@ -860,6 +877,21 @@
     <ClCompile Include="src\D3D9\Device\DeviceMethods.cpp" />
     <ClCompile Include="src\D3D9\Device\D3D9On12.cpp" />
     <ClCompile Include="src\D3D9\Device\RendererChoice.cpp" />
+    <ClCompile Include="src\D3D9\Device11\AddressMap.cpp" />
+    <ClCompile Include="src\D3D9\Device11\CommandList.cpp" />
+    <ClCompile Include="src\D3D9\Device11\CommandPlayer.cpp" />
+    <ClCompile Include="src\D3D9\Device11\DepthAreaClear.cpp" />
+    <ClCompile Include="src\D3D9\Device11\Device.cpp" />
+    <ClCompile Include="src\D3D9\Device11\Driver.cpp" />
+    <ClCompile Include="src\D3D9\Device11\Footprints.cpp" />
+    <ClCompile Include="src\D3D9\Device11\Pipeline.cpp" />
+    <ClCompile Include="src\D3D9\Device11\Queue.cpp" />
+    <ClCompile Include="src\D3D9\Device11\Resource.cpp" />
+    <ClCompile Include="src\D3D9\Device11\RootSignature.cpp" />
+    <ClCompile Include="src\D3D9\Device11\ShaderUsage.cpp" />
+    <ClCompile Include="src\D3D9\Device11\StateTranslation.cpp" />
+    <ClCompile Include="src\D3D9\Device11\StreamRing.cpp" />
+    <ClCompile Include="src\D3D9\Device11\Unsupported.cpp" />
     <ClCompile Include="src\D3D9\Device12\Direct3D12FrontEnd.cpp" />
     <ClCompile Include="src\D3D9\Device12\WindowPlacement.cpp" />
     <ClCompile Include="src\D3D9\Overlay12\OverlayCompositor.cpp" />
@@ -981,7 +1013,7 @@
     <ClCompile Include="src\Game\Menus\UiAssets.cpp" />
     <ClCompile Include="src\Overlay\Windows\PerformanceWindow.cpp" />
     <ClCompile Include="src\Overlay\Panels\GraphicsPanel.cpp" />
-    <ClCompile Include="src\Overlay\Panels\Direct3D12Panel.cpp" />
+    <ClCompile Include="src\Overlay\Panels\DirectXPanel.cpp" />
     <ClCompile Include="src\Core\Boot\Modules.cpp" />
     <ClCompile Include="src\Game\Menus\MenuKeys.cpp" />
     <ClCompile Include="src\Game\Menus\MenuWords.cpp" />
@@ -1029,6 +1061,16 @@
     <ClCompile Include="src\Training\Setups\SetupCodec.cpp" />
     <ClCompile Include="src\Training\Setups\SetupList.cpp" />
     <ClCompile Include="src\Training\Setups\SetupStore.cpp" />
+    <ClCompile Include="src\Game\Replays\ReplayTakeover.cpp" />
+    <ClCompile Include="src\Training\SaveStates\LoadStateCountdown.cpp" />
+    <ClCompile Include="src\Training\SaveStates\MatchCountdown.cpp" />
+    <ClCompile Include="src\Training\SaveStates\SaveStateSlots.cpp" />
+    <ClCompile Include="src\Training\SaveStates\TakeoverSaveStates.cpp" />
+    <ClCompile Include="src\Training\SaveStates\TakeoverSlots.cpp" />
+    <ClCompile Include="src\Training\SaveStates\ResetCountdown.cpp" />
+    <ClCompile Include="src\Training\SaveStates\ResetTimer.cpp" />
+    <ClCompile Include="src\Training\SaveStates\RecordingPlan.cpp" />
+    <ClCompile Include="src\Training\SaveStates\RecordingState.cpp" />
     <ClCompile Include="src\Training\SaveStates\SaveStateBlob.cpp" />
     <ClCompile Include="src\Training\SaveStates\TrainingSaveStates.cpp" />
     <ClCompile Include="src\Training\Setups\TrainingSetups.cpp" />
@@ -1049,6 +1091,8 @@
     <ClInclude Include="src\Core\Text\LabelText.h" />
     <ClInclude Include="src\Core\Text\Catalogs\MainCatalogs.h" />
     <ClInclude Include="src\Overlay\Widgets\LanguageCombo.h" />
+    <ClInclude Include="src\Overlay\Widgets\GekkoNetInstall.h" />
+    <ClInclude Include="src\Overlay\Widgets\GekkoNetCardRule.h" />
     <ClInclude Include="src\Game\Customize\AnnouncerScroll.h" />
     <ClInclude Include="src\Overlay\Windows\MiscWindow.h" />
     <ClInclude Include="src\Overlay\Panels\MiscPanel.h" />
@@ -1156,6 +1200,7 @@
     <ClInclude Include="src\Network\RoomWatch\RoomWatchInbox.h" />
     <ClInclude Include="src\Network\RoomWatch\RoomWatchViewer.h" />
     <ClInclude Include="src\Network\RoomWatch\PostMatchBarrierRule.h" />
+    <ClInclude Include="src\Network\RoomWatch\NextMatchRule.h" />
     <ClInclude Include="src\Game\Lobby\RoomHeaderGuard.h" />
     <ClInclude Include="src\Network\RoomWatch\RoomWatchWire.h" />
     <ClInclude Include="src\Network\Spectate\SpectateMatch.h" />
@@ -1213,6 +1258,11 @@
     <ClInclude Include="src\Game\Patches\GamePatches.h" />
     <ClInclude Include="src\Game\Patches\InstalledBuild.h" />
     <ClInclude Include="src\Game\Patches\PatchLibrary.h" />
+    <ClInclude Include="src\Game\Patches\PatchDigestCache.h" />
+    <ClInclude Include="src\Game\Patches\PatchDigest.h" />
+    <ClInclude Include="src\Game\Patches\PatchRoster.h" />
+    <ClInclude Include="src\Game\Patches\PatchTutorial.h" />
+    <ClInclude Include="src\Game\Patches\ScriptConstants.h" />
     <ClInclude Include="src\Overlay\Windows\PatchWindow.h" />
     <ClInclude Include="src\Game\Audio\UserMusic.h" />
     <ClInclude Include="src\Game\Audio\SeListFile.h" />
@@ -1246,6 +1296,9 @@
     <ClInclude Include="src\Game\Characters\CharaSlots.h" />
     <ClInclude Include="src\Game\Characters\AddedCharacters.h" />
     <ClInclude Include="src\Game\Characters\GameRoster.h" />
+    <ClInclude Include="src\Game\Characters\CharacterLock.h" />
+    <ClInclude Include="src\Game\Characters\LockedCardArt.h" />
+    <ClInclude Include="src\Game\Characters\LockedCards.h" />
     <ClInclude Include="src\Game\Characters\RosterDeclarations.h" />
     <ClInclude Include="src\Game\Characters\RosterText.h" />
     <ClInclude Include="src\Game\Characters\ScriptCapacity.h" />
@@ -1355,10 +1408,16 @@
     <ClInclude Include="src\Network\RollbackStats.h" />
     <ClInclude Include="src\Network\SaveStatePatch.h" />
     <ClInclude Include="src\Network\SaveStatePool.h" />
+    <ClInclude Include="src\Network\GgpoInputPacket.h" />
+    <ClInclude Include="src\Network\ReceiveGuard.h" />
+    <ClInclude Include="src\Network\RoomDataGuard.h" />
     <ClInclude Include="src\Network\TimeSyncPatch.h" />
     <ClInclude Include="src\Network\TimeSyncTuning.h" />
     <ClInclude Include="src\Network\BulkRle.h" />
     <ClInclude Include="src\Network\MatchConnectSpeed.h" />
+    <ClInclude Include="src\Network\RoomSearchDedup.h" />
+    <ClInclude Include="src\Network\StandbyRecovery.h" />
+    <ClInclude Include="src\Network\StandbyRecoveryRule.h" />
     <ClInclude Include="src\Network\NetcodeChoice.h" />
     <ClInclude Include="src\Network\BackgroundUpload.h" />
     <ClInclude Include="src\Network\BattleProgress.h" />
@@ -1405,6 +1464,7 @@
     <ClInclude Include="src\Core\Config\settings.def" />
     <ClInclude Include="src\Core\logger.h" />
     <ClInclude Include="src\Core\Log\LogLevel.h" />
+    <ClInclude Include="src\Core\Log\LogRetention.h" />
     <ClInclude Include="src\Core\Log\LogText.h" />
     <ClInclude Include="src\Core\Log\LogRing.h" />
     <ClInclude Include="src\Core\Log\LogFormat.h" />
@@ -1563,6 +1623,14 @@
     <ClInclude Include="src\Network\ModHandshake.h" />
     <ClInclude Include="src\Network\MatchKind.h" />
     <ClInclude Include="src\Network\OnlinePatch.h" />
+    <ClInclude Include="src\Network\OnlineTrainingBattle.h" />
+    <ClInclude Include="src\Network\OnlineTrainingPanelClock.h" />
+    <ClInclude Include="src\Network\OnlineTrainingPanels.h" />
+    <ClInclude Include="src\Network\OnlineTrainingProtocol.h" />
+    <ClInclude Include="src\Network\OnlineTrainingRoom.h" />
+    <ClInclude Include="src\Game\Menus\TrainingMenuPages.h" />
+    <ClInclude Include="src\Network\OnlineTrainingReadyRule.h" />
+    <ClInclude Include="src\Network\OnlineTrainingTimeline.h" />
     <ClInclude Include="src\Game\Battle\BattleDataReload.h" />
     <ClInclude Include="src\Palette\PaletteBinder.h" />
     <ClInclude Include="src\Palette\PaletteDrawProbe.h" />
@@ -1751,6 +1819,26 @@
     <ClInclude Include="src\D3D9\Device\DeviceMethods.h" />
     <ClInclude Include="src\D3D9\Device\D3D9On12.h" />
     <ClInclude Include="src\D3D9\Device\RendererChoice.h" />
+    <ClInclude Include="src\D3D9\Device11\AddressMap.h" />
+    <ClInclude Include="src\D3D9\Device11\Child.h" />
+    <ClInclude Include="src\D3D9\Device11\CommandList.h" />
+    <ClInclude Include="src\D3D9\Device11\CommandPlayer.h" />
+    <ClInclude Include="src\D3D9\Device11\Context.h" />
+    <ClInclude Include="src\D3D9\Device11\DepthAreaClear.h" />
+    <ClInclude Include="src\D3D9\Device11\Descriptors.h" />
+    <ClInclude Include="src\D3D9\Device11\Device.h" />
+    <ClInclude Include="src\D3D9\Device11\Driver.h" />
+    <ClInclude Include="src\D3D9\Device11\Fence.h" />
+    <ClInclude Include="src\D3D9\Device11\Footprints.h" />
+    <ClInclude Include="src\D3D9\Device11\Pipeline.h" />
+    <ClInclude Include="src\D3D9\Device11\QueryHeap.h" />
+    <ClInclude Include="src\D3D9\Device11\Queue.h" />
+    <ClInclude Include="src\D3D9\Device11\Resource.h" />
+    <ClInclude Include="src\D3D9\Device11\RootSignature.h" />
+    <ClInclude Include="src\D3D9\Device11\ShaderUsage.h" />
+    <ClInclude Include="src\D3D9\Device11\StateTranslation.h" />
+    <ClInclude Include="src\D3D9\Device11\StreamRing.h" />
+    <ClInclude Include="src\D3D9\Device11\Unsupported.h" />
     <ClInclude Include="src\D3D9\Device12\Direct3D12FrontEnd.h" />
     <ClInclude Include="src\D3D9\Device12\BufferContent.h" />
     <ClInclude Include="src\D3D9\Device12\WindowPlacement.h" />
@@ -1890,7 +1978,7 @@
     <ClInclude Include="src\Game\Menus\UiAssets.h" />
     <ClInclude Include="src\Overlay\Windows\PerformanceWindow.h" />
     <ClInclude Include="src\Overlay\Panels\GraphicsPanel.h" />
-    <ClInclude Include="src\Overlay\Panels\Direct3D12Panel.h" />
+    <ClInclude Include="src\Overlay\Panels\DirectXPanel.h" />
     <ClInclude Include="src\Game\Engine\GameOffsets.h" />
     <ClInclude Include="src\Overlay\Framework\WindowContainer.h" />
     <ClInclude Include="src\Overlay\Framework\WindowType.h" />
@@ -1948,6 +2036,18 @@
     <ClInclude Include="src\Training\Setups\SetupCodec.h" />
     <ClInclude Include="src\Training\Setups\SetupList.h" />
     <ClInclude Include="src\Training\Setups\SetupStore.h" />
+    <ClInclude Include="src\Game\Replays\ReplayTakeover.h" />
+    <ClInclude Include="src\Game\Replays\ReplaySnapshot.h" />
+    <ClInclude Include="src\Game\Replays\TakeoverStatus.h" />
+    <ClInclude Include="src\Training\SaveStates\LoadStateCountdown.h" />
+    <ClInclude Include="src\Training\SaveStates\MatchCountdown.h" />
+    <ClInclude Include="src\Training\SaveStates\SaveStateSlots.h" />
+    <ClInclude Include="src\Training\SaveStates\TakeoverSaveStates.h" />
+    <ClInclude Include="src\Training\SaveStates\TakeoverSlots.h" />
+    <ClInclude Include="src\Training\SaveStates\ResetCountdown.h" />
+    <ClInclude Include="src\Training\SaveStates\ResetTimer.h" />
+    <ClInclude Include="src\Training\SaveStates\RecordingPlan.h" />
+    <ClInclude Include="src\Training\SaveStates\RecordingState.h" />
     <ClInclude Include="src\Training\SaveStates\SaveStateBlob.h" />
     <ClInclude Include="src\Training\SaveStates\TrainingSaveStates.h" />
     <ClInclude Include="src\Training\Setups\TrainingSetups.h" />

@@ -1,5 +1,7 @@
 #include "Network/RoomWatch/RoomWatchViewer.h"
 
+#include "Addons/AddonManager.h"
+#include "Core/Config/Settings.h"
 #include "Core/logger.h"
 #include "Core/utils.h"
 #include "Game/Battle/MatchBlock.h"
@@ -9,6 +11,9 @@
 #include "Network/ModPresence.h"
 #include "Network/NetLink.h"
 #include "Network/NetLog.h"
+#include "Network/OnlineTrainingBattle.h"
+#include "Network/OnlineTrainingRoom.h"
+#include "Network/RoomWatch/NextMatchRule.h"
 #include "Network/RoomWatch/PostMatchBarrierRule.h"
 #include "Network/RoomWatch/RoomWatchWire.h"
 #include "Network/RoomWatch/SpectatorSides.h"
@@ -42,7 +47,7 @@ constexpr DWORD kAckEveryMs = 500;
 constexpr DWORD kBarrierGraceMs = 2000;
 constexpr DWORD kPostMatchBarrierGraceMs = 2500;
 constexpr DWORD kEnterTimeoutMs = 45000;
-constexpr DWORD kAutoRejoinWindowMs = 12000;
+constexpr DWORD kNextMatchWindowMs = 12000;
 constexpr DWORD kMessageTtlMs = 5000;
 constexpr DWORD kAckTtlMs = 1000;
 
@@ -58,12 +63,14 @@ DWORD g_barrierSeenAt = 0;
 PostMatchBarrierRule g_postMatchBarrier(kPostMatchBarrierGraceMs);
 bool g_sessionSeen = false;
 bool g_endpointAdded = false;
+bool g_useGekkoStream = false;
 bool g_setupFinished = false;
 bool g_playerNamesApplied = false;
 bool g_hostLeftDuringEnter = false;
 int g_savedRemoteSide = 0;
 uint64_t g_playerSteamIds[2] = {};
-DWORD g_autoRejoinUntil = 0;
+NextMatchRule g_nextMatch(kNextMatchWindowMs);
+bool g_skipVersusScreen = false;
 RoomWatchWire::Accepted g_accepted = {};
 WatchOffers g_offers;
 char g_status[192] = "not watching";
@@ -94,10 +101,17 @@ void Become(State state, const char* status)
 	NetLog::Write("room watch viewer: %s", g_status);
 }
 
-void SendTo(uint64_t to, RoomWatchWire::Type type)
+void SendTo(uint64_t to, RoomWatchWire::Type type, uint8_t detail = 0)
 {
-	const RoomWatchWire::Message message = RoomWatchWire::Make(type, 0);
+	const RoomWatchWire::Message message = RoomWatchWire::Make(type, detail);
 	ModChannel::SendDirectTo(to, &message, sizeof(message), kMessageTtlMs, "room watch");
+}
+
+bool IsLocalGekkoEnabled()
+{
+	const AddonManager::Record* const addon = AddonManager::Find("gekkonet");
+	return addon != nullptr && addon->loaded && addon->enabled &&
+		Settings::GetInt("Addon.gekkonet", "Enabled", 1) != 0;
 }
 
 void Stop(const char* status)
@@ -111,6 +125,7 @@ void Stop(const char* status)
 	g_playerSteamIds[1] = 0;
 	g_playerNamesApplied = false;
 	g_hostLeftDuringEnter = false;
+	g_useGekkoStream = false;
 	SpectatorStore::SetFeedOnly(false);
 	SpectatorStore::Hold(false);
 	SpectatorStore::SetActive(false);
@@ -188,20 +203,7 @@ bool IsCandidate(uint64_t id)
 
 bool IsInCurrentLobby(uint64_t id)
 {
-	const uint64_t lobby = NetLink::Lobby();
-
-	if (lobby == 0 || id == 0)
-		return false;
-
-	const int count = (std::min)(SteamInterfaces::GetNumLobbyMembers(lobby), ModPresence::kMaxMembers);
-
-	for (int i = 0; i < count; ++i)
-	{
-		if (SteamInterfaces::GetLobbyMemberByIndex(lobby, i) == id)
-			return true;
-	}
-
-	return false;
+	return id != 0 && ModPresence::InRoom() && ModPresence::HasMember(id);
 }
 
 uint64_t ReadSeatedHostSteamId()
@@ -247,6 +249,20 @@ bool IsSeated()
 	TryReadMemory(&local, reinterpret_cast<const void*>(RvaToAddress(GameOffsets::kRoomLocalMember)), sizeof(local));
 
 	return local == order[0] || local == order[1];
+}
+
+bool IsRoomOwner()
+{
+	uint16_t local = 0;
+	uint16_t owner = GameOffsets::kRoomNoOwner;
+
+	if (!TryReadMemory(&local, reinterpret_cast<const void*>(RvaToAddress(GameOffsets::kRoomLocalMember)), sizeof(local)) ||
+		!TryReadMemory(&owner, reinterpret_cast<const void*>(RvaToAddress(GameOffsets::kRoomOwner)), sizeof(owner)))
+	{
+		return true;
+	}
+
+	return owner == GameOffsets::kRoomNoOwner || local == owner;
 }
 
 void LogRoomState(const char* when)
@@ -343,6 +359,9 @@ const char* EntryBlocker()
 	if (!IsRoomIdle(ReadGameInt(GameOffsets::kRoomTaskState)))
 		return "the room is not in a match this build knows how to join";
 
+	if (ReadGameInt(GameOffsets::kRoomQuestion) != GameOffsets::kRoomQuestionNone)
+		return "the room is asking you something, answer it first";
+
 	if (IsSeated())
 		return "you are one of the players";
 
@@ -377,6 +396,8 @@ void Enter(const RoomWatchWire::Accepted& accepted)
 	g_enteredAt = GetTickCount();
 	g_barrierSeenAt = 0;
 	g_sessionSeen = false;
+	g_postMatchBarrier.Arm();
+	g_nextMatch.OnWatchStarted();
 
 	LogRoomState("after the room's spectator steps");
 	Become(State::Entering, "joining the match in progress");
@@ -384,8 +405,11 @@ void Enter(const RoomWatchWire::Accepted& accepted)
 
 void AskToBeAdded(DWORD now)
 {
-	if (g_host == 0 || g_endpointAdded || g_hostLeftDuringEnter || (g_readyAt != 0 && now - g_readyAt < kReadyEveryMs))
+	if (g_useGekkoStream || g_host == 0 || g_endpointAdded || g_hostLeftDuringEnter ||
+		(g_readyAt != 0 && now - g_readyAt < kReadyEveryMs))
+	{
 		return;
+	}
 
 	g_readyAt = now;
 	SendTo(g_host, RoomWatchWire::Type_Ready);
@@ -419,8 +443,16 @@ void OnAccepted(uint64_t from, const uint8_t* data, int size)
 			SendTo(other, RoomWatchWire::Type_Leave);
 	}
 
-	NetLog::Write("room watch viewer: %llu hosts the match, confirmed frame %d", static_cast<unsigned long long>(from),
+	g_useGekkoStream = (accepted.message.detail & RoomWatchWire::kDetailCustomBackend) != 0 && IsLocalGekkoEnabled();
+	NetLog::Write("room watch viewer: %llu hosts the match (%s), confirmed frame %d",
+		static_cast<unsigned long long>(from), g_useGekkoStream ? "GekkoNet stream" : "ModChannel stream",
 		accepted.confirmed);
+
+	if (g_useGekkoStream)
+	{
+		SpectatorStore::Hold(false);
+		SpectatorStore::SetActive(false);
+	}
 
 	g_readyAt = 0;
 	g_endpointAdded = false;
@@ -477,6 +509,8 @@ void OnHostLeft(uint64_t from)
 
 	if (g_state == State::Watching)
 	{
+		g_nextMatch.OnMatchOver();
+		SpectatorStore::MarkHostEnded();
 		NetLog::Write("room watch viewer: the host's match ended, playing the rest from %d stored frame(s)",
 			SpectatorStore::Contiguous() + 1);
 		return;
@@ -493,6 +527,8 @@ void OnHostLeft(uint64_t from)
 			// Already past room dispatch into scene 15; keep FinishSetup and PassBarrier active
 			// so the game does not hang at Barrier 5 and can close the session cleanly back to the room.
 			g_hostLeftDuringEnter = true;
+			g_nextMatch.OnMatchOver();
+			SpectatorStore::MarkHostEnded();
 			NetLog::Write("room watch viewer: the host's match ended while entering, letting the session close cleanly");
 			return;
 		}
@@ -515,13 +551,14 @@ void Ask(DWORD now)
 	++g_asks;
 	g_askedAt = now;
 
+	const uint8_t detail = IsLocalGekkoEnabled() ? RoomWatchWire::kDetailCustomBackend : 0;
 	for (uint64_t candidate : g_candidates)
-		SendTo(candidate, RoomWatchWire::Type_Join);
+		SendTo(candidate, RoomWatchWire::Type_Join, detail);
 }
 
 void SendAck(DWORD now)
 {
-	if (g_hostLeftDuringEnter || now - g_ackedAt < kAckEveryMs)
+	if (g_useGekkoStream || g_hostLeftDuringEnter || now - g_ackedAt < kAckEveryMs)
 		return;
 
 	g_ackedAt = now;
@@ -571,17 +608,31 @@ void PassBarrier(DWORD now)
 
 
 
+// The room's battle command clears this on dispatch, so it is set in the one frame before scene 15 starts and reads it.
+void SkipVersusScreen()
+{
+	if (!g_skipVersusScreen || ReadGameInt(GameOffsets::kSceneRequest) == 0)
+		return;
+
+	WriteGameInt(GameOffsets::kBattleStartSkipVs, 1);
+	LogRoomState("joining the next match, the VS screen is skipped");
+}
+
 void FinishSetup()
 {
 	if (g_setupFinished || ReadGameInt(GameOffsets::kSceneId) != GameOffsets::kSceneRoomBattleStart)
 		return;
 
 	g_setupFinished = true;
+	SkipVersusScreen();
 	LogRoomState("the game set the match up with the host's sides");
 
 	const bool sides = ReturnToSpectatorSides();
 	const bool block = ApplyHostBlock(g_accepted);
 	ApplyPlayerNames();
+
+	if (OnlineTrainingRoom::IsTrainingRoom())
+		OnlineTrainingBattle::ActivateForSpectator();
 
 	LogRoomState(sides && block ? "back to spectator sides, the host's match block applied" :
 		"the spectator sides or the host's match block could not be written");
@@ -589,6 +640,15 @@ void FinishSetup()
 
 void Arrive(DWORD now)
 {
+	if (g_host != 0 && !g_hostLeftDuringEnter && NetLink::Lobby() != 0 && !IsInCurrentLobby(g_host))
+	{
+		NetLog::Write("room watch viewer: host %llu left the Steam lobby while entering",
+			static_cast<unsigned long long>(g_host));
+		OnHostLeft(g_host);
+		if (g_state == State::Idle)
+			return;
+	}
+
 	const NetLink::Snapshot& link = NetLink::Current();
 
 	FinishSetup();
@@ -611,7 +671,7 @@ void Arrive(DWORD now)
 		return;
 	}
 
-	if (isSpectatorSession && !link.synchronizing && (g_endpointAdded || g_hostLeftDuringEnter))
+	if (isSpectatorSession && !link.synchronizing && (g_useGekkoStream || g_endpointAdded || g_hostLeftDuringEnter))
 	{
 		ApplyPlayerNames();
 		g_playerNamesApplied = true;
@@ -626,8 +686,23 @@ void Arrive(DWORD now)
 	}
 }
 
+void NoteHowTheWatchEnds()
+{
+	if (ReadGameInt(GameOffsets::kSceneId) == static_cast<int>(GameOffsets::kSceneWinDemo))
+		g_nextMatch.OnMatchOver();
+
+	if (ReadGameInt(GameOffsets::kRoomLeaveReason) == GameOffsets::kRoomLeaveReasonReturn)
+		g_nextMatch.OnUserLeft();
+}
+
 void Follow(DWORD now)
 {
+	if (g_host != 0 && NetLink::Lobby() != 0 && !IsInCurrentLobby(g_host))
+	{
+		g_nextMatch.OnMatchOver();
+		SpectatorStore::MarkHostEnded();
+	}
+
 	const NetLink::Snapshot& link = NetLink::Current();
 
 	SendAck(now);
@@ -637,6 +712,8 @@ void Follow(DWORD now)
 
 	if (isSpectatorSession)
 	{
+		NoteHowTheWatchEnds();
+
 		if (!g_playerNamesApplied || NeedsPlayerNames())
 		{
 			ApplyPlayerNames();
@@ -650,7 +727,7 @@ void Follow(DWORD now)
 		return;
 
 	LogRoomState("the spectator session ended");
-	g_autoRejoinUntil = now + kAutoRejoinWindowMs;
+	g_nextMatch.OnWatchEnded(now);
 	Stop("the match ended");
 }
 
@@ -694,13 +771,19 @@ void TakePostMatchStep(PostMatchBarrierRule::Step step)
 
 // A late spectator returning after the room already moved to a rematch misses room-wide barriers 1-3
 // (0x0f/0x10/0x12 at 0x2d252b..0x2d25a2), leaving scene 49 stuck black until 0x2cc400 enters idle.
-// The cleanup (0x11) waits at 0x2cf790 until no member is in a match, so a running rematch holds it to the end.
+// Participating spectators and the room owner must never skip these barriers: FUN_006c69d0 requires
+// exact barrier equality, so skipping deadlocks the room until the 60s timeout drops it.
 void PassPostMatchBarrier(DWORD now)
 {
 	if (NetLink::Lobby() == 0 || !ModPresence::InRoom() ||
 		NetLink::Current().backend != NetLink::Backend_None ||
-		ReadGameInt(GameOffsets::kSceneId) != static_cast<int>(GameOffsets::kSceneNetwork) ||
-		IsSeated())
+		IsSeated() || IsRoomOwner())
+	{
+		g_postMatchBarrier.Disarm();
+		return;
+	}
+
+	if (ReadGameInt(GameOffsets::kSceneId) != static_cast<int>(GameOffsets::kSceneNetwork))
 	{
 		g_postMatchBarrier.Reset();
 		return;
@@ -712,24 +795,24 @@ void PassPostMatchBarrier(DWORD now)
 	TakePostMatchStep(g_postMatchBarrier.Update(task, lightScreen, now));
 }
 
-void MaybeAutoRejoin(DWORD now)
+void MaybeJoinNextMatch(DWORD now)
 {
-	if (g_autoRejoinUntil == 0)
+	if (!g_nextMatch.MayJoin(now))
 		return;
 
-	if (static_cast<int>(now - g_autoRejoinUntil) >= 0 || NetLink::Lobby() == 0 || !ModPresence::InRoom() ||
+	if (NetLink::Lobby() == 0 || !ModPresence::InRoom() ||
 		NetLink::Current().backend != NetLink::Backend_None || IsSeated())
 	{
-		g_autoRejoinUntil = 0;
+		g_nextMatch.Cancel();
 		return;
 	}
 
 	if (EntryBlocker() != nullptr || !RoomWatchViewer::MatchOnOffer())
 		return;
 
-	g_autoRejoinUntil = 0;
+	g_nextMatch.Cancel();
 	NetLog::Write("room watch viewer: another match is already running in this room, joining it");
-	RoomWatchViewer::WatchInProgress();
+	g_skipVersusScreen = RoomWatchViewer::WatchInProgress();
 }
 
 }
@@ -742,7 +825,7 @@ void RoomWatchViewer::Update()
 	{
 	case State::Idle:
 		PassPostMatchBarrier(now);
-		MaybeAutoRejoin(now);
+		MaybeJoinNextMatch(now);
 		return;
 	case State::Asking:
 		Ask(now);
@@ -822,6 +905,7 @@ bool RoomWatchViewer::WatchInProgress()
 
 	SpectatorStore::Reset();
 	SpectatorStore::Hold(true);
+	g_skipVersusScreen = false;
 	g_candidates.swap(candidates);
 	g_host = 0;
 	g_asks = 0;
@@ -835,7 +919,8 @@ bool RoomWatchViewer::WatchInProgress()
 
 void RoomWatchViewer::Leave()
 {
-	g_autoRejoinUntil = 0;
+	g_nextMatch.Cancel();
+	g_postMatchBarrier.Disarm();
 
 	if (g_state == State::Idle)
 		return;

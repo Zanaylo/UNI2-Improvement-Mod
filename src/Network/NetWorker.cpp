@@ -7,6 +7,7 @@
 #include "Network/ModPresence.h"
 #include "Network/NetLink.h"
 #include "Network/NetLog.h"
+#include "Network/OnlineTrainingRoom.h"
 #include "Network/PlayerCount.h"
 #include "Network/RoomCharacters.h"
 #include "Network/RoomPing.h"
@@ -95,6 +96,11 @@ void Spectators(const NetLink::Snapshot& snapshot)
 	SpectateViewer::Tick(snapshot);
 }
 
+void OnlineTraining(const NetLink::Snapshot& snapshot)
+{
+	OnlineTrainingRoom::Tick(snapshot);
+}
+
 struct NamedJob
 {
 	const char* name;
@@ -111,6 +117,7 @@ constexpr NamedJob kJobs[] = {
 	{ "match kind", &Kind },
 	{ "player count", &Players },
 	{ "spectate", &Spectators },
+	{ "online training", &OnlineTraining },
 };
 
 void Run(const NamedJob& named, const NetLink::Snapshot& snapshot)

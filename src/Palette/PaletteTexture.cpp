@@ -1486,6 +1486,7 @@ bool PaletteTexture::Restore(int index, unsigned row)
 	memcpy(static_cast<uint8_t*>(locked.pBits) + row * locked.Pitch,
 		g_backup[index][row].colors, kRowBytes);
 	texture->UnlockRect(0);
+	g_backup[index][row].taken = false;
 	return true;
 }
 

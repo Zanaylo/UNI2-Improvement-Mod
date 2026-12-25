@@ -87,14 +87,8 @@ para o Windows. No Linux o DXVK e o kernel já cuidam disso. Ponha `[Compat] Win
 ligar de volta, ou para testar se um deles é o problema.
 
 Se nada acontecer, procure a pasta `UNI2-IM` ao lado do `uni2.exe`. Sem a pasta, a DLL nunca
-carregou, então o problema é o passo acima e não o mod. Para tirar um log numa máquina onde ela
-carrega, crie o `UNI2-IM/UNI2_IM.ini` na mão com estas duas linhas e abra o jogo uma vez. O mod junta
-esse arquivo às configurações dele:
-
-```ini
-[Debug]
-Logging = 1
-```
+carregou, então o problema é o passo acima e não o mod. Se a pasta existir, o log daquela execução está em
+`UNI2-IM/Logs`.
 
 ## RivaTuner, MSI Afterburner e outros overlays
 
@@ -105,7 +99,7 @@ O mod agora se instala no fim da cadeia de hooks que já existe, como o autor do
 overlays convivem e a ordem de carga não importa mais. Foi isso que também fez o overlay da Steam
 funcionar junto.
 
-Se ainda der problema, ponha `[Debug] Logging = 1` e abra o jogo uma vez. O log em `UNI2-IM/Logs`
+Se ainda der problema, abra o jogo uma vez. O log em `UNI2-IM/Logs`
 mostra qual hook falhou e por quê. Estas duas opções do RTSS resolvem o resto:
 
 - **Settings → General → Injection properties → "Use Microsoft Detours API hooking".**

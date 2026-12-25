@@ -1,14 +1,23 @@
 #include "D3D9/Device/RendererChoice.h"
 
 #include <cctype>
-#include <cstring>
 #include <string>
 
 namespace {
 
-constexpr const char* kD3D9 = "d3d9";
-constexpr const char* kD3D9On12 = "d3d9on12";
-constexpr const char* kD3D12 = "d3d12";
+struct Entry
+{
+	RendererChoice::Renderer renderer;
+	const char* name;
+	const char* label;
+};
+
+constexpr Entry kEntries[] = {
+	{ RendererChoice::Renderer_D3D9, "d3d9", "Direct3D 9" },
+	{ RendererChoice::Renderer_D3D9On12, "d3d9on12", "Direct3D 9 on 12" },
+	{ RendererChoice::Renderer_D3D12, "d3d12", "Direct3D 12" },
+	{ RendererChoice::Renderer_D3D11, "d3d11", "Direct3D 11" },
+};
 
 std::string Normalised(const char* text)
 {
@@ -23,6 +32,17 @@ std::string Normalised(const char* text)
 	return normalised;
 }
 
+const Entry& EntryOf(RendererChoice::Renderer renderer)
+{
+	for (const Entry& entry : kEntries)
+	{
+		if (entry.renderer == renderer)
+			return entry;
+	}
+
+	return kEntries[0];
+}
+
 }
 
 RendererChoice::Renderer RendererChoice::Parse(const char* text)
@@ -32,34 +52,36 @@ RendererChoice::Renderer RendererChoice::Parse(const char* text)
 
 	const std::string normalised = Normalised(text);
 
-	if (normalised == kD3D9On12)
-		return Renderer_D3D9On12;
-
-	if (normalised == kD3D12)
-		return Renderer_D3D12;
+	for (const Entry& entry : kEntries)
+	{
+		if (normalised == entry.name)
+			return entry.renderer;
+	}
 
 	return Renderer_D3D9;
 }
 
 const char* RendererChoice::Name(Renderer renderer)
 {
-	switch (renderer)
-	{
-	case Renderer_D3D9On12:
-		return kD3D9On12;
-	case Renderer_D3D12:
-		return kD3D12;
-	default:
-		return kD3D9;
-	}
+	return EntryOf(renderer).name;
 }
 
-bool RendererChoice::UsesD3D9On12(Renderer renderer)
+const char* RendererChoice::Label(Renderer renderer)
+{
+	return EntryOf(renderer).label;
+}
+
+bool RendererChoice::ReplacesRuntime(Renderer renderer)
 {
 	return renderer != Renderer_D3D9;
 }
 
+bool RendererChoice::UsesDirect3D11(Renderer renderer)
+{
+	return renderer == Renderer_D3D11;
+}
+
 bool RendererChoice::PresentsItself(Renderer renderer)
 {
-	return renderer == Renderer_D3D12;
+	return renderer == Renderer_D3D12 || UsesDirect3D11(renderer);
 }

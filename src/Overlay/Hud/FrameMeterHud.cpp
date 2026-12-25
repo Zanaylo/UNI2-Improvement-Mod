@@ -734,14 +734,14 @@ void FrameMeterHud::Render(IDirect3DDevice9* device)
 
 	const FrameMeter::AutoPauseConfig autoPause = FrameMeter::GetAutoPause();
 
-	if (OnlineState::IsOnline())
+	if (OnlineState::IsOnline() && !GameState::AllowsTrainingOverlays())
 	{
 		g_visible = false;
 		FrameMeter::Reset();
 		return;
 	}
 
-	if (!GameState::AllowsTrainingTools())
+	if (!GameState::AllowsTrainingOverlays())
 		return;
 
 	if (!GameState::IsBattleTicking() && !FrameStepper::IsPaused() && !ReplayState::IsPlaying() && !g_modVals.drawWhilePaused)

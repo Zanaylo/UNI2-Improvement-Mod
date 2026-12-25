@@ -17,7 +17,10 @@
 #include "Game/Engine/GameOffsets.h"
 #include "Game/Engine/GameState.h"
 #include "Game/Engine/OnlineState.h"
+#include "Network/OnlineTrainingBattle.h"
 #include "Game/Menus/BattleCockpit.h"
+#include "Game/Replays/ReplayState.h"
+#include "Game/Replays/ReplayTakeover.h"
 #include "Game/Tables/CharaTables.h"
 #include "Overlay/Framework/WindowManager.h"
 #include "Overlay/Hud/ChargeMeterHud.h"
@@ -27,6 +30,7 @@
 #include "Overlay/Hud/ProrationHud.h"
 #include "Overlay/Hud/ReloadMeterHud.h"
 #include "Overlay/Widgets/ComboNav.h"
+#include "Overlay/Widgets/UiText.h"
 #include "Training/Meter/ReloadMeter.h"
 #include "Overlay/Windows/HitboxOverlay.h"
 #include "Palette/ColourSlots.h"
@@ -39,6 +43,8 @@
 #include "Training/FrameStepper.h"
 #include "Training/Meter/FrameMeter.h"
 #include "Training/QuickTraining.h"
+#include "Training/SaveStates/TakeoverSaveStates.h"
+#include "Training/SaveStates/TakeoverSlots.h"
 #include "Training/StageColor.h"
 #include "Training/TrainingItems.h"
 #include "Training/TrainingVisibility.h"
@@ -46,6 +52,8 @@
 
 #include <Windows.h>
 #include <imgui.h>
+
+#include <iterator>
 #include <string>
 
 namespace {
@@ -83,6 +91,171 @@ TrainingSetupsPanel g_setupsPanel;
 constexpr int kMostColourOptions = ColorCustomize::kColourLimit + PaletteLibrary::kMaxFiles;
 constexpr size_t kColourOptionLabel = 160;
 
+struct GekkoChoice
+{
+	const char* label;
+	const char* value;
+};
+
+constexpr GekkoChoice kDelayChoices[] = {
+	{ "Auto", "Auto" }, { "Auto (max 2F)", "Auto (max 2F)" }, { "0F", "0" }, { "1F", "1" }, { "2F", "2" },
+	{ "3F", "3" }, { "4F", "4" } };
+constexpr GekkoChoice kRunaheadChoices[] = {
+	{ "Auto", "Auto" }, { "0F", "0" }, { "1F", "1" }, { "2F", "2" }, { "3F", "3" }, { "4F", "4" }, { "5F", "5" },
+	{ "6F", "6" }, { "7F", "7" }, { "8F", "8" } };
+
+void DrawGekkoSetting(const char* label, const char* key, const GekkoChoice* choices, int count, float width)
+{
+	constexpr const char* kSection = "Addon.gekkonet";
+	const std::string saved = Settings::GetString(kSection, key, "Auto");
+	int current = 0;
+
+	for (int i = 0; i < count; ++i)
+	{
+		if (_stricmp(choices[i].value, saved.c_str()) == 0)
+			current = i;
+	}
+
+	int picked = current;
+	Ui::SetItemWidth(width);
+
+	if (ImGui::BeginCombo(TrLabel(label), Tr(choices[current].label)))
+	{
+		for (int i = 0; i < count; ++i)
+		{
+			if (ImGui::Selectable(Tr(choices[i].label), i == current))
+				picked = i;
+
+			ComboNav::KeepSelectedInView(i == current);
+		}
+
+		ImGui::EndCombo();
+	}
+
+	if (picked == current)
+		picked = ComboNav::WheelTarget(current, count);
+
+	if (picked != current)
+		Settings::SaveString(kSection, key, choices[picked].value);
+}
+
+void DrawOnlineTrainingControls()
+{
+	if (!OnlineTrainingBattle::IsActive())
+		return;
+
+	ImGui::SeparatorText(Tr("Online Training"));
+
+	if (ImGui::Button(TrLabel("Reset positions")))
+		OnlineTrainingBattle::RequestReset();
+	ImGui::SameLine();
+	if (ImGui::Button(TrLabel("Save state")))
+		OnlineTrainingBattle::RequestSaveState();
+	ImGui::SameLine();
+	ImGui::BeginDisabled(!OnlineTrainingBattle::HasSaveState());
+	if (ImGui::Button(TrLabel("Load state")))
+		OnlineTrainingBattle::RequestLoadState();
+	ImGui::EndDisabled();
+	ImGui::SameLine();
+	if (ImGui::Button(TrLabel("Return to room")))
+		OnlineTrainingBattle::RequestReturnToRoom();
+
+	DrawGekkoSetting("GekkoNet delay", "InputDelay", kDelayChoices, static_cast<int>(std::size(kDelayChoices)), 130.0f);
+	ImGui::SameLine();
+	DrawGekkoSetting("GekkoNet runahead", "Runahead", kRunaheadChoices, static_cast<int>(std::size(kRunaheadChoices)),
+		110.0f);
+
+	ImGui::Spacing();
+}
+
+void DrawTakeoverSlotCombo()
+{
+	const int current = TakeoverSaveStates::SelectedSlot();
+	int picked = current;
+
+	const auto slotName = [](int slot, char* out, size_t size)
+	{
+		_snprintf_s(out, size, _TRUNCATE, Tr("Slot %d"), slot + 1);
+
+		if (!TakeoverSaveStates::HasSlot(slot))
+			return;
+
+		strcat_s(out, size, " - ");
+		strcat_s(out, size, Tr("Saved"));
+	};
+
+	char name[64] = {};
+	slotName(current, name, sizeof(name));
+	Ui::SetItemWidth(160.0f);
+
+	if (ImGui::BeginCombo("##takeoverslot", name))
+	{
+		for (int slot = 0; slot < TakeoverSlots::kCount; ++slot)
+		{
+			slotName(slot, name, sizeof(name));
+
+			if (ImGui::Selectable(name, slot == current))
+				picked = slot;
+
+			ComboNav::KeepSelectedInView(slot == current);
+		}
+
+		ImGui::EndCombo();
+	}
+
+	if (picked == current)
+		picked = ComboNav::WheelTarget(current, TakeoverSlots::kCount);
+
+	if (picked != current)
+		TakeoverSaveStates::SelectSlot(picked);
+}
+
+void DrawTakeoverControls()
+{
+	if (!ReplayState::IsPlaying())
+		return;
+
+	ImGui::SeparatorText(Tr("Replay takeover"));
+
+	const TakeoverStatus status = ReplayTakeover::Read();
+
+	if (!status.active)
+	{
+		UiText::Muted("Start Replay Assist in the replay's pause menu to use save states and the training meters.");
+		return;
+	}
+
+	if (status.plus)
+	{
+		UiText::Muted("Save states are off in Replay Assist Plus.");
+		return;
+	}
+
+	const int slot = TakeoverSaveStates::SelectedSlot();
+
+	DrawTakeoverSlotCombo();
+	ImGui::SameLine();
+	ImGui::BeginDisabled(!TakeoverSaveStates::CanSave());
+	if (ImGui::Button(TrLabel("Save state")))
+		TakeoverSaveStates::SaveSlot(slot);
+	ImGui::EndDisabled();
+	ImGui::SameLine();
+	ImGui::BeginDisabled(!TakeoverSaveStates::IsAvailable() || !TakeoverSaveStates::HasSlot(slot));
+	if (ImGui::Button(TrLabel("Load state")))
+		TakeoverSaveStates::LoadSlot(slot);
+	ImGui::EndDisabled();
+	ImGui::SameLine();
+	ImGui::BeginDisabled(!TakeoverSaveStates::IsAvailable());
+	if (ImGui::Button(TrLabel("Back to the start")))
+		TakeoverSaveStates::RestartFromStart();
+	ImGui::EndDisabled();
+
+	UiText::Help("Restart and the end of a round go back to the last state you loaded. Back to the start returns "
+		"to where the takeover began. The states are lost when you leave the takeover.");
+
+	ImGui::Spacing();
+}
+
 void DrawTrainingSection()
 {
 	if (!ImGui::CollapsingHeader(TrLabel("Training"), ImGuiTreeNodeFlags_DefaultOpen))
@@ -90,13 +263,19 @@ void DrawTrainingSection()
 
 	DrawQuickTrainingControls();
 
-	if (!GameState::AllowsTrainingTools())
+	if (!GameState::AllowsTrainingOverlays())
 	{
 		DrawTrainingBlockedReason();
 		return;
 	}
 
+	DrawOnlineTrainingControls();
 	DrawHitboxControls();
+
+	if (!GameState::AllowsTrainingTools())
+		return;
+
+	DrawTakeoverControls();
 	DrawPlayerControlToggle();
 
 	ImGui::Spacing();
@@ -166,7 +345,7 @@ void DrawGrdPopupToggle()
 		GrdPopupHud::SetVisible(grdVisible);
 
 	if (ImGui::IsItemHovered())
-		ImGui::SetTooltip(Tr("Shows each GRD gain or loss, in blocks, above the GRD gauge.\nOffline training only."));
+		ImGui::SetTooltip(Tr("Shows each GRD gain or loss, in blocks, above the GRD gauge.\nOffline training and replay takeover only."));
 }
 
 void DrawGrdTimerToggle()
@@ -179,7 +358,7 @@ void DrawGrdTimerToggle()
 		GrdPopupHud::SetTimerVisible(grdTimerVisible);
 
 	if (ImGui::IsItemHovered())
-		ImGui::SetTooltip(Tr("Shows the seconds left before the GRD circle closes, in the middle of the gauge.\nOffline training only."));
+		ImGui::SetTooltip(Tr("Shows the seconds left before the GRD circle closes, in the middle of the gauge.\nOffline training and replay takeover only."));
 }
 
 void DrawHealthToggle()
@@ -210,7 +389,7 @@ void DrawProrationToggle()
 	if (ImGui::IsItemHovered())
 	{
 		ImGui::SetTooltip(Tr("Shows the proration the combo timer and the move count put on the next "
-			"hit, under the game's Damage info.\nOffline training only."));
+			"hit, under the game's Damage info.\nOffline training and replay takeover only."));
 	}
 }
 
@@ -242,7 +421,7 @@ void DrawReloadMeterToggle()
 	if (ImGui::IsItemHovered())
 	{
 		ImGui::SetTooltip(Tr("Shows Eltnum's active reload timing (18-24F), early/late frames, hit rate "
-			"and average frame. Training mode only."));
+			"and average frame.\nOffline training and replay takeover only."));
 	}
 
 	ImGui::SameLine();
@@ -297,7 +476,7 @@ void DrawHideCharactersToggle()
 	}
 
 	bool hidden = CharacterDraw::IsHidden();
-	ImGui::BeginDisabled(OnlineState::IsOnline());
+	ImGui::BeginDisabled(OnlineState::IsOnline() && !OnlineTrainingBattle::IsActive());
 
 	if (ImGui::Checkbox(TrLabel("Hide the characters"), &hidden))
 		CharacterDraw::SetHidden(hidden);
@@ -326,7 +505,7 @@ void DrawHideEffectsToggle()
 		return;
 
 	bool hidden = CharacterDraw::EffectsHidden();
-	ImGui::BeginDisabled(OnlineState::IsOnline());
+	ImGui::BeginDisabled(OnlineState::IsOnline() && !OnlineTrainingBattle::IsActive());
 
 	if (ImGui::Checkbox(TrLabel("Hide effects"), &hidden))
 		CharacterDraw::SetEffectsHidden(hidden);
@@ -352,7 +531,7 @@ void DrawHideCutInToggle()
 	}
 
 	bool hidden = CutInDraw::IsHidden();
-	ImGui::BeginDisabled(OnlineState::IsOnline());
+	ImGui::BeginDisabled(OnlineState::IsOnline() && !OnlineTrainingBattle::IsActive());
 
 	if (ImGui::Checkbox(TrLabel("Hide EX / super flash"), &hidden))
 		CutInDraw::SetHidden(hidden);
@@ -783,6 +962,24 @@ void DrawTimingControls()
 	ImGui::Checkbox(TrLabel("Combo count##delay"), &config.delayOnComboReaches);
 	ImGui::SameLine();
 	ImGui::Checkbox(TrLabel("Block count##delay"), &config.delayOnBlockReaches);
+
+	ImGui::Separator();
+	ImGui::TextDisabled(Tr("Countdown before the match moves"));
+
+	ImGui::Checkbox(TrLabel("Load state##countdown"), &config.countdownOnLoadState);
+
+	if (ImGui::IsItemHovered())
+		ImGui::SetTooltip(Tr("Loading a save state holds the match for the frames above, so you can already be "
+			"holding a charge when it starts. With Pause mode on Hitstun Stop, a charge already builds up "
+			"during the countdown. Default: off."));
+
+	ImGui::SameLine();
+	ImGui::Checkbox(TrLabel("Training reset##countdown"), &config.countdownOnReset);
+
+	if (ImGui::IsItemHovered())
+		ImGui::SetTooltip(Tr("Resetting the training holds the match for the frames above, also when the reset goes "
+			"back to a save state. With Pause mode on Hitstun Stop, a charge already builds up during the "
+			"countdown. Default: off."));
 
 	config.resumeDelay = config.delayOnMoveStarts || config.delayOnHitLands ||
 		config.delayOnComboReaches || config.delayOnBlockReaches || config.delayOnManualPause;

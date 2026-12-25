@@ -180,10 +180,7 @@ void LogWindow::DrawLoggingState()
 		return;
 	}
 
-	UiText::Warn("The log file is off, so only warnings and errors are kept here.");
-
-	if (ImGui::SmallButton(TrLabel("Turn it on")))
-		SetLogging(true);
+	UiText::Warn("The log file could not be created, so only warnings and errors are kept here.");
 }
 
 void LogWindow::DrawLevels()

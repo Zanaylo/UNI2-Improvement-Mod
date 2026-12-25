@@ -31,6 +31,15 @@ bool RoomCharacterRule::Hides(int character, const std::vector<int>& shipped, bo
 	return !sharedByRoom && IsOutside(character, shipped);
 }
 
+RoomCharacterRule::Reason RoomCharacterRule::Judge(int character, const std::vector<int>& shipped,
+	const Standing& standing)
+{
+	if (standing.decidedHere && !standing.inPatch)
+		return Reason::NotInPatch;
+
+	return Hides(character, shipped, standing.sharedByRoom) ? Reason::NotShared : Reason::None;
+}
+
 void RoomCharacterRule::StandIn(Pick& pick, const std::vector<int>& roster)
 {
 	pick.character = roster.empty() || Has(roster, kPreferredStandIn) ? kPreferredStandIn : roster.front();

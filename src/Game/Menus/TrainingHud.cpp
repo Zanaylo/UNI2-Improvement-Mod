@@ -13,18 +13,29 @@ namespace {
 typedef void(__fastcall* DrawFn)(void* self, void* unused);
 
 GameHook<DrawFn> g_drawHook("TrainingDamageInfoDraw");
+GameHook<DrawFn> g_takeoverDrawHook("ReplayAssistDraw");
 TrainingHud::IDrawer* g_drawer = nullptr;
 
 char g_status[128] = "the training HUD is not where this game version expects it";
 
-void __fastcall HookedDraw(void* self, void* unused)
+void DrawOurs()
 {
-	g_drawHook.Original()(self, unused);
-
 	if (CleanFrame::IsOn() || g_modVals.streamerMode)
 		return;
 
 	g_drawer->Draw(GameOffsets::kTrainingInfoLayer);
+}
+
+void __fastcall HookedDraw(void* self, void* unused)
+{
+	g_drawHook.Original()(self, unused);
+	DrawOurs();
+}
+
+void __fastcall HookedTakeoverDraw(void* self, void* unused)
+{
+	g_takeoverDrawHook.Original()(self, unused);
+	DrawOurs();
 }
 
 }
@@ -41,6 +52,9 @@ bool TrainingHud::Install(IDrawer* drawer)
 		LOG("TrainingHud: %s", g_status);
 		return false;
 	}
+
+	if (!g_takeoverDrawHook.InstallRva(GameOffsets::kFnReplayAssistDraw, &HookedTakeoverDraw))
+		LOG("TrainingHud: not drawn in the replay takeover");
 
 	sprintf_s(g_status, "hooked");
 	LOG("TrainingHud: hooked");

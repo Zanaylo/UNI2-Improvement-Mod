@@ -116,6 +116,11 @@ bool FollowsHarmless(const char* line, size_t at)
 	return false;
 }
 
+bool IsFollowedByCodeZero(const char* afterWord)
+{
+	return afterWord[0] == ' ' && afterWord[1] == '0' && !IsNameLetter(afterWord[2]);
+}
+
 bool MentionsError(const char* line)
 {
 	for (size_t at = 0; line[at] != '\0'; ++at)
@@ -127,7 +132,7 @@ bool MentionsError(const char* line)
 		const char after = line[at + kErrorLength];
 		const bool endsWord = after == '\0' || !IsAlpha(after);
 
-		if (startsWord && endsWord && !FollowsHarmless(line, at))
+		if (startsWord && endsWord && !FollowsHarmless(line, at) && !IsFollowedByCodeZero(line + at + kErrorLength))
 			return true;
 	}
 

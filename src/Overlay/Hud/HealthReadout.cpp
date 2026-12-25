@@ -90,7 +90,7 @@ void HealthReadout::Render(IDirect3DDevice9* device)
 	if (!IsVisible() || device == nullptr)
 		return;
 
-	if (OnlineState::IsOnline() || !GameState::IsInMatch())
+	if (!GameState::AllowsTrainingOverlays())
 		return;
 
 	GameFont::Ensure(device);

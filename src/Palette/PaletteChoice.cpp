@@ -45,6 +45,9 @@ struct Player
 	bool inBattle = false;
 	bool freshMatch = false;
 	char worn[PaletteFile::kNameLength + 8] = {};
+	bool held = false;
+	int heldChara = -1;
+	char heldFile[PaletteFile::kNameLength + 8] = {};
 };
 
 Player g_players[PaletteChoice::kPlayers] = {};
@@ -360,6 +363,28 @@ void StartFromThePick(Player& entry)
 	entry.tried = false;
 }
 
+MatchStartRule::Start DecideStart(Player& entry, int chara, bool hasSlotFile)
+{
+	if (!entry.held)
+		return MatchStartRule::Decide(hasSlotFile, g_modVals.paletteExtendedSlots);
+
+	entry.held = false;
+	return MatchStartRule::DecideAfterReload(chara == entry.heldChara, entry.heldFile[0] != '\0', hasSlotFile);
+}
+
+void DressFromHold(int player, int chara)
+{
+	Player& entry = g_players[player];
+
+	if (!Put(player, chara, entry.heldFile))
+	{
+		LOG("palettes: p%d's '%s' could not be read after the reload", player, entry.heldFile);
+		return;
+	}
+
+	LOG("palettes: p%d kept '%s' through the reload", player, entry.heldFile);
+}
+
 void Follow(int player)
 {
 	Player& entry = g_players[player];
@@ -370,6 +395,9 @@ void Follow(int player)
 		entry.tried = false;
 		return;
 	}
+
+	if (entry.held && !entry.inBattle)
+		return;
 
 	if (chara != entry.chara)
 		Undress(player, chara);
@@ -392,8 +420,12 @@ void Follow(int player)
 
 	const std::string slotted = SlotFile(player, chara);
 
-	switch (MatchStartRule::Decide(!slotted.empty(), g_modVals.paletteExtendedSlots))
+	switch (DecideStart(entry, chara, !slotted.empty()))
 	{
+	case MatchStartRule::Start::Kept:
+		DressFromHold(player, chara);
+		return;
+
 	case MatchStartRule::Start::SlotFile:
 		DressFromSlot(player, chara, slotted);
 		return;
@@ -438,6 +470,28 @@ bool DistinctSides()
 	return (sideA & 0xff) != (sideB & 0xff);
 }
 
+}
+
+void PaletteChoice::HoldForReload()
+{
+	for (int player = 0; player < kPlayers; ++player)
+	{
+		Player& entry = g_players[player];
+
+		if (!PaletteControl::CanEdit(player))
+			continue;
+
+		entry.held = true;
+		entry.heldChara = entry.chara;
+		strncpy_s(entry.heldFile, entry.worn, _TRUNCATE);
+		entry.tried = false;
+	}
+}
+
+void PaletteChoice::DropReloadHold()
+{
+	for (Player& entry : g_players)
+		entry.held = false;
 }
 
 void PaletteChoice::OnFrame()

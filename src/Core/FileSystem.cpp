@@ -11,6 +11,8 @@
 
 namespace {
 
+constexpr const char* kSetAsideSuffix = ".old";
+
 bool FolderIdentity(const std::string& folder, BY_HANDLE_FILE_INFORMATION& out)
 {
 	const HANDLE handle = CreateFileA(folder.c_str(), FILE_READ_ATTRIBUTES,
@@ -29,6 +31,32 @@ bool FolderIdentity(const std::string& folder, BY_HANDLE_FILE_INFORMATION& out)
 bool IsDots(const char* name)
 {
 	return strcmp(name, ".") == 0 || strcmp(name, "..") == 0;
+}
+
+bool IsHeldOpen(DWORD error)
+{
+	return error == ERROR_SHARING_VIOLATION || error == ERROR_USER_MAPPED_FILE || error == ERROR_ACCESS_DENIED;
+}
+
+// Windows refuses to overwrite a loaded DLL but lets it be renamed.
+bool ReplaceEvenIfLoaded(const std::string& source, const std::string& target)
+{
+	if (CopyFileA(source.c_str(), target.c_str(), FALSE) != FALSE)
+		return true;
+
+	if (!IsHeldOpen(GetLastError()))
+		return false;
+
+	const std::string aside = target + kSetAsideSuffix;
+
+	if (MoveFileExA(target.c_str(), aside.c_str(), MOVEFILE_REPLACE_EXISTING) == FALSE)
+		return false;
+
+	if (CopyFileA(source.c_str(), target.c_str(), FALSE) != FALSE)
+		return true;
+
+	MoveFileExA(aside.c_str(), target.c_str(), MOVEFILE_REPLACE_EXISTING);
+	return false;
 }
 
 bool CopyInto(const std::string& from, const std::string& to, int& files)
@@ -61,7 +89,7 @@ bool CopyInto(const std::string& from, const std::string& to, int& files)
 			continue;
 		}
 
-		copied = CopyFileA(source.c_str(), target.c_str(), FALSE) != FALSE;
+		copied = ReplaceEvenIfLoaded(source, target);
 		files += copied ? 1 : 0;
 	}
 	while (copied && FindNextFileA(search, &found) != 0);

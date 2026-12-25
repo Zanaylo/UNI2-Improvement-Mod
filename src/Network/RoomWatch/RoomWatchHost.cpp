@@ -53,6 +53,7 @@ struct Watcher
 	bool added;
 	int endpoint;
 	bool synchronized;
+	bool nativeStream;
 	DWORD progressAt;
 	DWORD rewoundAt;
 };
@@ -200,20 +201,7 @@ void Withdraw(const RoomWatchWire::Message& leave)
 
 bool IsInCurrentLobby(uint64_t id)
 {
-	const uint64_t lobby = NetLink::Lobby();
-
-	if (lobby == 0 || id == 0)
-		return false;
-
-	const int count = (std::min)(SteamInterfaces::GetNumLobbyMembers(lobby), ModPresence::kMaxMembers);
-
-	for (int i = 0; i < count; ++i)
-	{
-		if (SteamInterfaces::GetLobbyMemberByIndex(lobby, i) == id)
-			return true;
-	}
-
-	return false;
+	return id != 0 && ModPresence::InRoom() && ModPresence::HasMember(id);
 }
 
 bool WasEndpointAdded(uint64_t id)
@@ -241,7 +229,7 @@ void StopHosting(const char* why)
 	g_session = 0;
 }
 
-void Accept(uint64_t from, const NetLink::Snapshot& link)
+void Accept(uint64_t from, const NetLink::Snapshot& link, bool useGekkoStream)
 {
 	const DWORD now = GetTickCount();
 	Watcher* watcher = Find(from);
@@ -255,12 +243,18 @@ void Accept(uint64_t from, const NetLink::Snapshot& link)
 			return;
 		}
 
-		g_watchers.push_back({ from, -1, -1, HistoryPlan::kUnknownFrame, false, kNoEndpoint, false, now, now });
+		g_watchers.push_back({ from, -1, -1, HistoryPlan::kUnknownFrame, false, kNoEndpoint, false, useGekkoStream,
+			now, now });
 		watcher = &g_watchers.back();
+	}
+	else
+	{
+		watcher->nativeStream = useGekkoStream;
 	}
 
 	RoomWatchWire::Accepted accepted = {};
-	accepted.message = RoomWatchWire::Make(RoomWatchWire::Type_Accepted, 0);
+	accepted.message = RoomWatchWire::Make(RoomWatchWire::Type_Accepted,
+		useGekkoStream ? RoomWatchWire::kDetailCustomBackend : 0);
 	accepted.seed = ReadGameInt(GameOffsets::kMatchSeedCounter) - 1;
 	accepted.confirmed = ConfirmedFrameFor(link);
 	accepted.localSide = ReadGameInt(GameOffsets::kMatchLocalSide);
@@ -272,12 +266,13 @@ void Accept(uint64_t from, const NetLink::Snapshot& link)
 	memcpy(accepted.block, block.values, sizeof(accepted.block));
 
 	Send(from, &accepted, sizeof(accepted), kMessageTtlMs, "room watch accepted");
-	NetLog::Write("room watch host: %llu joins the match in progress, confirmed frame %d, seed %d, characters %d and %d, "
-		"stage %d", static_cast<unsigned long long>(from), accepted.confirmed, accepted.seed, accepted.block[0],
+	NetLog::Write("room watch host: %llu joins the match in progress (%s), confirmed frame %d, seed %d, characters %d and %d, "
+		"stage %d", static_cast<unsigned long long>(from), useGekkoStream ? "GekkoNet stream" : "ModChannel stream",
+		accepted.confirmed, accepted.seed, accepted.block[0],
 		accepted.block[MatchBlock::kSlotsPerSide], accepted.block[MatchBlock::kStageSlot]);
 }
 
-void OnJoin(uint64_t from, const NetLink::Snapshot& link)
+void OnJoin(uint64_t from, uint8_t detail, const NetLink::Snapshot& link)
 {
 	if (!MayHost(link))
 	{
@@ -305,7 +300,9 @@ void OnJoin(uint64_t from, const NetLink::Snapshot& link)
 		return;
 	}
 
-	Accept(from, link);
+	const bool useGekkoStream = link.backend == NetLink::Backend_Custom &&
+		(detail & RoomWatchWire::kDetailCustomBackend) != 0;
+	Accept(from, link, useGekkoStream);
 }
 
 int CallAddSpectator(uintptr_t session, uint64_t id)
@@ -489,7 +486,7 @@ void Rewind(Watcher& watcher, DWORD now)
 
 void StreamTo(const NetLink::Snapshot& link, Watcher& watcher, DWORD now)
 {
-	if (HistoryPlan::IsDone(watcher.acked, watcher.firstLive) || ModChannel::Queued() >= kMostQueued)
+	if (watcher.nativeStream || HistoryPlan::IsDone(watcher.acked, watcher.firstLive) || ModChannel::Queued() >= kMostQueued)
 		return;
 
 	Rewind(watcher, now);
@@ -508,7 +505,7 @@ void StreamTo(const NetLink::Snapshot& link, Watcher& watcher, DWORD now)
 
 bool IsStalled(const Watcher& watcher, DWORD now)
 {
-	return !HistoryPlan::IsDone(watcher.acked, watcher.firstLive) && now - watcher.progressAt >= kStallMs;
+	return !watcher.nativeStream && !HistoryPlan::IsDone(watcher.acked, watcher.firstLive) && now - watcher.progressAt >= kStallMs;
 }
 
 void DropStalled(DWORD now)
@@ -606,8 +603,17 @@ void RoomWatchHost::Receive(uint8_t type, const uint8_t* data, int size, uint64_
 	switch (type)
 	{
 	case RoomWatchWire::Type_Join:
-		OnJoin(from, link);
+	{
+		uint8_t detail = 0;
+		if (data != nullptr && size >= static_cast<int>(sizeof(RoomWatchWire::Message)))
+		{
+			RoomWatchWire::Message msg = {};
+			memcpy(&msg, data, sizeof(msg));
+			detail = msg.detail;
+		}
+		OnJoin(from, detail, link);
 		return;
+	}
 	case RoomWatchWire::Type_Ready:
 		OnReady(from, link);
 		return;

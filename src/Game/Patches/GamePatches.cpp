@@ -11,6 +11,8 @@
 #include "Game/Engine/GameState.h"
 #include "Game/Engine/OnlineState.h"
 #include "Game/Patches/InstalledBuild.h"
+#include "Game/Patches/PatchDigestCache.h"
+#include "Game/Patches/PatchRoster.h"
 #include "Game/Replays/ReplayState.h"
 #include "Game/Battle/ScriptReload.h"
 
@@ -34,6 +36,7 @@ bool g_replayHeld = false;
 bool g_sawPlayback = false;
 bool g_loaded = false;
 bool g_atNetworkMenu = false;
+bool g_tablesOutdated = false;
 
 const char* g_reason = "your pick";
 std::string g_announcement;
@@ -155,8 +158,8 @@ void GuardOnline()
 	if (patch == nullptr)
 		return;
 
-	Say(patch->name + " is only used online in a player match against someone with the mod "
-		"and the same patch. Any other match uses the installed game.");
+	Say(patch->name + " is used online in player matches when both players picked it. "
+		"Any other match uses the installed game.");
 
 	LOG("GamePatches: the network menu opened while %s is loaded", patch->name.c_str());
 }
@@ -199,11 +202,25 @@ void ApplyIndex(int index)
 
 	PointAt(index);
 
-	if (changed)
+	if (!changed)
 	{
-		RebuildTables();
-		Announce();
+		LOG("GamePatches: the game had dropped %s, so its battle data is read again", NameOf(index));
+		g_tablesOutdated = true;
+		return;
 	}
+
+	RebuildTables();
+	Announce();
+}
+
+void RefreshOutdatedTables()
+{
+	if (!g_tablesOutdated || !BattleDataReload::CanRunNow())
+		return;
+
+	g_tablesOutdated = false;
+	BattleDataReload::Run();
+	LOG("GamePatches: the files of %s were updated, so its battle data was loaded again", NameOf(g_active));
 }
 
 int Desired()
@@ -278,6 +295,13 @@ int GamePatches::HomeIndex()
 	return PatchLibrary::IndexOfId(g_homeId.c_str());
 }
 
+bool GamePatches::HasCharacter(int character)
+{
+	const Patch* const patch = PatchLibrary::Get(BootIndex());
+
+	return patch == nullptr || PatchRoster::Has(patch->ruleset, patch->version, character);
+}
+
 bool GamePatches::SwitchTables(int index, const char* why)
 {
 	const Patch* const patch = PatchLibrary::Get(index);
@@ -344,6 +368,11 @@ void GamePatches::ApplyForReset(int index)
 
 	LOG("GamePatches: %s is in place, the game is about to read it from the start",
 		patch != nullptr ? patch->name.c_str() : "the installed game");
+}
+
+bool GamePatches::Find(const std::string& name, std::string& out)
+{
+	return Resolve((g_prefix + name).c_str(), out) == Answer_Found;
 }
 
 GamePatches::Answer GamePatches::Resolve(const char* path, std::string& out)
@@ -486,6 +515,7 @@ void GamePatches::Update()
 	ReleaseReplayHold();
 	GuardOnline();
 	ApplyIndex(Desired());
+	RefreshOutdatedTables();
 }
 
 void GamePatches::Choose(int index)
@@ -494,6 +524,7 @@ void GamePatches::Choose(int index)
 	g_replayHeld = false;
 	g_sawPlayback = false;
 
+	PatchDigestCache::Forget();
 	Remember();
 	Announce();
 }
@@ -567,6 +598,8 @@ bool GamePatches::Import(const std::string& folder, const std::string& name, cha
 	if (!PatchLibrary::Add(folder, name, status, statusSize))
 		return false;
 
+	PatchDigestCache::Forget();
+
 	g_chosen = chosenId.empty()
 		? PatchLibrary::IndexOfId(PatchLibrary::RememberedActive().c_str())
 		: PatchLibrary::IndexOfId(chosenId.c_str());
@@ -581,7 +614,14 @@ bool GamePatches::AdoptImport(std::unique_ptr<PatchLibrary::Patch> patch,
 	if (!g_loaded)
 		Load();
 
-	return PatchLibrary::Adopt(std::move(patch), note, released, status, statusSize, ruleset, isolated);
+	const std::string id = patch != nullptr ? patch->id : std::string();
+
+	AcquireSRWLockExclusive(&g_lock);
+	const bool added = PatchLibrary::Adopt(std::move(patch), note, released, status, statusSize, ruleset, isolated);
+	ReleaseSRWLockExclusive(&g_lock);
+
+	g_tablesOutdated |= !added && !id.empty() && _stricmp(id.c_str(), g_bootId.c_str()) == 0;
+	return added;
 }
 
 void GamePatches::FinishImport()
@@ -590,6 +630,7 @@ void GamePatches::FinishImport()
 	const std::string chosenId = previouslyChosen != nullptr ? previouslyChosen->id : std::string();
 
 	PatchLibrary::Save();
+	PatchDigestCache::Forget();
 
 	g_chosen = chosenId.empty()
 		? PatchLibrary::IndexOfId(PatchLibrary::RememberedActive().c_str())
@@ -603,6 +644,7 @@ void GamePatches::SetDate(int index, const SYSTEMTIME& released)
 	const std::string id = chosen != nullptr ? chosen->id : std::string();
 
 	PatchLibrary::SetDate(index, released);
+	PatchDigestCache::Forget();
 
 	g_chosen = PatchLibrary::IndexOfId(id.c_str());
 	ApplyIndex(Desired());
@@ -614,6 +656,7 @@ void GamePatches::Describe(int index, const std::string& note, const SYSTEMTIME&
 	const std::string id = chosen != nullptr ? chosen->id : std::string();
 
 	PatchLibrary::Describe(index, note, released);
+	PatchDigestCache::Forget();
 
 	g_chosen = PatchLibrary::IndexOfId(id.c_str());
 	ApplyIndex(Desired());
@@ -628,6 +671,8 @@ bool GamePatches::Forget(int index)
 
 	if (!PatchLibrary::Remove(index))
 		return false;
+
+	PatchDigestCache::Forget();
 
 	g_chosen = PatchLibrary::IndexOfId(id.c_str());
 	g_replayHeld = false;

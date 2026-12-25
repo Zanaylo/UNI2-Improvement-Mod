@@ -152,8 +152,8 @@ void GraphicsWrapper::Detect(IDirect3DDevice9* device)
 	if (D3D9On12::IsNative())
 	{
 		g_wrapper = false;
-		strncpy_s(g_name, "Direct3D 12 (native)", _TRUNCATE);
-		sprintf_s(g_status, "Direct3D 12 (native)");
+		sprintf_s(g_name, "%s (native)", RendererChoice::Label(D3D9On12::Running()));
+		strncpy_s(g_status, g_name, _TRUNCATE);
 		LOG("GraphicsWrapper: %s", g_status);
 		return;
 	}

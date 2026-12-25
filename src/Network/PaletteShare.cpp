@@ -9,6 +9,7 @@
 #include "Network/ModHandshake.h"
 #include "Network/ModPresence.h"
 #include "Network/NetLink.h"
+#include "Network/OnlineTrainingBattle.h"
 #include "Network/Steam/SteamInterfaces.h"
 #include "Network/Steam/SteamNetwork.h"
 #include "Palette/EffectPaint.h"
@@ -169,12 +170,14 @@ int Resends()
 
 int ReadLocalSide()
 {
+	// Online Training forces kPlayerSideIndex to 0 on both machines so native training math matches;
+	// kMatchLocalSide keeps each player's real P1/P2 seat for palette routing.
+	const uintptr_t sideRva = OnlineTrainingBattle::IsActive()
+		? GameOffsets::kMatchLocalSide
+		: GameOffsets::kPlayerSideIndex;
 	uint32_t side = 0;
-	if (!TryReadDword(reinterpret_cast<const void*>(RvaToAddress(GameOffsets::kPlayerSideIndex)),
-		side))
-	{
+	if (!TryReadDword(reinterpret_cast<const void*>(RvaToAddress(sideRva)), side))
 		return -1;
-	}
 
 	return side <= 1 ? static_cast<int>(side) : -1;
 }

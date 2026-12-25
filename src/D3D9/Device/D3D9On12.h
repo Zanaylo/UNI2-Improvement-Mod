@@ -8,6 +8,9 @@ struct IDirect3D9;
 struct IDirect3DDevice9;
 struct ID3D12Device;
 struct ID3D12CommandQueue;
+struct ID3D12Resource;
+struct IDXGISwapChain;
+struct IUnknown;
 
 namespace D3D9On12
 {
@@ -20,11 +23,18 @@ namespace D3D9On12
 	bool IsRunning();
 	bool IsNative();
 	bool PresentsItself();
+	RendererChoice::Renderer Running();
 	RendererChoice::Renderer Chosen();
+	bool FailedToStart();
 	void Choose(RendererChoice::Renderer renderer);
 	void LogDebugMessages();
 	const char* StatusText();
 
 	ID3D12Device* Device();
 	ID3D12CommandQueue* Queue();
+
+	HMODULE DxgiModule();
+	IUnknown* SwapChainOwner();
+	HRESULT SwapBuffer(IDXGISwapChain* swapChain, UINT index, ID3D12Resource** buffer);
+	void ReleaseSwapBuffers();
 }

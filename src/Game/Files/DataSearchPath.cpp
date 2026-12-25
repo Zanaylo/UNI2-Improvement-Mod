@@ -3,6 +3,7 @@
 #include "Core/logger.h"
 #include "Core/utils.h"
 #include "Game/Engine/GameOffsets.h"
+#include "Hooks/GameHook.h"
 
 #include <Windows.h>
 
@@ -105,6 +106,11 @@ bool RestoreOriginal()
 	return true;
 }
 
+using SetSearchPathFn = void(__fastcall*)(uint32_t index, const char* path);
+
+GameHook<SetSearchPathFn> g_setSearchPathHook("SetSearchPath");
+bool g_patchSlotGuarded = false;
+
 std::string g_overridePrefix;
 int g_overrideSlot = -1;
 bool g_overridesHeld = false;
@@ -121,6 +127,30 @@ int FreeSlot()
 	}
 
 	return -1;
+}
+
+// The game empties this slot while it boots. With the patch only back on the first frame, the constants
+// came from the installed game and the rest of the battle scripts from the patch (1.43).
+void __fastcall HookedSetSearchPath(uint32_t index, const char* path)
+{
+	if (index != kPatchSlot || !g_patchHeld || path == nullptr)
+	{
+		g_setSearchPathHook.Original()(index, path);
+		return;
+	}
+
+	strncpy_s(g_slotOriginal, path, _TRUNCATE);
+}
+
+void GuardPatchSlot()
+{
+	if (g_patchSlotGuarded)
+		return;
+
+	g_patchSlotGuarded = true;
+
+	if (!g_setSearchPathHook.InstallRva(GameOffsets::kFnSetSearchPath, HookedSetSearchPath))
+		LOG("DataSearchPath: the game can still empty the patch slot in this build");
 }
 
 uint8_t g_gateWriteOriginal[2][GameOffsets::kSearchPathGateWriteSize] = {};
@@ -260,6 +290,7 @@ bool DataSearchPath::Point(const std::string& prefix)
 	SaveOriginal();
 	ClaimSilence(kOwnerPatch, true);
 	g_patchHeld = true;
+	GuardPatchSlot();
 
 	return WriteSlotAt(kPatchSlot, Separated(prefix)) && SyncGate();
 }

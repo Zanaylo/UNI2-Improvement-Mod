@@ -1,6 +1,6 @@
 #pragma once
 
-namespace Direct3D12Panel
+namespace DirectXPanel
 {
 	void Draw();
 }

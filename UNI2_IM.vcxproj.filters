@@ -40,6 +40,9 @@
     <Filter Include="D3D9\Device">
       <UniqueIdentifier>{6ab8651d-f0ff-7f27-72fc-2128586c4913}</UniqueIdentifier>
     </Filter>
+    <Filter Include="D3D9\Device11">
+      <UniqueIdentifier>{ad52557d-24c7-c309-b2b4-4bb7931677e9}</UniqueIdentifier>
+    </Filter>
     <Filter Include="D3D9\Device12">
       <UniqueIdentifier>{ad52527d-24c7-bdf0-b2b7-49b79318aa5a}</UniqueIdentifier>
     </Filter>
@@ -420,6 +423,12 @@
     <ClCompile Include="src\Overlay\Widgets\LanguageCombo.cpp">
       <Filter>Overlay\Widgets</Filter>
     </ClCompile>
+    <ClCompile Include="src\Overlay\Widgets\GekkoNetInstall.cpp">
+      <Filter>Overlay\Widgets</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Overlay\Widgets\GekkoNetCardRule.cpp">
+      <Filter>Overlay\Widgets</Filter>
+    </ClCompile>
     <ClCompile Include="src\Overlay\Panels\MiscPanel.cpp">
       <Filter>Overlay\Panels</Filter>
     </ClCompile>
@@ -520,6 +529,9 @@
       <Filter>Core\Formats</Filter>
     </ClCompile>
     <ClCompile Include="src\Core\Boot\dllmain.cpp">
+      <Filter>Core\Boot</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Core\Boot\ModuleEntry.cpp">
       <Filter>Core\Boot</Filter>
     </ClCompile>
     <ClCompile Include="src\D3D9\Device\GraphicsWrapper.cpp">
@@ -628,6 +640,9 @@
       <Filter>Network\RoomWatch</Filter>
     </ClCompile>
     <ClCompile Include="src\Network\RoomWatch\PostMatchBarrierRule.cpp">
+      <Filter>Network\RoomWatch</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Network\RoomWatch\NextMatchRule.cpp">
       <Filter>Network\RoomWatch</Filter>
     </ClCompile>
     <ClCompile Include="src\Game\Lobby\RoomHeaderGuard.cpp">
@@ -783,6 +798,21 @@
     <ClCompile Include="src\Game\Patches\PatchLibrary.cpp">
       <Filter>Game\Patches</Filter>
     </ClCompile>
+    <ClCompile Include="src\Game\Patches\PatchDigestCache.cpp">
+      <Filter>Game\Patches</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Game\Patches\PatchDigest.cpp">
+      <Filter>Game\Patches</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Game\Patches\PatchRoster.cpp">
+      <Filter>Game\Patches</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Game\Patches\PatchTutorial.cpp">
+      <Filter>Game\Patches</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Game\Patches\ScriptConstants.cpp">
+      <Filter>Game\Patches</Filter>
+    </ClCompile>
     <ClCompile Include="src\Overlay\Windows\PatchWindow.cpp">
       <Filter>Overlay\Windows</Filter>
     </ClCompile>
@@ -877,6 +907,15 @@
       <Filter>Game\Characters</Filter>
     </ClCompile>
     <ClCompile Include="src\Game\Characters\GameRoster.cpp">
+      <Filter>Game\Characters</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Game\Characters\CharacterLock.cpp">
+      <Filter>Game\Characters</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Game\Characters\LockedCardArt.cpp">
+      <Filter>Game\Characters</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Game\Characters\LockedCards.cpp">
       <Filter>Game\Characters</Filter>
     </ClCompile>
     <ClCompile Include="src\Game\Characters\RosterDeclarations.cpp">
@@ -1209,6 +1248,15 @@
     <ClCompile Include="src\Network\SaveStatePool.cpp">
       <Filter>Network</Filter>
     </ClCompile>
+    <ClCompile Include="src\Network\GgpoInputPacket.cpp">
+      <Filter>Network</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Network\ReceiveGuard.cpp">
+      <Filter>Network</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Network\RoomDataGuard.cpp">
+      <Filter>Network</Filter>
+    </ClCompile>
     <ClCompile Include="src\Network\TimeSyncPatch.cpp">
       <Filter>Network</Filter>
     </ClCompile>
@@ -1219,6 +1267,15 @@
       <Filter>Network</Filter>
     </ClCompile>
     <ClCompile Include="src\Network\MatchConnectSpeed.cpp">
+      <Filter>Network</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Network\RoomSearchDedup.cpp">
+      <Filter>Network</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Network\StandbyRecovery.cpp">
+      <Filter>Network</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Network\StandbyRecoveryRule.cpp">
       <Filter>Network</Filter>
     </ClCompile>
     <ClCompile Include="src\Network\NetcodeChoice.cpp">
@@ -1388,6 +1445,9 @@
     </ClCompile>
     <ClCompile Include="src\Core\logger.cpp">
       <Filter>Core</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Core\Log\LogRetention.cpp">
+      <Filter>Core\Log</Filter>
     </ClCompile>
     <ClCompile Include="src\Core\Log\LogText.cpp">
       <Filter>Core\Log</Filter>
@@ -1825,6 +1885,15 @@
       <Filter>Network</Filter>
     </ClCompile>
     <ClCompile Include="src\Network\OnlinePatch.cpp">
+      <Filter>Network</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Network\OnlineTrainingBattle.cpp">
+      <Filter>Network</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Network\OnlineTrainingPanels.cpp">
+      <Filter>Network</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Network\OnlineTrainingRoom.cpp">
       <Filter>Network</Filter>
     </ClCompile>
     <ClCompile Include="src\Game\Battle\BattleDataReload.cpp">
@@ -2424,6 +2493,51 @@
     <ClCompile Include="src\D3D9\Device\RendererChoice.cpp">
       <Filter>D3D9\Device</Filter>
     </ClCompile>
+    <ClCompile Include="src\D3D9\Device11\AddressMap.cpp">
+      <Filter>D3D9\Device11</Filter>
+    </ClCompile>
+    <ClCompile Include="src\D3D9\Device11\CommandList.cpp">
+      <Filter>D3D9\Device11</Filter>
+    </ClCompile>
+    <ClCompile Include="src\D3D9\Device11\CommandPlayer.cpp">
+      <Filter>D3D9\Device11</Filter>
+    </ClCompile>
+    <ClCompile Include="src\D3D9\Device11\DepthAreaClear.cpp">
+      <Filter>D3D9\Device11</Filter>
+    </ClCompile>
+    <ClCompile Include="src\D3D9\Device11\Device.cpp">
+      <Filter>D3D9\Device11</Filter>
+    </ClCompile>
+    <ClCompile Include="src\D3D9\Device11\Driver.cpp">
+      <Filter>D3D9\Device11</Filter>
+    </ClCompile>
+    <ClCompile Include="src\D3D9\Device11\Footprints.cpp">
+      <Filter>D3D9\Device11</Filter>
+    </ClCompile>
+    <ClCompile Include="src\D3D9\Device11\Pipeline.cpp">
+      <Filter>D3D9\Device11</Filter>
+    </ClCompile>
+    <ClCompile Include="src\D3D9\Device11\Queue.cpp">
+      <Filter>D3D9\Device11</Filter>
+    </ClCompile>
+    <ClCompile Include="src\D3D9\Device11\Resource.cpp">
+      <Filter>D3D9\Device11</Filter>
+    </ClCompile>
+    <ClCompile Include="src\D3D9\Device11\RootSignature.cpp">
+      <Filter>D3D9\Device11</Filter>
+    </ClCompile>
+    <ClCompile Include="src\D3D9\Device11\ShaderUsage.cpp">
+      <Filter>D3D9\Device11</Filter>
+    </ClCompile>
+    <ClCompile Include="src\D3D9\Device11\StateTranslation.cpp">
+      <Filter>D3D9\Device11</Filter>
+    </ClCompile>
+    <ClCompile Include="src\D3D9\Device11\StreamRing.cpp">
+      <Filter>D3D9\Device11</Filter>
+    </ClCompile>
+    <ClCompile Include="src\D3D9\Device11\Unsupported.cpp">
+      <Filter>D3D9\Device11</Filter>
+    </ClCompile>
     <ClCompile Include="src\D3D9\Device12\Direct3D12FrontEnd.cpp">
       <Filter>D3D9\Device12</Filter>
     </ClCompile>
@@ -2787,7 +2901,7 @@
     <ClCompile Include="src\Overlay\Panels\GraphicsPanel.cpp">
       <Filter>Overlay\Panels</Filter>
     </ClCompile>
-    <ClCompile Include="src\Overlay\Panels\Direct3D12Panel.cpp">
+    <ClCompile Include="src\Overlay\Panels\DirectXPanel.cpp">
       <Filter>Overlay\Panels</Filter>
     </ClCompile>
     <ClCompile Include="src\Core\Boot\Modules.cpp">
@@ -2930,6 +3044,36 @@
     </ClCompile>
     <ClCompile Include="src\Training\Setups\SetupStore.cpp">
       <Filter>Training\Setups</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Game\Replays\ReplayTakeover.cpp">
+      <Filter>Game\Replays</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Training\SaveStates\LoadStateCountdown.cpp">
+      <Filter>Training\SaveStates</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Training\SaveStates\MatchCountdown.cpp">
+      <Filter>Training\SaveStates</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Training\SaveStates\SaveStateSlots.cpp">
+      <Filter>Training\SaveStates</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Training\SaveStates\TakeoverSaveStates.cpp">
+      <Filter>Training\SaveStates</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Training\SaveStates\TakeoverSlots.cpp">
+      <Filter>Training\SaveStates</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Training\SaveStates\ResetCountdown.cpp">
+      <Filter>Training\SaveStates</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Training\SaveStates\ResetTimer.cpp">
+      <Filter>Training\SaveStates</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Training\SaveStates\RecordingPlan.cpp">
+      <Filter>Training\SaveStates</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Training\SaveStates\RecordingState.cpp">
+      <Filter>Training\SaveStates</Filter>
     </ClCompile>
     <ClCompile Include="src\Training\SaveStates\SaveStateBlob.cpp">
       <Filter>Training\SaveStates</Filter>
@@ -3084,6 +3228,12 @@
       <Filter>Core\Text\Catalogs</Filter>
     </ClInclude>
     <ClInclude Include="src\Overlay\Widgets\LanguageCombo.h">
+      <Filter>Overlay\Widgets</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Overlay\Widgets\GekkoNetInstall.h">
+      <Filter>Overlay\Widgets</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Overlay\Widgets\GekkoNetCardRule.h">
       <Filter>Overlay\Widgets</Filter>
     </ClInclude>
     <ClInclude Include="src\Game\Customize\AnnouncerScroll.h">
@@ -3407,6 +3557,9 @@
     <ClInclude Include="src\Network\RoomWatch\PostMatchBarrierRule.h">
       <Filter>Network\RoomWatch</Filter>
     </ClInclude>
+    <ClInclude Include="src\Network\RoomWatch\NextMatchRule.h">
+      <Filter>Network\RoomWatch</Filter>
+    </ClInclude>
     <ClInclude Include="src\Game\Lobby\RoomHeaderGuard.h">
       <Filter>Game\Lobby</Filter>
     </ClInclude>
@@ -3578,6 +3731,21 @@
     <ClInclude Include="src\Game\Patches\PatchLibrary.h">
       <Filter>Game\Patches</Filter>
     </ClInclude>
+    <ClInclude Include="src\Game\Patches\PatchDigestCache.h">
+      <Filter>Game\Patches</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Game\Patches\PatchDigest.h">
+      <Filter>Game\Patches</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Game\Patches\PatchRoster.h">
+      <Filter>Game\Patches</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Game\Patches\PatchTutorial.h">
+      <Filter>Game\Patches</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Game\Patches\ScriptConstants.h">
+      <Filter>Game\Patches</Filter>
+    </ClInclude>
     <ClInclude Include="src\Overlay\Windows\PatchWindow.h">
       <Filter>Overlay\Windows</Filter>
     </ClInclude>
@@ -3675,6 +3843,15 @@
       <Filter>Game\Characters</Filter>
     </ClInclude>
     <ClInclude Include="src\Game\Characters\GameRoster.h">
+      <Filter>Game\Characters</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Game\Characters\CharacterLock.h">
+      <Filter>Game\Characters</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Game\Characters\LockedCardArt.h">
+      <Filter>Game\Characters</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Game\Characters\LockedCards.h">
       <Filter>Game\Characters</Filter>
     </ClInclude>
     <ClInclude Include="src\Game\Characters\RosterDeclarations.h">
@@ -4004,6 +4181,15 @@
     <ClInclude Include="src\Network\SaveStatePool.h">
       <Filter>Network</Filter>
     </ClInclude>
+    <ClInclude Include="src\Network\GgpoInputPacket.h">
+      <Filter>Network</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Network\ReceiveGuard.h">
+      <Filter>Network</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Network\RoomDataGuard.h">
+      <Filter>Network</Filter>
+    </ClInclude>
     <ClInclude Include="src\Network\TimeSyncPatch.h">
       <Filter>Network</Filter>
     </ClInclude>
@@ -4014,6 +4200,15 @@
       <Filter>Network</Filter>
     </ClInclude>
     <ClInclude Include="src\Network\MatchConnectSpeed.h">
+      <Filter>Network</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Network\RoomSearchDedup.h">
+      <Filter>Network</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Network\StandbyRecovery.h">
+      <Filter>Network</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Network\StandbyRecoveryRule.h">
       <Filter>Network</Filter>
     </ClInclude>
     <ClInclude Include="src\Network\NetcodeChoice.h">
@@ -4152,6 +4347,9 @@
       <Filter>Core</Filter>
     </ClInclude>
     <ClInclude Include="src\Core\Log\LogLevel.h">
+      <Filter>Core\Log</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Core\Log\LogRetention.h">
       <Filter>Core\Log</Filter>
     </ClInclude>
     <ClInclude Include="src\Core\Log\LogText.h">
@@ -4626,6 +4824,30 @@
       <Filter>Network</Filter>
     </ClInclude>
     <ClInclude Include="src\Network\OnlinePatch.h">
+      <Filter>Network</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Network\OnlineTrainingBattle.h">
+      <Filter>Network</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Network\OnlineTrainingPanelClock.h">
+      <Filter>Network</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Network\OnlineTrainingPanels.h">
+      <Filter>Network</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Network\OnlineTrainingProtocol.h">
+      <Filter>Network</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Network\OnlineTrainingRoom.h">
+      <Filter>Network</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Game\Menus\TrainingMenuPages.h">
+      <Filter>Game\Menus</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Network\OnlineTrainingReadyRule.h">
+      <Filter>Network</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Network\OnlineTrainingTimeline.h">
       <Filter>Network</Filter>
     </ClInclude>
     <ClInclude Include="src\Game\Battle\BattleDataReload.h">
@@ -5192,6 +5414,66 @@
     <ClInclude Include="src\D3D9\Device\RendererChoice.h">
       <Filter>D3D9\Device</Filter>
     </ClInclude>
+    <ClInclude Include="src\D3D9\Device11\AddressMap.h">
+      <Filter>D3D9\Device11</Filter>
+    </ClInclude>
+    <ClInclude Include="src\D3D9\Device11\Child.h">
+      <Filter>D3D9\Device11</Filter>
+    </ClInclude>
+    <ClInclude Include="src\D3D9\Device11\CommandList.h">
+      <Filter>D3D9\Device11</Filter>
+    </ClInclude>
+    <ClInclude Include="src\D3D9\Device11\CommandPlayer.h">
+      <Filter>D3D9\Device11</Filter>
+    </ClInclude>
+    <ClInclude Include="src\D3D9\Device11\Context.h">
+      <Filter>D3D9\Device11</Filter>
+    </ClInclude>
+    <ClInclude Include="src\D3D9\Device11\DepthAreaClear.h">
+      <Filter>D3D9\Device11</Filter>
+    </ClInclude>
+    <ClInclude Include="src\D3D9\Device11\Descriptors.h">
+      <Filter>D3D9\Device11</Filter>
+    </ClInclude>
+    <ClInclude Include="src\D3D9\Device11\Device.h">
+      <Filter>D3D9\Device11</Filter>
+    </ClInclude>
+    <ClInclude Include="src\D3D9\Device11\Driver.h">
+      <Filter>D3D9\Device11</Filter>
+    </ClInclude>
+    <ClInclude Include="src\D3D9\Device11\Fence.h">
+      <Filter>D3D9\Device11</Filter>
+    </ClInclude>
+    <ClInclude Include="src\D3D9\Device11\Footprints.h">
+      <Filter>D3D9\Device11</Filter>
+    </ClInclude>
+    <ClInclude Include="src\D3D9\Device11\Pipeline.h">
+      <Filter>D3D9\Device11</Filter>
+    </ClInclude>
+    <ClInclude Include="src\D3D9\Device11\QueryHeap.h">
+      <Filter>D3D9\Device11</Filter>
+    </ClInclude>
+    <ClInclude Include="src\D3D9\Device11\Queue.h">
+      <Filter>D3D9\Device11</Filter>
+    </ClInclude>
+    <ClInclude Include="src\D3D9\Device11\Resource.h">
+      <Filter>D3D9\Device11</Filter>
+    </ClInclude>
+    <ClInclude Include="src\D3D9\Device11\RootSignature.h">
+      <Filter>D3D9\Device11</Filter>
+    </ClInclude>
+    <ClInclude Include="src\D3D9\Device11\ShaderUsage.h">
+      <Filter>D3D9\Device11</Filter>
+    </ClInclude>
+    <ClInclude Include="src\D3D9\Device11\StateTranslation.h">
+      <Filter>D3D9\Device11</Filter>
+    </ClInclude>
+    <ClInclude Include="src\D3D9\Device11\StreamRing.h">
+      <Filter>D3D9\Device11</Filter>
+    </ClInclude>
+    <ClInclude Include="src\D3D9\Device11\Unsupported.h">
+      <Filter>D3D9\Device11</Filter>
+    </ClInclude>
     <ClInclude Include="src\D3D9\Device12\Direct3D12FrontEnd.h">
       <Filter>D3D9\Device12</Filter>
     </ClInclude>
@@ -5609,7 +5891,7 @@
     <ClInclude Include="src\Overlay\Panels\GraphicsPanel.h">
       <Filter>Overlay\Panels</Filter>
     </ClInclude>
-    <ClInclude Include="src\Overlay\Panels\Direct3D12Panel.h">
+    <ClInclude Include="src\Overlay\Panels\DirectXPanel.h">
       <Filter>Overlay\Panels</Filter>
     </ClInclude>
     <ClInclude Include="src\Game\Engine\GameOffsets.h">
@@ -5782,6 +6064,42 @@
     </ClInclude>
     <ClInclude Include="src\Training\Setups\SetupStore.h">
       <Filter>Training\Setups</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Game\Replays\ReplayTakeover.h">
+      <Filter>Game\Replays</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Game\Replays\ReplaySnapshot.h">
+      <Filter>Game\Replays</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Game\Replays\TakeoverStatus.h">
+      <Filter>Game\Replays</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Training\SaveStates\LoadStateCountdown.h">
+      <Filter>Training\SaveStates</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Training\SaveStates\MatchCountdown.h">
+      <Filter>Training\SaveStates</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Training\SaveStates\SaveStateSlots.h">
+      <Filter>Training\SaveStates</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Training\SaveStates\TakeoverSaveStates.h">
+      <Filter>Training\SaveStates</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Training\SaveStates\TakeoverSlots.h">
+      <Filter>Training\SaveStates</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Training\SaveStates\ResetCountdown.h">
+      <Filter>Training\SaveStates</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Training\SaveStates\ResetTimer.h">
+      <Filter>Training\SaveStates</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Training\SaveStates\RecordingPlan.h">
+      <Filter>Training\SaveStates</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Training\SaveStates\RecordingState.h">
+      <Filter>Training\SaveStates</Filter>
     </ClInclude>
     <ClInclude Include="src\Training\SaveStates\SaveStateBlob.h">
       <Filter>Training\SaveStates</Filter>

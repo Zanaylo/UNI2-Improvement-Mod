@@ -160,7 +160,7 @@ bool GrdWatch::ReadGrd(int player, int& outSide, int& outUnits)
 
 bool GrdWatch::WriteGrd(int player, int units)
 {
-	if (!IsAllowedHere())
+	if (!GameState::AllowsTrainingTools() || !IsAllowedHere())
 		return false;
 
 	void* const chara = MemoryMap::GetCharaSlot(player);
@@ -192,7 +192,7 @@ bool GrdWatch::WriteGrd(int player, int units)
 
 bool GrdWatch::IsAllowedHere()
 {
-	return GameState::AllowsTrainingTools() && GameState::IsTrainingBattle();
+	return GameState::AllowsTrainingOverlays() && GameState::IsPracticeBattle();
 }
 
 bool GrdWatch::IsAllowed()

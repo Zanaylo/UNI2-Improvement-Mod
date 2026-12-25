@@ -66,6 +66,7 @@ struct HookRecord
 	bool reported;
 	bool parked;
 	bool enabledOnce;
+	bool chained;
 	volatile LONG calls;
 };
 
@@ -268,6 +269,17 @@ HookRecord* FindRecordByRequested(const void* requested)
 	return nullptr;
 }
 
+HookRecord* FindLastRecordByRequested(const void* requested)
+{
+	for (int i = g_recordCount - 1; i >= 0; --i)
+	{
+		if (g_records[i].requested == requested)
+			return &g_records[i];
+	}
+
+	return nullptr;
+}
+
 HookRecord* FindRecordByResolved(const void* resolved)
 {
 	for (int i = 0; i < g_recordCount; ++i)
@@ -293,6 +305,7 @@ HookRecord* ReserveRecord(void* requested, void* resolved, void* handler, const 
 	record.reported = false;
 	record.parked = false;
 	record.enabledOnce = false;
+	record.chained = false;
 	record.calls = 0;
 	record.trampoline = nullptr;
 	record.detour = GatedStub(g_recordCount, record);
@@ -465,6 +478,35 @@ bool HookManager::CreateHook(void* target, void* detour, void** original, const 
 		return false;
 	}
 
+	// Allow external addons to chain onto a function already hooked by this mod via its gated stub.
+	if (!AddressIsInModModule(detour))
+	{
+		if (HookRecord* const existing = FindLastRecordByRequested(target);
+			existing != nullptr && IsGated(*existing))
+		{
+			HookRecord* const chained = ReserveRecord(target, existing->resolved, detour, label);
+			if (chained == nullptr)
+			{
+				LOG("CreateHook '%s' failed: all %d hook slots are taken", label, kMaxRecords);
+				return false;
+			}
+
+			void* const prevGate = existing->gate;
+			chained->chained = true;
+			chained->trampoline = prevGate;
+			chained->parked = true;
+			OpenGate(*chained, false);
+
+			if (original != nullptr)
+				*original = prevGate;
+
+			InterlockedExchangePointer(&existing->gate, chained->detour);
+			++g_recordCount;
+			LOG("Hook chained: %s on top of '%s' at 0x%p", label, existing->label, existing->resolved);
+			return true;
+		}
+	}
+
 	int hops = 0;
 	void* const resolved = SkipJmpChain(target, &hops);
 
@@ -525,6 +567,14 @@ bool HookManager::CreateAndEnableHook(void* target, void* detour, void** origina
 	if (!CreateHook(target, detour, original, label))
 		return false;
 
+	if (HookRecord* const latest = FindLastRecordByRequested(target); latest != nullptr && latest->chained)
+	{
+		latest->parked = false;
+		latest->enabledOnce = true;
+		OpenGate(*latest, true);
+		return true;
+	}
+
 	const MH_STATUS status = MH_EnableHook(ResolvedAddressFor(target));
 	if (status != MH_OK)
 	{
@@ -579,6 +629,15 @@ bool HookManager::SetHookEnabled(void* target, bool enabled)
 {
 	std::lock_guard<std::recursive_mutex> lock(g_hookLock);
 
+	if (HookRecord* const latest = FindLastRecordByRequested(target); latest != nullptr && latest->chained)
+	{
+		latest->parked = !enabled;
+		if (enabled)
+			latest->enabledOnce = true;
+		OpenGate(*latest, enabled);
+		return true;
+	}
+
 	void* const resolved = ResolvedAddressFor(target);
 	HookRecord* const record = FindRecordByResolved(resolved);
 
@@ -620,7 +679,8 @@ HookState ClassifyHook(const HookRecord& record, int& outHops, const void*& outE
 	outEndpoint = WalkJmpChain(record.resolved, false, &outHops);
 
 	if (outEndpoint == record.detour || (IsGated(record) &&
-		HookStub::Contains(static_cast<const uint8_t*>(record.detour), outEndpoint)))
+		(HookStub::Contains(static_cast<const uint8_t*>(record.detour), outEndpoint) ||
+			IsCountingStub(record.gate))))
 	{
 		return HookState::Live;
 	}
@@ -676,7 +736,7 @@ int HookManager::VerifyHooks()
 	{
 		HookRecord& record = g_records[i];
 
-		if (record.parked || IsTooYoungToVerify(record))
+		if (record.parked || record.chained || IsTooYoungToVerify(record))
 			continue;
 
 		int hops = 0;

@@ -1799,9 +1799,9 @@ bool FrameReplay::StartNative(IDirect3DDevice9* device)
 	g_recording = false;
 	g_stopAsked = false;
 	g_armed = true;
-	sprintf_s(g_status, "native D3D12");
+	sprintf_s(g_status, "native %s", RendererChoice::Label(D3D9On12::Running()));
 	OpenTick();
-	LOG("[FrameReplay] native Direct3D 12 rendering started (no D3D9On12)");
+	LOG("[FrameReplay] %s rendering started (no D3D9On12)", g_status);
 	return true;
 }
 

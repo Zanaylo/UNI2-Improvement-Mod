@@ -14,8 +14,6 @@ constexpr Step kSteps[] = {
 		"turned off, it writes into the game's room state" },
 	{ 3, Kind::Remove, "Netplay", "SafeOnline", nullptr, nullptr, nullptr, "retired" },
 	{ 3, Kind::Remove, "Netplay", "Diagnostics", nullptr, nullptr, nullptr, "retired" },
-	{ 4, Kind::Set, "Netplay", "NetLog", "0", nullptr, nullptr, "off unless turned on for a report" },
-	{ 4, Kind::Set, "Netplay", "CaptureGgpoLog", "0", nullptr, nullptr, "off unless turned on for a report" },
 	{ 5, Kind::SetIfEmpty, "Keybinds", "RestartGame", "Ctrl+F5", nullptr, nullptr,
 		"Ctrl+F5 restarts the game, as in MBTL IM" },
 	{ 6, Kind::Remove, "Graphics", "UltrawideFov", nullptr, nullptr, nullptr,
@@ -42,8 +40,6 @@ constexpr Step kSteps[] = {
 		"enabled by default to avoid training standby match-found hitches" },
 	{ 7, Kind::Set, "Video", "Menu120Fps", "1", nullptr, nullptr,
 		"enabled by default for 120 FPS menus and 60 FPS matches" },
-	{ 8, Kind::Set, "Netplay", "NetLog", "1", nullptr, nullptr,
-		"enabled by default for netplay diagnostics" },
 	{ 9, Kind::Set, "Video", "TimerResolution", "1", nullptr, nullptr,
 		"1 ms Windows timer keeps post-Present sleeps from stretching frames past 16.7 ms" },
 	{ 9, Kind::Set, "Video", "PowerThrottlingOptOut", "1", nullptr, nullptr,
@@ -52,6 +48,9 @@ constexpr Step kSteps[] = {
 		"retired, 120 fps menus caused game audio issues" },
 	{ 10, Kind::Set, "Video", "SoundStatusCache", "0", nullptr, nullptr,
 		"disabled by default, caused sound effects to cut out mid-play" },
+	{ 12, Kind::Remove, "Debug", "Logging", nullptr, nullptr, nullptr, "retired, the log is always on" },
+	{ 12, Kind::Remove, "Netplay", "NetLog", nullptr, nullptr, nullptr, "retired, the log is always on" },
+	{ 12, Kind::Remove, "Netplay", "CaptureGgpoLog", nullptr, nullptr, nullptr, "retired, it no longer did anything" },
 };
 
 constexpr int Newest()

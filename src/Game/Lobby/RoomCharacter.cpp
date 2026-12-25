@@ -6,6 +6,8 @@
 #include "Game/Characters/AddedCharacters.h"
 #include "Game/Characters/GameRoster.h"
 #include "Game/Engine/GameOffsets.h"
+#include "Game/Lobby/RoomSeat.h"
+#include "Game/Patches/GamePatches.h"
 #include "Network/NetLog.h"
 #include "Network/RoomCharacters.h"
 #include "Overlay/Hud/Toast.h"
@@ -17,13 +19,14 @@
 namespace {
 
 using RoomCharacterRule::Pick;
+using RoomCharacterRule::Reason;
 
 constexpr int kNoMember = -1;
 constexpr uint32_t kEmptySlot = 0xffffffff;
 
 int g_lastMissing = -1;
 int g_lastHidden = -1;
-bool g_ownHidden = false;
+Reason g_ownReason = Reason::None;
 
 void* Field(void* record)
 {
@@ -58,9 +61,16 @@ int MemberOf(const void* record)
 	return IndexIn(record, GameOffsets::kRoomMemberRecords, GameOffsets::kRoomMembers);
 }
 
-bool IsMatchStart(const void* record)
+int MatchSideOf(const void* record)
 {
-	return IndexIn(record, GameOffsets::kRoomMatchRecords, GameOffsets::kRoomMatchSides) != kNoMember;
+	return IndexIn(record, GameOffsets::kRoomMatchRecords, GameOffsets::kRoomMatchSides);
+}
+
+bool IsOwnMatchSide(const void* record)
+{
+	const int side = MatchSideOf(record);
+
+	return side != kNoMember && side == RoomSeat::Local();
 }
 
 bool IsProfile(const void* record)
@@ -109,32 +119,57 @@ int PickedCharacter()
 	return static_cast<int>(character);
 }
 
-void TellOwn(int picked, int shown)
+Reason WhyReplaced(int picked, int shown)
 {
-	const bool hidden = picked != shown && RoomCharacterRule::Hides(picked, AddedCharacters::Shipped(), false);
+	if (picked == shown)
+		return Reason::None;
 
-	if (hidden == g_ownHidden)
-		return;
-
-	g_ownHidden = hidden;
-
-	if (!hidden)
-		return;
-
-	Toast::Show(ToastKind::Warning, Tr("Added character hidden"), "%s",
-		Tr("Someone in this room doesn't have your character, so you play as Hyde here."));
+	return RoomCharacterRule::Judge(picked, AddedCharacters::Shipped(),
+		{ false, GamePatches::HasCharacter(picked), true });
 }
 
-void LogHidden(int character, int standIn)
+void TellOwn(int picked, int shown)
+{
+	const Reason reason = WhyReplaced(picked, shown);
+
+	if (reason == g_ownReason)
+		return;
+
+	g_ownReason = reason;
+
+	if (reason == Reason::NotShared)
+	{
+		Toast::Show(ToastKind::Warning, Tr("Added character hidden"), "%s",
+			Tr("Someone in this room doesn't have your character, so you play as Hyde here."));
+		return;
+	}
+
+	if (reason == Reason::NotInPatch)
+	{
+		Toast::Show(ToastKind::Warning, Tr("Character not in this patch"), "%s",
+			Tr("Your character isn't in this patch, so you play as Hyde here."));
+	}
+}
+
+bool IsOwn(const void* record)
+{
+	const int member = MemberOf(record);
+
+	return IsProfile(record) || (member != kNoMember && member == LocalMember());
+}
+
+void LogHidden(int character, int standIn, Reason reason)
 {
 	if (character == g_lastHidden)
 		return;
 
 	g_lastHidden = character;
-	LOG("RoomCharacter: not everyone in the room has character %d, so the room is told character %d", character,
-		standIn);
-	NetLog::Write("RoomCharacter: not everyone in the room has character %d, so the room is told character %d",
-		character, standIn);
+
+	const char* const why = reason == Reason::NotInPatch ? "is not in the loaded patch" :
+		"is not on every side";
+
+	LOG("RoomCharacter: character %d %s, so the room is told character %d", character, why, standIn);
+	NetLog::Write("RoomCharacter: character %d %s, so the room is told character %d", character, why, standIn);
 }
 
 void LogMissing(int character, int standIn)
@@ -153,29 +188,40 @@ void LogMissing(int character, int standIn)
 
 // The room owner relays the whole member table to everyone, the picker included, and both sides of a match
 // start from it. Changing the table itself keeps every game on the same character.
+// A character outside the patch is only swapped on the way out: swapping on arrival would leave two games on
+// different characters when they load the patch at different moments.
 RoomCharacter::Held RoomCharacter::HoldOutgoing(void* record)
 {
 	const Pick picked = ReadPick(record);
 	const int member = MemberOf(record);
-	const bool shared = RoomCharacters::SharedByRoom(picked.character) || (member != kNoMember && IsAloneInRoom());
+	const bool own = IsOwn(record);
+	const bool matchStart = MatchSideOf(record) != kNoMember;
 	const std::vector<int> shipped = AddedCharacters::Shipped();
-	const bool hides = RoomCharacterRule::Hides(picked.character, shipped, shared);
+
+	const RoomCharacterRule::Standing standing = {
+		RoomCharacters::SharedByRoom(picked.character) || (member != kNoMember && IsAloneInRoom()),
+		GamePatches::HasCharacter(picked.character),
+		own || matchStart
+	};
+
+	const Reason reason = RoomCharacterRule::Judge(picked.character, shipped, standing);
+	const bool replaced = reason != Reason::None;
 
 	Pick sent = picked;
 
-	if (hides)
+	if (replaced)
 	{
 		RoomCharacterRule::StandIn(sent, shipped);
 		WritePick(record, sent);
-		LogHidden(picked.character, sent.character);
+		LogHidden(picked.character, sent.character, reason);
 	}
 
 	if (IsProfile(record))
 		TellOwn(picked.character, sent.character);
-	else if (member != kNoMember && member == LocalMember())
+	else if (own || IsOwnMatchSide(record))
 		TellOwn(PickedCharacter(), sent.character);
 
-	return { hides && member == kNoMember && !IsMatchStart(record), picked };
+	return { replaced && member == kNoMember && !matchStart, picked };
 }
 
 void RoomCharacter::Release(void* record, const Held& held)
@@ -197,8 +243,6 @@ void RoomCharacter::HoldIncoming(void* record)
 		LogMissing(asked, pick.character);
 	}
 
-	const int member = MemberOf(record);
-
-	if (member != kNoMember && member == LocalMember())
+	if (IsOwn(record) || IsOwnMatchSide(record))
 		TellOwn(PickedCharacter(), pick.character);
 }

@@ -15,6 +15,7 @@ namespace ModChannel
 	constexpr uint16_t kKindSpectate = 3;
 	constexpr uint16_t kKindRoomWatch = 4;
 	constexpr uint16_t kKindFastProfile = 5;
+	constexpr uint16_t kKindOnlineTraining = 6;
 
 	constexpr int kMaxBytes = 4096;
 

@@ -2,6 +2,7 @@
 
 #include "Core/info.h"
 #include "Game/Patches/GamePatches.h"
+#include "Game/Patches/PatchDigestCache.h"
 #include "Network/ModChannel.h"
 #include "Network/ModPresence.h"
 #include "Network/NetLink.h"
@@ -20,9 +21,11 @@ constexpr uint8_t kFlagAnswerMe = 1;
 constexpr DWORD kHelloTtlMs = 20000;
 constexpr DWORD kAnswerWaitMs = 30000;
 
-constexpr int kNotSent = -2;
 constexpr int kVersionBytes = 16;
 constexpr int kIdBytes = ModHandshake::kDataIdBytes;
+
+constexpr int kNameBytes = 15;
+constexpr const char* kPendingMark = "-?";
 
 #pragma pack(push, 1)
 struct Hello
@@ -39,8 +42,9 @@ uint64_t g_peer = 0;
 volatile LONG64 g_heardFrom = 0;
 DWORD g_trackedAt = 0;
 bool g_asked = false;
-int g_sentChosen = kNotSent;
-int g_sentBoot = kNotSent;
+bool g_sent = false;
+char g_sentWanted[kIdBytes] = "";
+char g_sentLoaded[kIdBytes] = "";
 
 ModHandshake::PeerState g_state = ModHandshake::Peer_None;
 char g_peerVersion[kVersionBytes] = "";
@@ -71,7 +75,12 @@ void UpdateStatus()
 
 bool LocalChanged()
 {
-	return GamePatches::ChosenIndex() != g_sentChosen || GamePatches::BootIndex() != g_sentBoot;
+	char wanted[kIdBytes] = {};
+	char loaded[kIdBytes] = {};
+	ModHandshake::DescribeData(GamePatches::ChosenIndex(), wanted, sizeof(wanted));
+	ModHandshake::DescribeData(GamePatches::BootIndex(), loaded, sizeof(loaded));
+
+	return strcmp(wanted, g_sentWanted) != 0 || strcmp(loaded, g_sentLoaded) != 0;
 }
 
 void QueueHello(uint8_t flags)
@@ -83,17 +92,15 @@ void QueueHello(uint8_t flags)
 	hello.flags = flags;
 	strncpy_s(hello.modVersion, UNI2_IM_VERSION, _TRUNCATE);
 
-	const int chosen = GamePatches::ChosenIndex();
-	const int boot = GamePatches::BootIndex();
-
-	ModHandshake::DescribeData(chosen, hello.wanted, sizeof(hello.wanted));
-	ModHandshake::DescribeData(boot, hello.loaded, sizeof(hello.loaded));
+	ModHandshake::DescribeData(GamePatches::ChosenIndex(), hello.wanted, sizeof(hello.wanted));
+	ModHandshake::DescribeData(GamePatches::BootIndex(), hello.loaded, sizeof(hello.loaded));
 
 	if (!ModChannel::SendToPeer(&hello, sizeof(hello), kHelloTtlMs, (flags & kFlagAnswerMe) != 0 ? "hello" : "hello answer"))
 		return;
 
-	g_sentChosen = chosen;
-	g_sentBoot = boot;
+	g_sent = true;
+	strncpy_s(g_sentWanted, hello.wanted, _TRUNCATE);
+	strncpy_s(g_sentLoaded, hello.loaded, _TRUNCATE);
 }
 
 void Track(uint64_t peer)
@@ -104,8 +111,7 @@ void Track(uint64_t peer)
 	g_peer = peer;
 	g_trackedAt = GetTickCount();
 	g_asked = false;
-	g_sentChosen = kNotSent;
-	g_sentBoot = kNotSent;
+	g_sent = false;
 	g_peerVersion[0] = 0;
 	g_peerWanted[0] = 0;
 	g_peerLoaded[0] = 0;
@@ -116,7 +122,9 @@ void Track(uint64_t peer)
 
 void Wait()
 {
-	if (!ModPresence::PeerHasMod(g_peer))
+	const bool listed = ModPresence::HasMember(g_peer);
+
+	if (listed && !ModPresence::PeerHasMod(g_peer))
 	{
 		g_state = ModHandshake::Peer_Unmodded;
 		UpdateStatus();
@@ -125,7 +133,7 @@ void Wait()
 		return;
 	}
 
-	if (!g_asked)
+	if (listed && !g_asked)
 	{
 		g_asked = true;
 		QueueHello(kFlagAnswerMe);
@@ -138,6 +146,30 @@ void Wait()
 	g_state = ModHandshake::Peer_Unmodded;
 	UpdateStatus();
 	NetLog::Write("handshake: no hello back from %llu", static_cast<unsigned long long>(g_peer));
+}
+
+size_t NameLength(const char* id)
+{
+	const char* const mark = strrchr(id, '-');
+
+	return mark != nullptr ? static_cast<size_t>(mark - id) : strlen(id);
+}
+
+void NamePatch(const GamePatches::Patch& patch, char* out, int size)
+{
+	if (patch.ruleset != BalanceRules::Ruleset::Uni2)
+	{
+		strncpy_s(out, size, BalanceRules::RulesetName(patch.ruleset), _TRUNCATE);
+		return;
+	}
+
+	if (patch.version > 0)
+	{
+		sprintf_s(out, size, "v%d", patch.version);
+		return;
+	}
+
+	strncpy_s(out, size, patch.id.c_str(), _TRUNCATE);
 }
 
 void SanitiseField(char* text, size_t size)
@@ -180,7 +212,7 @@ void HandleHello(const uint8_t* data, int size, uint64_t from)
 	NetLog::Write("handshake: %llu runs %s, picked %s, %s loaded", static_cast<unsigned long long>(from), g_peerVersion,
 		g_peerWanted, g_peerLoaded);
 
-	if ((hello.flags & kFlagAnswerMe) == 0 || g_sentChosen != kNotSent)
+	if ((hello.flags & kFlagAnswerMe) == 0 || g_sent)
 		return;
 
 	QueueHello(0);
@@ -206,7 +238,7 @@ void ModHandshake::Update()
 		return;
 	}
 
-	if (g_state == Peer_Modded && g_sentChosen != kNotSent && LocalChanged())
+	if (g_state == Peer_Modded && g_sent && LocalChanged())
 		QueueHello(0);
 }
 
@@ -250,19 +282,15 @@ void ModHandshake::DescribeData(int patchIndex, char* out, int size)
 		return;
 	}
 
-	if (patch->ruleset != BalanceRules::Ruleset::Uni2)
-	{
-		strncpy_s(out, size, BalanceRules::RulesetName(patch->ruleset), _TRUNCATE);
-		return;
-	}
+	char name[kNameBytes] = {};
+	NamePatch(*patch, name, sizeof(name));
 
-	if (patch->version > 0)
-	{
-		sprintf_s(out, size, "v%d", patch->version);
-		return;
-	}
+	uint32_t digest = 0;
 
-	strncpy_s(out, size, patch->id.c_str(), _TRUNCATE);
+	if (PatchDigestCache::Get(patchIndex, digest))
+		sprintf_s(out, size, "%s-%08x", name, digest);
+	else
+		sprintf_s(out, size, "%s%s", name, kPendingMark);
 }
 
 int ModHandshake::IndexOfData(const char* id)
@@ -270,17 +298,41 @@ int ModHandshake::IndexOfData(const char* id)
 	if (id == nullptr || _stricmp(id, kInstalled) == 0)
 		return -1;
 
-	char described[kDataIdBytes] = {};
+	int missing = kNoData;
 
 	for (int i = 0; i < GamePatches::Count(); ++i)
 	{
+		char name[kNameBytes] = {};
+		NamePatch(*GamePatches::Get(i), name, sizeof(name));
+
+		if (strlen(name) != NameLength(id) || _strnicmp(name, id, strlen(name)) != 0)
+			continue;
+
+		char described[kDataIdBytes] = {};
 		DescribeData(i, described, sizeof(described));
 
-		if (_stricmp(described, id) == 0)
+		if (IsPending(described))
+			missing = kDataPending;
+		else if (_stricmp(described, id) == 0)
 			return i;
 	}
 
-	return kNoData;
+	return missing;
+}
+
+bool ModHandshake::IsPending(const char* id)
+{
+	const size_t length = strlen(id);
+	const size_t mark = strlen(kPendingMark);
+
+	return length > mark && strcmp(id + length - mark, kPendingMark) == 0;
+}
+
+bool ModHandshake::SamePatchName(const char* one, const char* other)
+{
+	const size_t length = NameLength(one);
+
+	return length == NameLength(other) && _strnicmp(one, other, length) == 0;
 }
 
 const char* ModHandshake::GetStatusText()

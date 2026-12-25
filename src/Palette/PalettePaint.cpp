@@ -233,6 +233,11 @@ void NoticeUploads(Player& entry)
 
 void Release(Player& entry)
 {
+	// In preview scenes the game can upload a new player's palette into a reused texture before
+	// Release runs; drop stale backups first so Restore never overwrites the new player's colours.
+	if (g_atPreview)
+		NoticeUploads(entry);
+
 	for (int slot = 0; slot < entry.count; ++slot)
 	{
 		for (unsigned row = 0; row < PalettePaint::kRows; ++row)
@@ -452,7 +457,17 @@ void Follow(Player& entry, int player)
 {
 	const uintptr_t owner = OwnerFor(player);
 
-	if (owner == 0 || owner == entry.owner)
+	if (owner == 0)
+	{
+		if (g_atPreview && entry.owner != 0)
+		{
+			Release(entry);
+			entry.owner = 0;
+		}
+		return;
+	}
+
+	if (owner == entry.owner)
 		return;
 
 	LogLatch(player, owner, entry.owner);
@@ -699,7 +714,7 @@ void PalettePaint::OnFrame()
 		return;
 	}
 
-	const bool checkUploads = scene == GameOffsets::kSceneNetwork && (g_pass & 3u) == 0;
+	const bool checkUploads = scene == GameOffsets::kSceneNetwork;
 	bool anyWork = false;
 
 	for (int player = 0; player < kPlayers; ++player)

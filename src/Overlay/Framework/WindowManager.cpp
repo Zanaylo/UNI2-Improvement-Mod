@@ -29,6 +29,7 @@
 #include "Game/Battle/GameRestart.h"
 #include "Game/Engine/GameOffsets.h"
 #include "Game/Engine/OnlineState.h"
+#include "Network/OnlineTrainingBattle.h"
 #include "Game/Engine/SceneWatch.h"
 #include "Game/Stages/StageCamera.h"
 #include "Hooks/InputProbe.h"
@@ -49,6 +50,7 @@
 #include "Training/Meter/FrameMeter.h"
 #include "Training/FrameStepper.h"
 #include "Training/Meter/InputLagMeter.h"
+#include "Training/SaveStates/SaveStateSlots.h"
 #include "Training/SaveStates/TrainingSaveStates.h"
 #include "Web/UpdateCheck.h"
 
@@ -586,20 +588,20 @@ static void HandleSaveStateHotkeys()
 	static_assert(Hotkeys::kSaveSlotCount == TrainingSaveStates::kSlotCount,
 		"Hotkeys::kSaveSlotCount must match TrainingSaveStates::kSlotCount");
 
-	if (Standby::IsOn() || !TrainingSaveStates::IsAvailable())
+	if (Standby::IsOn() || !SaveStateSlots::IsAvailable())
 		return;
 
 	if (Hotkeys::Pressed(Hotkeys::Action_SaveState))
 	{
-		const int slot = TrainingSaveStates::SelectedSlot();
-		if (TrainingSaveStates::SaveSlotDirect(slot))
+		const int slot = SaveStateSlots::SelectedSlot();
+		if (SaveStateSlots::SaveSlot(slot))
 			NotificationBar::Add("Save state: saved to Slot %d", slot + 1);
 	}
 
 	if (Hotkeys::Pressed(Hotkeys::Action_LoadState))
 	{
-		const int slot = TrainingSaveStates::SelectedSlot();
-		if (TrainingSaveStates::LoadSlotDirect(slot))
+		const int slot = SaveStateSlots::SelectedSlot();
+		if (SaveStateSlots::LoadSlot(slot))
 			NotificationBar::Add("Save state: loaded Slot %d", slot + 1);
 		else
 			NotificationBar::Add("Save state: Slot %d is empty", slot + 1);
@@ -607,40 +609,40 @@ static void HandleSaveStateHotkeys()
 
 	if (Hotkeys::Pressed(Hotkeys::Action_NextSaveSlot))
 	{
-		const int next = (TrainingSaveStates::SelectedSlot() + 1) % TrainingSaveStates::kSlotCount;
-		TrainingSaveStates::SelectSlot(next);
+		const int next = (SaveStateSlots::SelectedSlot() + 1) % TrainingSaveStates::kSlotCount;
+		SaveStateSlots::SelectSlot(next);
 		NotificationBar::Add("Save state: Slot %d selected (%s)", next + 1,
-			TrainingSaveStates::HasSlot(next) ? "Saved" : "Empty");
+			SaveStateSlots::HasSlot(next) ? "Saved" : "Empty");
 	}
 
 	if (Hotkeys::Pressed(Hotkeys::Action_PrevSaveSlot))
 	{
-		const int prev = (TrainingSaveStates::SelectedSlot() + TrainingSaveStates::kSlotCount - 1)
+		const int prev = (SaveStateSlots::SelectedSlot() + TrainingSaveStates::kSlotCount - 1)
 			% TrainingSaveStates::kSlotCount;
-		TrainingSaveStates::SelectSlot(prev);
+		SaveStateSlots::SelectSlot(prev);
 		NotificationBar::Add("Save state: Slot %d selected (%s)", prev + 1,
-			TrainingSaveStates::HasSlot(prev) ? "Saved" : "Empty");
+			SaveStateSlots::HasSlot(prev) ? "Saved" : "Empty");
 	}
 
 	for (int slot = 0; slot < TrainingSaveStates::kSlotCount; ++slot)
 	{
 		if (Hotkeys::SaveSlotActionPressed(Hotkeys::SaveSlotAction_Save, slot))
 		{
-			if (TrainingSaveStates::SaveSlotDirect(slot))
+			if (SaveStateSlots::SaveSlot(slot))
 				NotificationBar::Add("Save state: saved to Slot %d", slot + 1);
 		}
 		else if (Hotkeys::SaveSlotActionPressed(Hotkeys::SaveSlotAction_Load, slot))
 		{
-			if (TrainingSaveStates::LoadSlotDirect(slot))
+			if (SaveStateSlots::LoadSlot(slot))
 				NotificationBar::Add("Save state: loaded Slot %d", slot + 1);
 			else
 				NotificationBar::Add("Save state: Slot %d is empty", slot + 1);
 		}
 		else if (Hotkeys::SaveSlotActionPressed(Hotkeys::SaveSlotAction_Select, slot))
 		{
-			TrainingSaveStates::SelectSlot(slot);
+			SaveStateSlots::SelectSlot(slot);
 			NotificationBar::Add("Save state: Slot %d selected (%s)", slot + 1,
-				TrainingSaveStates::HasSlot(slot) ? "Saved" : "Empty");
+				SaveStateSlots::HasSlot(slot) ? "Saved" : "Empty");
 		}
 	}
 }
@@ -724,7 +726,8 @@ void WindowManager::HandleHotkeys()
 	if (Hotkeys::Pressed(Hotkeys::Action_HideHud))
 		BattleCockpit::SetHidden(!BattleCockpit::IsHidden());
 
-	if (Hotkeys::Pressed(Hotkeys::Action_HideFighters) && !OnlineState::IsOnline())
+	if (Hotkeys::Pressed(Hotkeys::Action_HideFighters) &&
+		(!OnlineState::IsOnline() || OnlineTrainingBattle::IsActive()))
 		CharacterDraw::Toggle();
 
 	if (Hotkeys::Pressed(Hotkeys::Action_RestartGame))

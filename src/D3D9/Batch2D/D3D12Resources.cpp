@@ -1,6 +1,7 @@
 #include "D3D9/Batch2D/D3D12Resources.h"
 
 #include "D3D9/Device/D3D9On12.h"
+#include "D3D9/Device11/RootSignature.h"
 
 namespace Batch2D {
 
@@ -45,6 +46,10 @@ HRESULT CreateTexture(ID3D12Device* device, const D3D12_RESOURCE_DESC& desc, D3D
 
 HRESULT CreateRootSignature(ID3D12Device* device, const D3D12_ROOT_SIGNATURE_DESC& desc, ComRef<ID3D12RootSignature>& signature)
 {
+	ComRef<IDirectRootSignatures> direct;
+	if (SUCCEEDED(device->QueryInterface(__uuidof(IDirectRootSignatures), direct.OutVoid())))
+		return direct->CreateRootSignatureFrom(desc, __uuidof(ID3D12RootSignature), signature.OutVoid());
+
 	const auto serialize = reinterpret_cast<SerializeRootSignatureFn>(
 		GetProcAddress(D3D9On12::LoadSystemModule("d3d12.dll"), "D3D12SerializeRootSignature"));
 	if (serialize == nullptr)

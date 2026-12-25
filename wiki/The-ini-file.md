@@ -153,8 +153,6 @@ gone. Also in the game's menu under Option, Display, Improvement Mod - HUD Opaci
 |---|---|---|
 | `RoomRosterFix` | `0` | The game only removes a room member when they `Left`, so `Disconnected`, `Kicked` and `Banned` leave a ghost behind. On, those are handled like `Left`. It changes how the game handles its own room, so it is off by default and never acts while a match is connected. |
 | `RepublishPingLocation` | `0` | Sends your Steam ping location to the room every 30 s. The game only sends it once, when you join, which is why rejoining "resets" the ping. It writes a key the game owns, so it is off by default and never runs while a match is connected. |
-| `NetLog` | `0` | Writes `Logs\UNI2_IM_NET_*.log`: every Steam event the game receives, every packet the mod sends or receives, and one line per second during a match with frame times, rollbacks, ping and the send queue. It is written on its own thread. Send this file with any connection report. |
-| `CaptureGgpoLog` | `0` | Adds GGPO's own log lines (syncing, lost packets, disconnects) to the network log. The game formats them and throws them away; this hooks those two log functions and nothing else. For a detailed report only. |
 | `SharePalettes` | `1` | Sends your palette to the other player over the mod's own Steam channel, only when they run the mod, only once the match connection is fully up and not busy, and never more than 32 KB in a match. An opponent without the mod receives nothing from the mod at all. |
 | `SpectatorCatchUp` | `1` | When you watch a room match and fall behind the players (an alt-tab, a hitch), your game runs faster for a moment until it has caught up. The game never catches up on its own, and a spectator 64 frames behind loses the match connection. Needs the game's vsync off to run faster than the screen's refresh rate. |
 | `JoinInProgress` | `1` | Joining room matches already in progress. As a watcher, the room menu (the game's own menu in the room) gets a **Watch Match in Progress** item while you are in the room and not playing; it joins the match being played and fast-forwards to the players. As the first player of a match, room members with the mod can join it that way: your game adds them as the game's own spectator and sends them the frames they missed. |
@@ -238,11 +236,10 @@ restores them. Change the other keys only if you want to push one further than t
 |---|---|---|
 | `Profiler` | `0` | Frame interval and per-section timing, shown in the Performance window's Metrics tab. |
 | `MeterTrace` | `0` | The frame meter's diagnostic capture and its CSV. |
-| `SpikeReportMs` | `25` | With logging on, every frame that takes at least this many milliseconds is written to the log with what took the time: the game's file reads, texture loads, shader and buffer creation, the wait inside Present, the game's own update and the mod's slowest task. `0` turns it off. |
+| `SpikeReportMs` | `25` | Every frame that takes at least this many milliseconds is written to the log with what took the time: the game's file reads, texture loads, shader and buffer creation, the wait inside Present, the game's own update and the mod's slowest task. `0` turns it off. |
 
-`Logging = 1` turns logging on. Nothing is written without it. If someone reports the mod does
-nothing, ask for the log first: it shows startup, every hook the mod installed and where, and
-anything that crashed.
+The log is always on and has no key. If someone reports the mod does nothing, ask for the log first: it shows
+startup, every hook the mod installed and where, and anything that crashed.
 
 ## `[Compat]`
 

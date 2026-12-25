@@ -8,11 +8,13 @@
 #include "Game/Files/DataSearchPath.h"
 #include "Game/Files/ModFileFilter.h"
 #include "Game/Patches/GamePatches.h"
+#include "Game/Patches/PatchTutorial.h"
 #include "Game/Customize/PortraitLayer.h"
 #include "Game/Files/ModPacks.h"
 #include "Game/Audio/BgmOverride.h"
 #include "Game/Audio/BgmPicker.h"
 #include "Game/Characters/CharaRoster.h"
+#include "Game/Characters/LockedCards.h"
 #include "Game/Audio/SoundPacks.h"
 #include "Game/Audio/UserMusic.h"
 #include "Game/Missions/Missions.h"
@@ -305,7 +307,10 @@ bool Redirect(const char* path, std::string& out)
 		return true;
 
 	if (answer == GamePatches::Answer_Missing)
-		return false;
+	{
+		const std::string key = FileIndex::Key(path, strlen(path));
+		return LockedCards::Find(key, out) || PatchTutorial::Find(key, out);
+	}
 
 	return Lookup(path, out);
 }

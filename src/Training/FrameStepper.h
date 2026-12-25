@@ -11,6 +11,7 @@ namespace FrameStepper
 	};
 
 	typedef bool (*CatchUpFn)();
+	typedef void (*BeforeResumeFn)();
 
 	constexpr int kMostCatchUpUpdates = 7;
 
@@ -54,6 +55,9 @@ namespace FrameStepper
 	void SetPausedAutomatically(int resumeDelayFrames);
 
 	void FreezeFor(int frames, FreezeMode mode);
+	void StartCountdown(int frames, BeforeResumeFn beforeResume);
+	void StartHitstopCountdown(int frames, BeforeResumeFn onRelease);
+	bool PausesWithHitstop();
 
 	uint64_t GetSuppressedFrames();
 	uint64_t GetCallCount();

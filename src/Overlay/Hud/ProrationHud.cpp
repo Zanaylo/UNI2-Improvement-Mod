@@ -114,7 +114,7 @@ class Drawer : public TrainingHud::IDrawer
 public:
 	void Draw(int layer) override
 	{
-		if (!ProrationHud::IsVisible() || !GameState::AllowsTrainingTools() || !GameState::IsTrainingBattle())
+		if (!ProrationHud::IsVisible() || !GameState::AllowsTrainingOverlays() || !GameState::IsPracticeBattle())
 			return;
 
 		ComboLedger::Sample();

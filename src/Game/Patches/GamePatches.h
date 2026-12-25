@@ -28,6 +28,7 @@ namespace GamePatches
 	int ChosenIndex();
 	int BootIndex();
 	int HomeIndex();
+	bool HasCharacter(int character);
 
 	bool SwitchTables(int index, const char* why);
 
@@ -56,6 +57,7 @@ namespace GamePatches
 	bool TakeAnnouncement(std::string& out);
 
 	Answer Resolve(const char* path, std::string& out);
+	bool Find(const std::string& name, std::string& out);
 
 	int FilesRead();
 	int FilesMissing();

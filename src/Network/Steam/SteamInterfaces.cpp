@@ -20,7 +20,9 @@ struct PingLocation
 using Accessor_t = void*(__cdecl*)();
 using GetSteamId_t = uint64_t(__cdecl*)(void*);
 using SetLobbyMemberData_t = void(__cdecl*)(void*, uint64_t, const char*, const char*);
+using SetLobbyData_t = bool(__cdecl*)(void*, uint64_t, const char*, const char*);
 using LobbyCount_t = int(__cdecl*)(void*, uint64_t);
+using GetLobbyByIndex_t = uint64_t(__cdecl*)(void*, int);
 using GetLobbyMemberByIndex_t = uint64_t(__cdecl*)(void*, uint64_t, int);
 using GetLobbyMemberData_t = const char*(__cdecl*)(void*, uint64_t, uint64_t, const char*);
 using GetLobbyData_t = const char*(__cdecl*)(void*, uint64_t, const char*);
@@ -48,8 +50,10 @@ Accessor_t g_appsAccessor = nullptr;
 
 GetSteamId_t g_getSteamId = nullptr;
 SetLobbyMemberData_t g_setLobbyMemberData = nullptr;
+SetLobbyData_t g_setLobbyData = nullptr;
 LobbyCount_t g_getNumLobbyMembers = nullptr;
 LobbyCount_t g_getLobbyMemberLimit = nullptr;
+GetLobbyByIndex_t g_getLobbyByIndex = nullptr;
 GetLobbyMemberByIndex_t g_getLobbyMemberByIndex = nullptr;
 GetLobbyMemberData_t g_getLobbyMemberData = nullptr;
 GetLobbyData_t g_getLobbyData = nullptr;
@@ -145,6 +149,8 @@ bool SteamInterfaces::Initialize()
 	g_getSteamId = Resolve<GetSteamId_t>("SteamAPI_ISteamUser_GetSteamID");
 	g_setLobbyMemberData =
 		Resolve<SetLobbyMemberData_t>("SteamAPI_ISteamMatchmaking_SetLobbyMemberData");
+	g_setLobbyData =
+		Resolve<SetLobbyData_t>("SteamAPI_ISteamMatchmaking_SetLobbyData");
 	g_userStatsAccessor = Resolve<Accessor_t>("SteamAPI_SteamUserStats_v012");
 	g_steamUtilsAccessor = Resolve<Accessor_t>("SteamAPI_SteamUtils_v010");
 
@@ -156,6 +162,7 @@ bool SteamInterfaces::Initialize()
 
 	g_getNumLobbyMembers = Resolve<LobbyCount_t>("SteamAPI_ISteamMatchmaking_GetNumLobbyMembers");
 	g_getLobbyMemberLimit = Resolve<LobbyCount_t>("SteamAPI_ISteamMatchmaking_GetLobbyMemberLimit");
+	g_getLobbyByIndex = Resolve<GetLobbyByIndex_t>("SteamAPI_ISteamMatchmaking_GetLobbyByIndex");
 	g_getLobbyMemberByIndex =
 		Resolve<GetLobbyMemberByIndex_t>("SteamAPI_ISteamMatchmaking_GetLobbyMemberByIndex");
 	g_getLobbyMemberData =
@@ -240,6 +247,32 @@ bool SteamInterfaces::SetLobbyMemberData(uint64_t lobby, const char* key, const 
 	return true;
 }
 
+bool SteamInterfaces::SetLobbyData(uint64_t lobby, const char* key, const char* value)
+{
+	if (!g_ready && !Initialize())
+		return false;
+
+	if (g_setLobbyData == nullptr || lobby == 0 || key == nullptr || value == nullptr)
+		return false;
+
+	void* const matchmaking = CallAccessor(g_matchmakingAccessor);
+	if (matchmaking == nullptr)
+		return false;
+
+	bool ok = false;
+
+	__try
+	{
+		ok = g_setLobbyData(matchmaking, lobby, key, value);
+	}
+	__except (EXCEPTION_EXECUTE_HANDLER)
+	{
+		ok = false;
+	}
+
+	return ok;
+}
+
 int SteamInterfaces::GetNumLobbyMembers(uint64_t lobby)
 {
 	return CallLobbyCount(g_getNumLobbyMembers, lobby);
@@ -248,6 +281,29 @@ int SteamInterfaces::GetNumLobbyMembers(uint64_t lobby)
 int SteamInterfaces::GetLobbyMemberLimit(uint64_t lobby)
 {
 	return CallLobbyCount(g_getLobbyMemberLimit, lobby);
+}
+
+uint64_t SteamInterfaces::GetLobbyByIndex(int index)
+{
+	if (!g_ready || g_getLobbyByIndex == nullptr || index < 0)
+		return 0;
+
+	void* const matchmaking = CallAccessor(g_matchmakingAccessor);
+	if (matchmaking == nullptr)
+		return 0;
+
+	uint64_t lobby = 0;
+
+	__try
+	{
+		lobby = g_getLobbyByIndex(matchmaking, index);
+	}
+	__except (EXCEPTION_EXECUTE_HANDLER)
+	{
+		lobby = 0;
+	}
+
+	return lobby;
 }
 
 uint64_t SteamInterfaces::GetLobbyMemberByIndex(uint64_t lobby, int index)

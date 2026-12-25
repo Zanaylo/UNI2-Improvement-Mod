@@ -221,8 +221,8 @@ void ReloadMeterHud::Render(IDirect3DDevice9* device)
 	if (!IsVisible() || device == nullptr)
 		return;
 
-	if (OnlineState::IsNetplay() || !GameState::AllowsTrainingTools() ||
-		!GameState::IsTrainingBattle() || !GameState::IsInMatch() || TrainingMenu::IsActive())
+	if (!GameState::AllowsTrainingOverlays() ||
+		!GameState::IsPracticeBattle() || !GameState::IsInMatch() || TrainingMenu::IsActive())
 	{
 		return;
 	}

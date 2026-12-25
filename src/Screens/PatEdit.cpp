@@ -517,6 +517,31 @@ bool PatEdit::CutPart(const std::vector<uint8_t>& pat, const Layout& layout, con
 	return true;
 }
 
+std::vector<int> PatEdit::PartsOf(const std::vector<uint8_t>& pat, const Pattern& pattern)
+{
+	std::vector<int> parts;
+	size_t cursor = 0;
+	ShortName(pat, pattern.begin + 12, cursor);
+
+	while (cursor + kTag <= pattern.end)
+	{
+		const size_t payload = SpriteTagPayload(pat, cursor);
+
+		if (payload == kUnknownTag)
+		{
+			++cursor;
+			continue;
+		}
+
+		if (Tag(pat, cursor, "PRID"))
+			parts.push_back(I32(pat, cursor + kTag));
+
+		cursor += kTag + payload;
+	}
+
+	return parts;
+}
+
 std::vector<uint8_t> PatEdit::ClonePattern(const std::vector<uint8_t>& pat, const Pattern& pattern,
 	int index, const std::string& name, const std::map<int, int>& partMap)
 {

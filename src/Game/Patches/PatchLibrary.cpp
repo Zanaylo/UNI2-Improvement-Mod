@@ -613,8 +613,15 @@ bool PatchLibrary::Adopt(std::unique_ptr<Patch> patch, const std::string& note,
 	if (patch == nullptr)
 		return false;
 
-	if (IndexOfId(patch->id.c_str()) >= 0)
+	if (Patch* const listed = Get(IndexOfId(patch->id.c_str())))
 	{
+		if (patch->indexed && _stricmp(listed->source.c_str(), patch->source.c_str()) == 0)
+		{
+			listed->files.Swap(patch->files);
+			listed->indexed = true;
+			Measure(*listed);
+		}
+
 		sprintf_s(status, statusSize, "%s is already on the list", patch->id.c_str());
 		return false;
 	}

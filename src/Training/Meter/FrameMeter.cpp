@@ -1555,7 +1555,7 @@ void FrameMeter::Reset()
 
 void FrameMeter::SampleFromGameThread()
 {
-	if (!GameState::AllowsTrainingTools() || !NeedsSampling())
+	if (!GameState::AllowsTrainingOverlays() || !NeedsSampling())
 	{
 		if (g_length != 0 || g_recording)
 			Reset();
@@ -2049,6 +2049,10 @@ int FrameMeter::PackAutoPause(const AutoPauseConfig& config)
 		packed |= 131072;
 	if (config.showP2Inputs)
 		packed |= 262144;
+	if (config.countdownOnLoadState)
+		packed |= 524288;
+	if (config.countdownOnReset)
+		packed |= 1048576;
 
 	return packed;
 }
@@ -2075,6 +2079,8 @@ FrameMeter::AutoPauseConfig FrameMeter::UnpackAutoPause(int packed)
 	config.reversalAfterRestart = (packed & 65536) != 0;
 	config.reversalAfterCountdown = (packed & 131072) != 0;
 	config.showP2Inputs = (packed & 262144) != 0;
+	config.countdownOnLoadState = (packed & 524288) != 0;
+	config.countdownOnReset = (packed & 1048576) != 0;
 
 	config.comboStop[0] = 3;
 	config.blockStop[0] = 3;

@@ -55,6 +55,7 @@ namespace NetLink
 		DWORD tick;
 		bool resolved;
 		uint32_t session;
+		uint32_t match;
 		Backend backend;
 		bool customSpectator;
 		bool layoutValid;

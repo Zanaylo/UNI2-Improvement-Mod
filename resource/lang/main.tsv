@@ -213,7 +213,7 @@ Display	Exibição	Pantalla
 Display side, estimated: %.1f ms	Monitor (estimado): %.1f ms	Monitor (estimado): %.1f ms
 Dither	Dither	Dither
 Doppel		
-Download DXVK yourself (github.com/doitsujin/dxvk) and extract it. Press \"Pick the DXVK folder...\", tick the box and restart the game. Every change here needs a restart.\n\nThe mod copies x32\\d3d9.dll into UNI2-IM\\DXVK. Nothing in the game folder is touched. DXVK translates the game's Direct3D 9 calls to Vulkan, unlike dgVoodoo which goes through Direct3D 11/12.\n\nThe first few matches after enabling this load slower while DXVK compiles and caches shaders; it gets faster from there.\n\nOnly one Direct3D wrapper can run at a time; turning this on turns dgVoodoo off.	Baixe o DXVK (github.com/doitsujin/dxvk) e extraia. Aperte \"Escolher a pasta do DXVK...\", marque a caixa e reinicie o jogo. Toda mudança aqui exige reiniciar.\n\nO mod copia x32\\d3d9.dll para UNI2-IM\\DXVK, sem mexer na pasta do jogo. O DXVK traduz o Direct3D 9 do jogo para Vulkan; o dgVoodoo passa pelo Direct3D 11/12.\n\nAs primeiras partidas depois de ligar carregam mais devagar enquanto o DXVK compila e guarda os shaders. Depois fica mais rápido.\n\nSó um wrapper de Direct3D funciona por vez: ligar este desliga o dgVoodoo.	Descarga DXVK (github.com/doitsujin/dxvk) y extráelo. Presiona \"Elegir la carpeta de DXVK...\", marca la casilla y reinicia el juego. Todo cambio aquí requiere reiniciar.\n\nEl mod copia x32\\d3d9.dll a UNI2-IM\\DXVK, sin tocar la carpeta del juego. DXVK traduce el Direct3D 9 del juego a Vulkan; dgVoodoo pasa por Direct3D 11/12.\n\nLas primeras partidas después de activarlo cargan más lento mientras DXVK compila y guarda los shaders. Después va más rápido.\n\nSolo funciona un wrapper de Direct3D a la vez: activar este desactiva dgVoodoo.
+Download DXVK yourself (github.com/doitsujin/dxvk) and extract it. Press \"Pick the DXVK folder...\", tick the box and restart the game. Every change here needs a restart.\n\nThe mod copies the DXVK dlls into UNI2-IM\\DXVK. Nothing in the game folder is touched. DXVK translates the game's Direct3D 9 calls to Vulkan, unlike dgVoodoo which goes through Direct3D 11/12.\n\nThe first few matches after enabling this load slower while DXVK compiles and caches shaders; it gets faster from there.\n\nOnly one Direct3D wrapper can run at a time; turning this on turns dgVoodoo off.	Baixe o DXVK (github.com/doitsujin/dxvk) e extraia. Aperte \"Escolher a pasta do DXVK...\", marque a caixa e reinicie o jogo. Toda mudança aqui exige reiniciar.\n\nO mod copia as dlls do DXVK para UNI2-IM\\DXVK, sem mexer na pasta do jogo. O DXVK traduz o Direct3D 9 do jogo para Vulkan; o dgVoodoo passa pelo Direct3D 11/12.\n\nAs primeiras partidas depois de ligar carregam mais devagar enquanto o DXVK compila e guarda os shaders. Depois fica mais rápido.\n\nSó um wrapper de Direct3D funciona por vez: ligar este desliga o dgVoodoo.	Descarga DXVK (github.com/doitsujin/dxvk) y extráelo. Presiona \"Elegir la carpeta de DXVK...\", marca la casilla y reinicia el juego. Todo cambio aquí requiere reiniciar.\n\nEl mod copia las dlls de DXVK a UNI2-IM\\DXVK, sin tocar la carpeta del juego. DXVK traduce el Direct3D 9 del juego a Vulkan; dgVoodoo pasa por Direct3D 11/12.\n\nLas primeras partidas después de activarlo cargan más lento mientras DXVK compila y guarda los shaders. Después va más rápido.\n\nSolo funciona un wrapper de Direct3D a la vez: activar este desactiva dgVoodoo.
 Download dgVoodoo2 yourself and extract it. Press \"Pick the dgVoodoo folder...\", tick the box and restart the game. Every change here needs a restart.\n\nThe mod copies the dlls into UNI2-IM\\dgVoodoo and writes dgVoodoo.conf from these options. Nothing in the game folder is touched.\n\nForcing texture filtering or anti-aliasing can break the character colours. Keep them on UNI2's or off unless you know you want them.\n\nOnly one Direct3D wrapper can run at a time; turning this on turns DXVK off.	Baixe o dgVoodoo2 e extraia. Aperte \"Escolher a pasta do dgVoodoo...\", marque a caixa e reinicie o jogo. Toda mudança aqui exige reiniciar.\n\nO mod copia as dlls para UNI2-IM\\dgVoodoo e gera o dgVoodoo.conf com estas opções, sem mexer na pasta do jogo.\n\nForçar filtro de textura ou anti-aliasing pode estragar as cores dos personagens. Deixe no padrão do UNI2 ou desligado, a não ser que tenha certeza.\n\nSó um wrapper de Direct3D funciona por vez: ligar este desliga o DXVK.	Descarga dgVoodoo2 y extráelo. Presiona \"Elegir la carpeta de dgVoodoo...\", marca la casilla y reinicia el juego. Todo cambio aquí requiere reiniciar.\n\nEl mod copia las dlls a UNI2-IM\\dgVoodoo y genera dgVoodoo.conf con estas opciones, sin tocar la carpeta del juego.\n\nForzar el filtrado de texturas o el antialiasing puede romper los colores de los personajes. Déjalos como en UNI2 o desactivados, salvo que estés seguro.\n\nSolo funciona un wrapper de Direct3D a la vez: activar este desactiva DXVK.
 Download the portrait pack	Baixar o pack de retratos	Descargar el pack de retratos
 Drag the meter with the mouse	Arrastar o medidor com o mouse	Arrastrar el medidor con el mouse
@@ -508,7 +508,11 @@ On-screen lines for what each character says.	Legendas na tela para as falas de 
 One step per line. Anything after a step on the same line is ignored, so notes are free.	Um passo por linha. O que vier depois do passo na mesma linha é ignorado, então dá para anotar à vontade.	Un paso por línea. Lo que venga después del paso en la misma línea se ignora, así que puedes anotar lo que quieras.
 One tab per side	Uma aba por lado	Una pestaña por lado
 Online		
-Online: %s is only used in player matches where the other player has the mod and the same patch. Ranked, casual and everyone else get the installed game, switched before the match starts.	Online: %s só é usado em player matches em que o outro jogador tem o mod e o mesmo patch. Ranked, casual e o resto usam o jogo instalado, trocado antes de a partida começar.	Online: %s solo se usa en player matches donde el otro jugador tiene el mod y el mismo parche. Ranked, casual y el resto usan el juego instalado, cambiado antes de que empiece la partida.
+Online: %s is used in player matches when both players have the mod and picked it. Ranked, casual and other matches use the installed game.	Online: %s é usado em player matches quando os dois jogadores têm o mod e escolheram esse patch. Ranked, casual e outras partidas usam o jogo instalado.	Online: %s se usa en player matches cuando los dos jugadores tienen el mod y eligieron ese parche. Ranked, casual y otras partidas usan el juego instalado.
+Patch files don't match	Arquivos do patch diferentes	Archivos del parche diferentes
+You and the other player picked the same patch, but the files are different. Update the mod and its patches on both sides.	Você e o outro jogador escolheram o mesmo patch, mas os arquivos são diferentes. Atualize o mod e os patches nos dois lados.	Tú y el otro jugador eligieron el mismo parche, pero los archivos son diferentes. Actualicen el mod y los parches en ambos lados.
+Character not in this patch	Personagem fora deste patch	Personaje fuera de este parche
+Your character isn't in this patch, so you play as Hyde here.	Seu personagem não existe neste patch, então aqui você joga com o Hyde.	Tu personaje no existe en este parche, así que aquí juegas con Hyde.
 Online: the sides are left alone until the match ends.	Online: os lados não mudam até a partida acabar.	Online: los lados no cambian hasta que termine la partida.
 Only lines with a spoken note	Só falas com anotação de voz	Solo líneas con nota de voz
 Only what I wrote	Só o que eu escrevi	Solo lo que escribí
@@ -706,12 +710,12 @@ Show who is speaking	Mostrar quem está falando	Mostrar quién habla
 Shown in the menu: %d of %d	Mostrados no menu: %d de %d	Mostrados en el menú: %d de %d
 Shown instead	Texto exibido	Texto mostrado
 Shows Light and Size on the stage list, and the placement sliders under it. Light only affects glowing (additive) parts, which UNI2's stages do not have. The right Size is different on every stage.	Mostra Luz e Tamanho na lista de cenários e os ajustes de posição abaixo dela. Luz só afeta as partes que brilham (aditivas), que os cenários do UNI2 não têm. O Tamanho ideal muda de cenário para cenário.	Muestra Luz y Tamaño en la lista de escenarios y los ajustes de posición debajo. Luz solo afecta a las partes que brillan (aditivas), que los escenarios de UNI2 no tienen. El Tamaño ideal cambia en cada escenario.
-Shows each GRD gain or loss, in blocks, above the GRD gauge.\nOffline training only.	Mostra cada ganho ou perda de GRD, em blocos, acima da barra de GRD.\nSó no treino offline.	Muestra cada ganancia o pérdida de GRD, en bloques, encima de la barra de GRD.\nSolo en entrenamiento offline.
+Shows each GRD gain or loss, in blocks, above the GRD gauge.\nOffline training and replay takeover only.	Mostra cada ganho ou perda de GRD, em blocos, acima da barra de GRD.\nSó no treino offline e no replay takeover.	Muestra cada ganancia o pérdida de GRD, en bloques, encima de la barra de GRD.\nSolo en entrenamiento offline y en el replay takeover.
 Shows how many frames each finished band lasted, at the end of the band. Bands too short to fit the number stay blank.	Mostra quantos frames cada faixa durou, no fim dela. Faixas curtas demais para o número ficam em branco.	Muestra cuántos frames duró cada franja, al final de ella. Las franjas demasiado cortas para el número quedan en blanco.
 Shows if your opponent has the mod. Palettes are only sent to opponents who do.	Mostra se o seu oponente tem o mod. As paletas só são enviadas para quem tem.	Muestra si tu rival tiene el mod. Las paletas solo se envían a quien lo tiene.
 Shows the exact health under each health bar, and how much the trailing bar still has to drop. Offline only.	Mostra a vida exata embaixo de cada barra de vida e quanto a barra de dano ainda vai cair. Só offline.	Muestra la vida exacta debajo de cada barra de vida y cuánto le falta bajar a la barra de daño. Solo offline.
-Shows the proration the combo timer and the move count put on the next hit, under the game's Damage info.\nOffline training only.	Mostra a proration que o tempo do combo e o número de golpes aplicam ao próximo golpe, abaixo do Damage info do jogo.\nSó no treino offline.	Muestra la proration que el tiempo del combo y la cantidad de golpes aplican al siguiente golpe, debajo del Damage info del juego.\nSolo en entrenamiento offline.
-Shows the seconds left before the GRD circle closes, in the middle of the gauge.\nOffline training only.	Mostra os segundos que faltam para o círculo do GRD fechar, no meio da barra.\nSó no treino offline.	Muestra los segundos que faltan para que se cierre el círculo del GRD, en el medio de la barra.\nSolo en entrenamiento offline.
+Shows the proration the combo timer and the move count put on the next hit, under the game's Damage info.\nOffline training and replay takeover only.	Mostra a proration que o tempo do combo e o número de golpes aplicam ao próximo golpe, abaixo do Damage info do jogo.\nSó no treino offline e no replay takeover.	Muestra la proration que el tiempo del combo y la cantidad de golpes aplican al siguiente golpe, debajo del Damage info del juego.\nSolo en entrenamiento offline y en el replay takeover.
+Shows the seconds left before the GRD circle closes, in the middle of the gauge.\nOffline training and replay takeover only.	Mostra os segundos que faltam para o círculo do GRD fechar, no meio da barra.\nSó no treino offline e no replay takeover.	Muestra los segundos que faltan para que se cierre el círculo del GRD, en el medio de la barra.\nSolo en entrenamiento offline y en el replay takeover.
 Shows what characters say as text on screen. If the game already has a subtitle for a voice line, the game draws your text with its font, position and timing. Every other line is drawn by the overlay as soon as it plays.	Mostra as falas dos personagens como texto na tela. Se o jogo já tem legenda para uma fala, ele desenha o seu texto com a fonte, a posição e o tempo dele. As outras falas são desenhadas pelo overlay assim que tocam.	Muestra lo que dicen los personajes como texto en pantalla. Si el juego ya tiene un subtítulo para una línea de voz, dibuja tu texto con su fuente, posición y tiempo. Las demás líneas las dibuja el overlay en cuanto suenan.
 Shows who in the room has the mod. Sends nothing.	Mostra quem na sala tem o mod. Não envia nada.	Muestra quién en la sala tiene el mod. No envía nada.
 Size	Tamanho	Tamaño
@@ -901,7 +905,6 @@ Within 0.5 ms of 16.67 ms	Até 0,5 ms de 16,67 ms	A menos de 0,5 ms de 16,67 ms
 Without a function key, a keyboard bind marked Fn cannot fire.	Sem uma tecla de função, um atalho de teclado marcado com Fn não dispara.	Sin una tecla de función, un atajo de teclado marcado con Fn no se activa.
 Worn by your room avatar and in your next online match. The next and previous palette hotkeys change it too.	Usada pelo seu avatar na sala e na sua próxima partida online. Os atalhos de paleta anterior e próxima também a trocam.	La usa tu avatar en la sala y en tu próxima partida online. Los atajos de paleta anterior y siguiente también la cambian.
 Worst	Pior	Peor
-Write the mod's log	Gravar o log do mod	Escribir el log del mod
 Add detail lines	Incluir linhas de detalhe	Incluir líneas de detalle
 Also writes the lines for every frame and every file. Turn it on only when asked: the log gets much bigger. Default: off.	Grava também as linhas de cada frame e de cada arquivo. Ligue só quando pedirem: o log fica bem maior. Padrão: desligado.	También escribe en el log las líneas de cada frame y de cada archivo. Actívalo solo cuando te lo pidan: el log crece mucho. Predeterminado: desactivado.
 Write to log	Gravar no log	Escribir en el log
@@ -971,10 +974,8 @@ wearing the colours they picked in the game	usando as cores que o jogador escolh
 working	processando	procesando
 worn	usada	en uso
 x		
-Always on in this build.	Sempre ligado nesta versão.	Siempre activado en esta versión.
 Close	Fechar	Cerrar
 Fetches every art that is not in the game, about 120 MB, once. Picking one of them fetches the pack too.	Baixa uma vez todas as artes que não vêm no jogo, uns 120 MB. Escolher uma delas também baixa o pack.	Descarga una vez todo el arte que no viene en el juego, unos 120 MB. Elegir uno de ellos también descarga el pack.
-Keeps the full log in the Logs folder. Turn it on before sending a bug report. Default: off.	Guarda o log completo na pasta Logs. Ligue antes de mandar um relatório de bug. Padrão: desligado.	Guarda el log completo en la carpeta Logs. Actívalo antes de enviar un reporte de errores. Predeterminado: desactivado.
 No link to the portrait pack is set yet. Put it in [Portraits] PackUrl of UNI2_IM.ini.	Ainda não há link para o pack de retratos. Coloque em [Portraits] PackUrl no UNI2_IM.ini.	Todavía no hay enlace al pack de retratos. Ponlo en [Portraits] PackUrl de UNI2_IM.ini.
 Nothing loaded yet.	Nada carregado ainda.	Nada cargado todavía.
 Reading...	Lendo...	Leyendo...
@@ -1038,7 +1039,7 @@ Needs: %s	Precisa de: %s	Necesita: %s
 No file of this mod is in another mod that is on.	Nenhum arquivo deste mod está em outro mod ligado.	Ningún archivo de este mod está en otro mod activado.
 No mod.ini, so it is listed by its folder name.	Sem mod.ini, então aparece com o nome da pasta.	Sin mod.ini, así que aparece con el nombre de la carpeta.
 None.	Nenhum.	Ninguno.
-On		
+On	Ligado	Activado
 Only this mod on	Ligar só este mod	Activar solo este mod
 Open its folder	Abrir pasta	Abrir carpeta
 Open the log file	Abrir o arquivo de log	Abrir el archivo de log
@@ -1059,12 +1060,10 @@ Should be below %s in the list. Sort by rules fixes it.	Deveria ficar abaixo de 
 Sort by rules	Ordenar pelas regras	Ordenar por reglas
 The files are inside an extra folder, %s, so the game cannot find them.	Os arquivos estão dentro de uma pasta a mais, %s, e o jogo não os encontra.	Los archivos están dentro de una carpeta de más, %s, y el juego no los encuentra.
 The list changed since this profile was saved.	A lista mudou desde que este perfil foi salvo.	La lista cambió desde que se guardó este perfil.
-The log file is off, so only warnings and errors are kept here.	O arquivo de log está desligado, então só avisos e erros ficam aqui.	El archivo de log está desactivado, así que aquí solo quedan advertencias y errores.
 The mod higher in the list wins that file only. The rest of the lower mod still applies. Drag a mod up or down, or right-click it, to choose which one wins. The Conflicts tab of a mod lists every shared file and which mod wins it.	O mod mais acima na lista vence só nesse arquivo; o resto do mod de baixo continua valendo. Arraste um mod para cima ou para baixo, ou clique nele com o botão direito, para escolher qual vence. A aba Conflitos de um mod lista cada arquivo compartilhado e qual mod vence.	El mod más arriba en la lista gana solo en ese archivo; el resto del mod de abajo sigue aplicándose. Arrastra un mod arriba o abajo, o haz clic derecho en él, para elegir cuál gana. La pestaña Conflictos de un mod lista cada archivo compartido y qué mod lo gana.
 The mods' rules contradict each other, so nothing was moved.	As regras dos mods se contradizem, então nada foi movido.	Las reglas de los mods se contradicen, así que no se movió nada.
 Thread		
 Time	Hora	Hora
-Turn it on	Ligar	Activar
 Url: the mod's web page	Url: a página do mod na web	Url: la página web del mod
 Used from this mod (%d)	Usados deste mod (%d)	Usados de este mod (%d)
 Warning	Aviso	Advertencia
@@ -1175,6 +1174,14 @@ Release	Página da versão	Página de la versión
 Release it.	Solta.	Lo suelta.
 Released	Lançado	Publicado
 Reload Lua add-ons	Recarregar add-ons em Lua	Recargar add-ons en Lua
+Install GekkoNet	Instalar GekkoNet	Instalar GekkoNet
+GekkoNet is installed. Restart UNI2 to use it.	GekkoNet instalado. Reinicie o UNI2 para usar.	GekkoNet instalado. Reinicia UNI2 para usarlo.
+Another rollback netcode for online matches. Both players need it.	Outro netcode de rollback para partidas online. Os dois jogadores precisam ter.	Otro netcode de rollback para partidas online. Los dos jugadores deben tenerlo.
+Installed	Instalado	Instalado
+GekkoNet is updated. Restart UNI2 to use the new version.	GekkoNet atualizado. Reinicie o UNI2 para usar a nova versão.	GekkoNet actualizado. Reinicia UNI2 para usar la nueva versión.
+The update failed. Try again.	A atualização falhou. Tente de novo.	La actualización falló. Inténtalo de nuevo.
+Downloading GekkoNet...	Baixando o GekkoNet...	Descargando GekkoNet...
+The download failed. Check your connection and try again.	O download falhou. Verifique a conexão e tente de novo.	La descarga falló. Revisa la conexión e inténtalo de nuevo.
 Removes a wait from every frame and fixes the slowdown after an alt-tab. No CPU cost.	Tira uma espera de cada frame e corrige a lentidão depois de um alt-tab. Não gasta CPU.	Quita una espera de cada frame y corrige la lentitud después de un alt-tab. No usa CPU.
 Removes the half-second freeze on the title screen.	Tira o travamento de meio segundo na tela de título.	Quita el congelamiento de medio segundo en la pantalla de título.
 Restart UNI2 to apply native or asset add-on updates.	Reinicie o UNI2 para aplicar atualizações de add-ons em DLL ou de arquivos.	Reinicia UNI2 para aplicar las actualizaciones de add-ons en DLL o de archivos.
@@ -1519,14 +1526,15 @@ This copy of UNI2 is older than the version the mod supports. Update the game in
 UNI2 was updated. The mod is off until its update for this game version comes out.	O UNI2 foi atualizado. O mod fica desligado até sair a atualização dele para esta versão do jogo.	UNI2 se actualizó. El mod queda desactivado hasta que salga su actualización para esta versión del juego.
 Waiting for a mod update	Aguardando a atualização do mod	Esperando la actualización del mod
 Review the pending repo.txt package below before installing.	Revise o pacote pendente do repo.txt abaixo antes de instalar.	Revisa el paquete pendiente de repo.txt abajo antes de instalar.
-Direct3D 12	Direct3D 12	Direct3D 12
+DirectX	DirectX	DirectX
 Renderer	Renderizador	Renderizador
-Direct3D 9 (the game's own)	Direct3D 9 (o do jogo)	Direct3D 9 (el del juego)
+Direct3D 9 (Native)	Direct3D 9 (Nativo)	Direct3D 9 (Nativo)
+Direct3D 11 (test)	Direct3D 11 (teste)	Direct3D 11 (prueba)
 Direct3D 12 (test)	Direct3D 12 (teste)	Direct3D 12 (prueba)
-Direct3D 12 draws the game through the mod and shows it the way DXVK does, so in a borderless window Windows can skip its compositor. Predicted frames need it. Turns DXVK and dgVoodoo off. Restart the game to apply. Game default: Direct3D 9.	Desenha o jogo pelo mod e mostra a imagem como o DXVK, então, em janela sem bordas, o Windows pode pular o compositor. Os frames previstos precisam dele. Desliga o DXVK e o dgVoodoo. Reinicie o jogo para aplicar. Padrão do jogo: Direct3D 9.	Dibuja el juego a través del mod y muestra la imagen como DXVK, así que, en ventana sin bordes, Windows puede saltarse su compositor. Los frames predichos lo necesitan. Desactiva DXVK y dgVoodoo. Reinicia el juego para aplicar. Predeterminado del juego: Direct3D 9.
-Running on Direct3D 12.	Rodando em Direct3D 12.	Funcionando con Direct3D 12.
-Running on Direct3D 9.	Rodando em Direct3D 9.	Funcionando con Direct3D 9.
-Needs Direct3D 12.	Precisa do Direct3D 12.	Necesita Direct3D 12.
+Direct3D 11 and Direct3D 12 draw the game through the mod, so in a borderless window Windows can skip its compositor. Predicted frames need one of them. Turns DXVK and dgVoodoo off. Restart the game to apply. Game default: Direct3D 9.	Direct3D 11 e Direct3D 12 desenham o jogo pelo mod, então, em janela sem bordas, o Windows pode pular o compositor. Os frames previstos precisam de um deles. Desliga o DXVK e o dgVoodoo. Reinicie o jogo para aplicar. Padrão do jogo: Direct3D 9.	Direct3D 11 y Direct3D 12 dibujan el juego a través del mod, así que, en ventana sin bordes, Windows puede saltarse su compositor. Los frames predichos necesitan uno de ellos. Desactiva DXVK y dgVoodoo. Reinicia el juego para aplicar. Predeterminado del juego: Direct3D 9.
+Running on %s.	Rodando em %s.	Funcionando con %s.
+The chosen renderer could not start: %s	O renderizador escolhido não iniciou: %s	El renderizador elegido no pudo iniciar: %s
+Needs Direct3D 11 or Direct3D 12.	Precisa do Direct3D 11 ou Direct3D 12.	Necesita Direct3D 11 o Direct3D 12.
 Your screen runs at %d Hz. Predicted frames need more than 60 Hz.	Sua tela está em %d Hz. Os frames previstos precisam de mais de 60 Hz.	Tu pantalla está a %d Hz. Los frames predichos necesitan más de 60 Hz.
 Starting.	Iniciando.	Iniciando.
 Not running yet: %s	Ainda não está rodando: %s	Todavía no funciona: %s
@@ -1534,9 +1542,124 @@ Not running yet: %s	Ainda não está rodando: %s	Todavía no funciona: %s
 Steam's FPS counter still only shows on the game's own frames, so it can flicker.	O contador de FPS da Steam ainda só aparece nos frames do próprio jogo, então pode piscar.	El contador de FPS de Steam todavía solo aparece en los frames del propio juego, así que puede parpadear.
 Predicted frames	Frames previstos	Frames predichos
 Predict frames above 60 Hz	Prever frames acima de 60 Hz	Predecir frames por encima de 60 Hz
-The game makes 60 frames a second. On a faster screen this fills the refreshes in between with the last frame moved ahead: characters, effects and camera. The game and your inputs do not change. Needs Direct3D 12. Game default: off.	O jogo gera 60 frames por segundo. Numa tela mais rápida, preenche as atualizações intermediárias com o último frame adiantado: personagens, efeitos e câmera. O jogo e seus inputs não mudam. Precisa do Direct3D 12. Padrão do jogo: desligado.	El juego genera 60 frames por segundo. En una pantalla más rápida, llena las actualizaciones intermedias con el último frame adelantado: personajes, efectos y cámara. El juego y tus inputs no cambian. Necesita Direct3D 12. Predeterminado del juego: desactivado.
+The game makes 60 frames a second. On a faster screen this fills the refreshes in between with the last frame moved ahead: characters, effects and camera. The game and your inputs do not change. Needs Direct3D 11 or Direct3D 12. Game default: off.	O jogo gera 60 frames por segundo. Numa tela mais rápida, preenche as atualizações intermediárias com o último frame adiantado: personagens, efeitos e câmera. O jogo e seus inputs não mudam. Precisa do Direct3D 11 ou Direct3D 12. Padrão do jogo: desligado.	El juego genera 60 frames por segundo. En una pantalla más rápida, llena las actualizaciones intermedias con el último frame adelantado: personajes, efectos y cámara. El juego y tus inputs no cambian. Necesita Direct3D 11 o Direct3D 12. Predeterminado del juego: desactivado.
 Paused: an active shader pack or mod effect cannot be predicted yet.	Pausado: um shader pack ou efeito do mod ativo ainda não pode ser previsto.	En pausa: un shader pack o efecto del mod activo todavía no se puede predecir.
 Characters %s join the roster when the game starts.	Os personagens %s entram no elenco quando o jogo inicia.	Los personajes %s se suman al plantel al iniciar el juego.
 %s is left out: the game has room for characters up to %s.	%s ficou de fora: o jogo só tem espaço para personagens até o %s.	%s quedó fuera: el juego solo tiene espacio para personajes hasta el %s.
 %s is left out: that number belongs to one of the game's characters.	%s ficou de fora: esse número é de um personagem do jogo.	%s quedó fuera: ese número es de un personaje del juego.
 %s is left out: %s, higher in the list, already uses that number.	%s ficou de fora: %s, mais acima na lista, já usa esse número.	%s quedó fuera: %s, más arriba en la lista, ya usa ese número.
+Online Training	Treino online	Entrenamiento en línea
+Reset positions	Reiniciar posições	Reiniciar posiciones
+Save state	Salvar estado	Guardar estado
+Load state	Carregar estado	Cargar estado
+Return to room	Voltar para a sala	Volver a la sala
+GekkoNet delay	Delay do GekkoNet	Delay de GekkoNet
+GekkoNet runahead	Runahead do GekkoNet	Runahead de GekkoNet
+Auto	Automático	Automático
+Auto (max 2F)	Automático (máx. 2F)	Automático (máx. 2F)
+Always on. Everything goes to one file per session in the Logs folder, kept for 3 days. Send that file with any bug report.	Sempre ligado. Tudo vai para um arquivo por sessão na pasta Logs, guardado por 3 dias. Mande esse arquivo junto com qualquer relatório de bug.	Siempre activado. Todo va a un archivo por sesión en la carpeta Logs, que se guarda 3 días. Envía ese archivo con cualquier reporte de errores.
+Connection info is part of the mod's log, on the lines that start with Net.	As informações de conexão fazem parte do log do mod, nas linhas que começam com Net.	La información de conexión forma parte del log del mod, en las líneas que empiezan con Net.
+The log file could not be created, so only warnings and errors are kept here.	Não foi possível criar o arquivo de log, então só avisos e erros ficam aqui.	No se pudo crear el archivo de log, así que aquí solo quedan advertencias y errores.
+Turn it on	Ligar	Activar
+Track not found: %s	Música não encontrada: %s	Tema no encontrado: %s
+Reported	Denunciadas	Denunciadas
+No reported palettes.	Nenhuma paleta denunciada.	No hay paletas denunciadas.
+%llu report(s)	%llu denúncia(s)	%llu denuncia(s)
+Hidden from the library until you restore it.	Escondida da biblioteca até você restaurar.	Oculta de la biblioteca hasta que la restaures.
+Restoring...	Restaurando...	Restaurando...
+Palette restored.	Paleta restaurada.	Paleta restaurada.
+Shows this palette in the library again and clears its reports.	Mostra esta paleta de novo na biblioteca e apaga as denúncias dela.	Vuelve a mostrar esta paleta en la biblioteca y borra sus denuncias.
+Report this palette as offensive or copied?	Denunciar esta paleta como ofensiva ou copiada?	¿Denunciar esta paleta como ofensiva o copiada?
+A pack holds up to 500 palettes. Pick fewer palettes.	Um pack aceita até 500 paletas. Escolha menos paletas.	Un pack admite hasta 500 paletas. Elige menos paletas.
+Credits: %s	Créditos: %s	Créditos: %s
+%d palette(s) across %d character(s) will be published.	%d paleta(s) de %d personagem(ns) serão publicadas.	Se publicarán %d paleta(s) de %d personaje(s).
+Add %d palettes to a pack	Adicionar %d paletas a um pack	Agregar %d paletas a un pack
+Add this palette to a pack	Adicionar esta paleta a um pack	Agregar esta paleta a un pack
+Add to pack	Adicionar ao pack	Agregar al pack
+Add to pack...	Adicionar ao pack...	Agregar al pack...
+Adds or removes the selected palette(s) from your local packs.	Adiciona ou remove a(s) paleta(s) selecionada(s) dos seus packs locais.	Agrega o quita la(s) paleta(s) seleccionada(s) de tus packs locales.
+All packs	Todos os packs	Todos los packs
+Custom selection	Seleção manual	Selección manual
+Delete current pack	Excluir pack atual	Eliminar pack actual
+Filters your palettes by a saved local pack.	Filtra suas paletas por um pack local salvo.	Filtra tus paletas por un pack local guardado.
+New pack	Novo pack	Nuevo pack
+New pack name	Nome do novo pack	Nombre del nuevo pack
+New pack...	Novo pack...	Nuevo pack...
+No local packs yet.	Ainda não há packs locais.	Todavía no hay packs locales.
+No palettes match the current filter.	Nenhuma paleta corresponde ao filtro atual.	Ninguna paleta coincide con el filtro actual.
+Palette updated.	Paleta atualizada.	Paleta actualizada.
+Palettes	Paletas	Paletas
+Pick a local %s palette to replace \"%s\".	Escolha uma paleta local de %s para substituir \"%s\".	Elige una paleta local de %s para reemplazar \"%s\".
+Pick a palette first.	Escolha uma paleta primeiro.	Primero elige una paleta.
+Remove from pack	Remover do pack	Quitar del pack
+Replaces this online palette with one from your palettes, keeping its downloads.	Substitui esta paleta online por uma das suas paletas, mantendo os downloads.	Reemplaza esta paleta online por una de tus paletas, manteniendo las descargas.
+Save as local pack	Salvar como pack local	Guardar como pack local
+Saved local pack \"%s\" with %d palette(s).	Pack local \"%s\" salvo com %d paleta(s).	Pack local \"%s\" guardado con %d paleta(s).
+Saved pack	Pack salvo	Pack guardado
+Saves this palette selection locally so you can filter or publish it later.	Salva esta seleção de paletas localmente para filtrar ou publicar depois.	Guarda esta selección de paletas localmente para filtrar o publicar después.
+This pack has no palettes yet. Use Add to pack to add some.	Este pack ainda não tem paletas. Use Adicionar ao pack para incluir.	Este pack todavía no tiene paletas. Usa Agregar al pack para incluir.
+Update palette	Atualizar paleta	Actualizar paleta
+Update...	Atualizar...	Actualizar...
+Updating palette...	Atualizando paleta...	Actualizando paleta...
+You have no local palettes for this character.	Você não tem paletas locais para este personagem.	No tienes paletas locales para este personaje.
+Me	Minhas	Mías
+You have not published any palettes yet.	Você ainda não publicou nenhuma paleta.	Todavía no publicaste ninguna paleta.
+Palette library help	Ajuda da biblioteca de paletas	Ayuda de la biblioteca de paletas
+Local packs	Packs locais	Packs locales
+Publishing	Publicação	Publicación
+Online library	Biblioteca online	Biblioteca online
+Open palettes folder	Abrir pasta de paletas	Abrir carpeta de paletas
+Pick a character on the left to view its saved .pal files. Click a card to preview it, wear it on P1 or P2, or assign it to a colour slot.	Escolha um personagem à esquerda para ver os arquivos .pal salvos. Clique em um cartão para pré-visualizar, equipar no P1 ou P2 ou atribuir a um slot de cor.	Elige un personaje a la izquierda para ver sus archivos .pal guardados. Haz clic en una tarjeta para previsualizarla, usarla en P1 o P2 o asignarla a un slot de color.
+Hold Shift or Ctrl while clicking cards to select several palettes at once. Right-click a card for quick actions, or drag cards to reorder them when using Custom list.	Segure Shift ou Ctrl ao clicar nos cartões para selecionar várias paletas de uma vez. Clique com o botão direito em um cartão para ações rápidas ou arraste para reordenar usando Lista personalizada.	Mantén Shift o Ctrl al hacer clic en las tarjetas para seleccionar varias paletas a la vez. Haz clic derecho en una tarjeta para acciones rápidas o arrastra las tarjetas para reordenarlas usando Lista personalizada.
+Use the pack filter in the toolbar to show only palettes from a saved pack. Click Add to pack or right-click a card to add or remove palettes from your local packs.	Use o filtro de pack na barra superior para mostrar só as paletas de um pack salvo. Clique em Adicionar ao pack ou clique com o botão direito em um cartão para adicionar ou remover paletas dos seus packs locais.	Usa el filtro de pack en la barra superior para mostrar solo paletas de un pack guardado. Haz clic en Agregar al pack o haz clic derecho en una tarjeta para agregar o quitar paletas de tus packs locales.
+Online packs you download are also saved as local packs automatically.	Os packs online baixados também são salvos automaticamente como packs locais.	Los packs online que descargas también se guardan automáticamente como packs locales.
+Publish online shares the selected palette(s) individually in the Online tab.	Publicar online compartilha a(s) paleta(s) selecionada(s) individualmente na aba Online.	Publicar online comparte la(s) paleta(s) seleccionada(s) de forma individual en la pestaña Online.
+Publishing a palette someone else made? Put the original author in Credits when you publish.	Vai publicar uma paleta feita por outra pessoa? Coloque o autor original em Créditos ao publicar.	¿Vas a publicar una paleta hecha por otra persona? Pon al autor original en Créditos al publicar.
+Credits (original author)	Créditos (autor original)	Créditos (autor original)
+Leave it empty if you made the palette.	Deixe vazio se a paleta é sua.	Déjalo vacío si la paleta es tuya.
+Leave it empty to use the Author saved in each palette.	Deixe vazio para usar o Autor salvo em cada paleta.	Déjalo vacío para usar el Autor guardado en cada paleta.
+Publish a pack... opens the pack builder. Load a saved local pack or choose individual palettes across characters, save the selection locally if needed, and publish up to 500 palettes together.	Publicar um pack... abre o montador de packs. Carregue um pack local salvo ou escolha paletas individuais de vários personagens, salve a seleção localmente se quiser e publique até 500 paletas juntas.	Publicar un pack... abre el creador de packs. Carga un pack local guardado o elige paletas individuales de varios personajes, guarda la selección localmente si lo necesitas y publica hasta 500 paletas juntas.
+Browse Newest, Popular, Popular, all characters, Packs, or Me. Me lists every palette you have uploaded across all characters; click a character on the left to filter, or All characters to show them all again.	Navegue por Mais novas, Populares, Populares, todos os personagens, Packs ou Minhas. Minhas lista todas as paletas que você enviou de todos os personagens; clique em um personagem à esquerda para filtrar ou em Todos os personagens para ver tudo de novo.	Explora Más nuevas, Populares, Populares, todos los personajes, Packs o Mías. Mías muestra todas las paletas que subiste de todos los personajes; haz clic en un personaje a la izquierda para filtrar o en Todos los personajes para verlas todas de nuevo.
+Inside a pack, click any palette card and press Download to save only that colour, or press Download pack to save the entire pack.	Dentro de um pack, clique em qualquer cartão de paleta e clique em Baixar para salvar apenas aquela cor, ou em Baixar pack para salvar o pack inteiro.	Dentro de un pack, haz clic en cualquier tarjeta de paleta y presiona Descargar para guardar solo ese color, o presiona Descargar pack para guardar el pack completo.
+Only the uploader and admins can update or delete an online palette or pack. Deleting a palette refunds its daily upload slot.	Somente quem enviou e administradores podem atualizar ou excluir uma paleta ou pack online. Excluir uma paleta devolve a cota diária de envio.	Solo quien la subió y los administradores pueden actualizar o eliminar una paleta o pack online. Eliminar una paleta devuelve su cupo diario de subida.
+Save state (selected slot)	Salvar estado (slot selecionado)	Guardar estado (slot seleccionado)
+Load state (selected slot)	Carregar estado (slot selecionado)	Cargar estado (slot seleccionado)
+Next save state slot	Próximo slot de save state	Siguiente slot de save state
+Previous save state slot	Slot anterior de save state	Slot anterior de save state
+Save state slots (Training)	Slots de save state (Training)	Slots de save state (Training)
+Combine modifiers with a slot key to select, save or load directly.	Combine modificadores com a tecla de um slot para selecionar, salvar ou carregar direto.	Combina modificadores con la tecla de un slot para seleccionar, guardar o cargar directo.
+Action	Ação	Acción
+Modifiers	Modificadores	Modificadores
+Example	Exemplo	Ejemplo
+Select slot	Selecionar slot	Seleccionar slot
+Save slot	Salvar slot	Guardar slot
+Load slot	Carregar slot	Cargar slot
+Slot keys	Teclas dos slots	Teclas de los slots
+Clear all	Limpar todos	Borrar todos
+Slot %d	Slot %d	Slot %d
+Press a pad button, or Escape to cancel.	Aperte um botão do controle, ou Esc para cancelar.	Presiona un botón del control, o Esc para cancelar.
+Press the key you want, or Escape to cancel.	Aperte a tecla desejada, ou Esc para cancelar.	Presiona la tecla deseada, o Esc para cancelar.
+Change key	Trocar tecla	Cambiar tecla
+Change button	Trocar botão	Cambiar botón
+press a key	aperte uma tecla	presiona una tecla
+press a button	aperte um botão	presiona un botón
+none	nenhum	ninguno
+%s and %s (Slot %d) are both %s.	%s e %s (Slot %d) usam %s.	%s y %s (Slot %d) usan %s.
+Slot %d and Slot %d use the same key (%s).	Slot %d e Slot %d usam a mesma tecla (%s).	Slot %d y Slot %d usan la misma tecla (%s).
+%s and %s use the same modifiers.	%s e %s usam os mesmos modificadores.	%s y %s usan los mismos modificadores.
+Add-on missions	Missões de add-on	Misiones de add-ons
+Missions added by your add-ons.	Missões adicionadas pelos seus add-ons.	Misiones agregadas por tus add-ons.
+Added character hidden	Personagem adicional oculto	Personaje adicional oculto
+Someone in this room doesn't have your character, so you play as Hyde here.	Alguém nesta sala não tem o seu personagem, então aqui você joga com o Hyde.	Alguien en esta sala no tiene tu personaje, así que aquí juegas con Hyde.
+Back to the start	Voltar ao início	Volver al inicio
+Replay takeover	Replay takeover	Replay takeover
+Restart and the end of a round go back to the last state you loaded. Back to the start returns to where the takeover began. The states are lost when you leave the takeover.	O Restart e o fim do round voltam para o último estado carregado. Voltar ao início retorna para onde o takeover começou. Os estados são perdidos ao sair do takeover.	El Restart y el final del round vuelven al último estado cargado. Volver al inicio regresa a donde empezó el takeover. Los estados se pierden al salir del takeover.
+Save states are off in Replay Assist Plus.	Os save states ficam desligados no Replay Assist Plus.	Los save states están desactivados en Replay Assist Plus.
+Saved	Salvo	Guardado
+Eltnum reload meter	Medidor de recarga da Eltnum	Medidor de recarga de Eltnum
+Shows Eltnum's active reload timing (18-24F), early/late frames, hit rate and average frame.\nOffline training and replay takeover only.	Mostra o tempo da recarga ativa da Eltnum (18-24F), quantos frames cedo ou tarde, a taxa de acerto e o frame médio.\nSó no treino offline e no replay takeover.	Muestra el tiempo de la recarga activa de Eltnum (18-24F), cuántos frames antes o después, el porcentaje de acierto y el frame promedio.\nSolo en entrenamiento offline y en el replay takeover.
+Start Replay Assist in the replay's pause menu to use save states and the training meters.	Inicie o Replay Assist no menu de pausa do replay para usar save states e os medidores do treino.	Inicia Replay Assist en el menú de pausa del replay para usar save states y los medidores de entrenamiento.
+Countdown before the match moves	Contagem antes de a partida andar	Cuenta antes de que la partida avance
+Training reset	Reset do treino	Reset del entrenamiento
+Loading a save state holds the match for the frames above, so you can already be holding a charge when it starts. With Pause mode on Hitstun Stop, a charge already builds up during the countdown. Default: off.	Ao carregar um save state, a partida fica parada pelos frames acima, para você já estar segurando a carga quando ela começar. Com o Modo de pausa em Hitstun Stop, a carga já acumula durante a contagem. Padrão: desligado.	Al cargar un save state, la partida queda detenida durante los frames de arriba, para que ya estés manteniendo la carga cuando empiece. Con el Modo de pausa en Hitstun Stop, la carga ya se acumula durante la cuenta. Predeterminado: desactivado.
+Resetting the training holds the match for the frames above, also when the reset goes back to a save state. With Pause mode on Hitstun Stop, a charge already builds up during the countdown. Default: off.	Ao resetar o treino, a partida fica parada pelos frames acima, também quando o reset volta para um save state. Com o Modo de pausa em Hitstun Stop, a carga já acumula durante a contagem. Padrão: desligado.	Al resetear el entrenamiento, la partida queda detenida durante los frames de arriba, también cuando el reset vuelve a un save state. Con el Modo de pausa en Hitstun Stop, la carga ya se acumula durante la cuenta. Predeterminado: desactivado.

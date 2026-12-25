@@ -29,7 +29,7 @@
 #include "Game/Display/StageSteps.h"
 #include "Game/Display/PumpWait.h"
 #include "Overlay/Widgets/UiText.h"
-#include "Overlay/Panels/Direct3D12Panel.h"
+#include "Overlay/Panels/DirectXPanel.h"
 #include "Overlay/Panels/GraphicsPanel.h"
 #include "Training/Meter/InputLagMeter.h"
 #include "Training/StageColor.h"
@@ -643,9 +643,9 @@ void PerformanceWindow::Draw()
 		ImGui::EndTabItem();
 	}
 
-	if (ImGui::BeginTabItem(TrLabel("Direct3D 12")))
+	if (ImGui::BeginTabItem(TrLabel("DirectX")))
 	{
-		Direct3D12Panel::Draw();
+		DirectXPanel::Draw();
 		ImGui::EndTabItem();
 	}
 

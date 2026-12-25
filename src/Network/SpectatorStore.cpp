@@ -8,6 +8,8 @@
 #include "Network/RoomWatch/HistoryPlan.h"
 #include "Network/RoomWatch/InputStore.h"
 
+#include <Windows.h>
+
 #include <algorithm>
 #include <climits>
 #include <cstring>
@@ -21,6 +23,11 @@ typedef void(__cdecl* OnEventFn)(void*);
 constexpr int kDepth = 65536;
 constexpr int kRingSlots = GameOffsets::kSpectatorInputSlots;
 constexpr int kFeedStartFrames = 8;
+constexpr int kHostHandle = 1;
+constexpr DWORD kFeedSilentTimeoutMs = 8000;
+constexpr DWORD kFeedEndGraceMs = 2500;
+constexpr DWORD kFeedSyncTimeoutMs = 8000;
+constexpr DWORD kFeedAbortGraceMs = 1000;
 
 struct SpectatorEvent
 {
@@ -38,6 +45,13 @@ int g_firstLive = HistoryPlan::kUnknownFrame;
 bool g_active = false;
 bool g_held = false;
 bool g_feedOnly = false;
+bool g_hostEnded = false;
+bool g_abortAfterSync = false;
+bool g_disconnected = false;
+DWORD g_feedStartedAt = 0;
+DWORD g_lastHistoryAt = 0;
+DWORD g_hostEndedAt = 0;
+DWORD g_abortStartedAt = 0;
 
 int ReadInt(uintptr_t address)
 {
@@ -88,7 +102,7 @@ void CopyRing(uintptr_t backend)
 	}
 }
 
-bool FireSpectatorEvent(uintptr_t backend, int code)
+bool FireSpectatorEvent(uintptr_t backend, int code, int value0 = 0)
 {
 	const OnEventFn onEvent = reinterpret_cast<OnEventFn>(static_cast<uintptr_t>(
 		static_cast<uint32_t>(ReadInt(backend + GameOffsets::kSpectatorOnEvent))));
@@ -98,6 +112,7 @@ bool FireSpectatorEvent(uintptr_t backend, int code)
 
 	SpectatorEvent event = {};
 	event.code = code;
+	event.values[0] = value0;
 
 	__try
 	{
@@ -116,22 +131,88 @@ bool IsSynchronizing(uintptr_t backend)
 	return *reinterpret_cast<const uint8_t*>(backend + GameOffsets::kSpectatorSynchronizing) != 0;
 }
 
+void MarkFeedRunning(uintptr_t addr)
+{
+	FireSpectatorEvent(addr, GameOffsets::kGgpoEventSynchronized, kHostHandle);
+	FireSpectatorEvent(addr, GameOffsets::kGgpoEventRunning);
+	const uint8_t cleared = 0;
+	TryWriteMemory(reinterpret_cast<void*>(addr + GameOffsets::kSpectatorSynchronizing), &cleared, sizeof(cleared));
+	const uint32_t running = GameOffsets::kGgpoStateRunning;
+	TryWriteMemory(reinterpret_cast<void*>(addr + GameOffsets::kGgpoSpectatorHostEndpoint +
+		GameOffsets::kGgpoEndpointState), &running, sizeof(running));
+}
+
+void DisconnectFeed(uintptr_t addr, const char* reason)
+{
+	if (g_disconnected)
+		return;
+
+	g_disconnected = true;
+	const uint32_t disconnected = GameOffsets::kGgpoStateDisconnected;
+	TryWriteMemory(reinterpret_cast<void*>(addr + GameOffsets::kGgpoSpectatorHostEndpoint +
+		GameOffsets::kGgpoEndpointState), &disconnected, sizeof(disconnected));
+	FireSpectatorEvent(addr, GameOffsets::kGgpoEventDisconnected, kHostHandle);
+	NetLog::Write("spectator store: feed-only mode disconnected (%s)", reason != nullptr ? reason : "unknown");
+}
+
 int __fastcall HookedPoll(void* backend, void* edx, int first, int second)
 {
 	const uintptr_t addr = reinterpret_cast<uintptr_t>(backend);
 
 	if (g_feedOnly)
 	{
-		if (IsSynchronizing(addr) && g_store.ReadyFrom(0) >= kFeedStartFrames)
+		const DWORD now = GetTickCount();
+
+		if (g_abortAfterSync)
 		{
-			FireSpectatorEvent(addr, GameOffsets::kGgpoEventSynchronized);
-			FireSpectatorEvent(addr, GameOffsets::kGgpoEventRunning);
-			const uint8_t cleared = 0;
-			TryWriteMemory(reinterpret_cast<void*>(addr + GameOffsets::kSpectatorSynchronizing), &cleared, sizeof(cleared));
-			const uint32_t running = GameOffsets::kGgpoStateRunning;
-			TryWriteMemory(reinterpret_cast<void*>(addr + GameOffsets::kGgpoSpectatorHostEndpoint +
-				GameOffsets::kGgpoEndpointState), &running, sizeof(running));
-			NetLog::Write("spectator store: feed-only mode running with %d buffered frame(s)", g_store.ReadyFrom(0));
+			if (!g_disconnected && now - g_abortStartedAt >= kFeedAbortGraceMs)
+				DisconnectFeed(addr, "host unavailable before sync");
+			return 0;
+		}
+
+		if (IsSynchronizing(addr))
+		{
+			if (g_store.ReadyFrom(0) >= kFeedStartFrames)
+			{
+				MarkFeedRunning(addr);
+				NetLog::Write("spectator store: feed-only mode running with %d buffered frame(s)", g_store.ReadyFrom(0));
+				return 0;
+			}
+
+			const DWORD ref = g_lastHistoryAt != 0 ? g_lastHistoryAt : g_feedStartedAt;
+			if (g_hostEnded || (ref != 0 && now - ref >= kFeedSyncTimeoutMs))
+			{
+				// Scene 15 ignores DISCONNECTED while IsSynchronizing is true; finish sync first so battle exits cleanly.
+				g_abortAfterSync = true;
+				g_abortStartedAt = now;
+				MarkFeedRunning(addr);
+				NetLog::Write("spectator store: feed-only mode aborting cleanly before sync (%s)",
+					g_hostEnded ? "host ended match" : "host timed out");
+			}
+			return 0;
+		}
+
+		if (!g_disconnected)
+		{
+			const int next = ReadInt(addr + GameOffsets::kSpectatorNextFrame);
+			const bool drained = g_store.ReadyFrom(next) == 0;
+
+			if (drained)
+			{
+				if (g_hostEnded)
+				{
+					if (g_hostEndedAt == 0)
+						g_hostEndedAt = now;
+					if (now - g_hostEndedAt >= kFeedEndGraceMs)
+						DisconnectFeed(addr, "host ended match");
+				}
+				else
+				{
+					const DWORD ref = g_lastHistoryAt != 0 ? g_lastHistoryAt : g_feedStartedAt;
+					if (ref != 0 && now - ref >= kFeedSilentTimeoutMs)
+						DisconnectFeed(addr, "host stream timed out");
+				}
+			}
 		}
 
 		return 0;
@@ -150,13 +231,26 @@ int __fastcall HookedSyncInput(void* self, void* edx, void* values, int size, in
 	if (IsSynchronizing(backend))
 		return g_syncInputHook.Original()(self, edx, values, size, flags);
 
+	if (g_feedOnly && g_abortAfterSync && !g_disconnected)
+		DisconnectFeed(backend, "host ended match before sync");
+
 	const int next = ReadInt(backend + GameOffsets::kSpectatorNextFrame);
 	InputStore::Slot slot = {};
 
 	if (g_store.Read(next, slot))
 		*RingSlot(backend, next) = slot;
 	else if (g_feedOnly)
+	{
+		if (g_disconnected)
+		{
+			if (flags != nullptr)
+				*flags = 1;
+			if (values != nullptr && size > 0)
+				memset(values, 0, static_cast<size_t>(size));
+			return 0;
+		}
 		return GameOffsets::kGgpoNotReady;
+	}
 
 	return g_syncInputHook.Original()(self, edx, values, size, flags);
 }
@@ -215,6 +309,13 @@ void SpectatorStore::Reset()
 	g_store.Reset();
 	g_firstLive = HistoryPlan::kUnknownFrame;
 	g_feedOnly = false;
+	g_hostEnded = false;
+	g_abortAfterSync = false;
+	g_disconnected = false;
+	g_feedStartedAt = 0;
+	g_lastHistoryAt = 0;
+	g_hostEndedAt = 0;
+	g_abortStartedAt = 0;
 }
 
 void SpectatorStore::StartAt(int frame)
@@ -236,11 +337,18 @@ bool SpectatorStore::IsHeld()
 void SpectatorStore::SetFeedOnly(bool feedOnly)
 {
 	g_feedOnly = feedOnly;
+	if (feedOnly && g_feedStartedAt == 0)
+		g_feedStartedAt = GetTickCount();
 }
 
 bool SpectatorStore::IsFeedOnly()
 {
 	return g_feedOnly;
+}
+
+void SpectatorStore::MarkHostEnded()
+{
+	g_hostEnded = true;
 }
 
 void SpectatorStore::StoreHistory(int first, int count, int bytes, const uint8_t* data)
@@ -250,6 +358,8 @@ void SpectatorStore::StoreHistory(int first, int count, int bytes, const uint8_t
 	{
 		return;
 	}
+
+	g_lastHistoryAt = GetTickCount();
 
 	for (int i = 0; i < count; ++i)
 	{

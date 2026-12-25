@@ -173,8 +173,8 @@ void StepPlayer(int player)
 
 void ReloadMeter::SampleFromGameThread()
 {
-	const bool inTraining = !OnlineState::IsNetplay() && GameState::AllowsTrainingTools() &&
-		GameState::IsTrainingBattle() && GameState::IsInMatch();
+	const bool inTraining = GameState::AllowsTrainingOverlays() &&
+		GameState::IsPracticeBattle() && GameState::IsInMatch();
 	if (!inTraining)
 	{
 		if (g_wasInMatch)
@@ -217,8 +217,8 @@ bool ReloadMeter::GetSnapshot(int player, Snapshot& out)
 	if (player < 0 || player >= kPlayers)
 		return false;
 
-	if (OnlineState::IsNetplay() || !GameState::AllowsTrainingTools() ||
-		!GameState::IsTrainingBattle() || !GameState::IsInMatch())
+	if (!GameState::AllowsTrainingOverlays() ||
+		!GameState::IsPracticeBattle() || !GameState::IsInMatch())
 	{
 		return false;
 	}

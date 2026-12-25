@@ -73,6 +73,17 @@ void MatchKind::Tick(const NetLink::Snapshot& snapshot)
 	Store(snapshot.lobby, kind);
 }
 
+bool MatchKind::IsKnown()
+{
+	const uint64_t lobby = NetLink::Lobby();
+
+	AcquireSRWLockShared(&g_lock);
+	const bool known = lobby != 0 && g_lobby == lobby;
+	ReleaseSRWLockShared(&g_lock);
+
+	return known;
+}
+
 MatchKind::Kind MatchKind::Classify()
 {
 	const uint64_t lobby = NetLink::Lobby();

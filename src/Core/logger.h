@@ -1,11 +1,5 @@
 #pragma once
 
-#if defined(_DEBUG) || defined(FORCE_LOGGING)
-#define UNI2_IM_FORCE_LOGGING 1
-#else
-#define UNI2_IM_FORCE_LOGGING 0
-#endif
-
 #include "Core/Log/LogLevel.h"
 
 #include <cstdarg>
@@ -15,13 +9,10 @@
 class LogRing;
 
 void OpenLogger();
-void OpenLoggerNow();
 void CloseLogger();
 void FlushLogger();
 
 bool IsLoggerOpen();
-bool IsLoggingForced();
-void SetLogging(bool enabled);
 void SetLogDetail(bool detailed);
 bool IsLogDetailed();
 void WriteLog(const char* format, ...);

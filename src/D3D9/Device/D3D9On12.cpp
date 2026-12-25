@@ -6,11 +6,14 @@
 #include "Core/logger.h"
 #include "D3D9/Device/PipelineCapture.h"
 #include "D3D9/Device/RendererChoice.h"
+#include "D3D9/Device11/Driver.h"
+#include "D3D9/Device11/Unsupported.h"
 #include "D3D9/Device12/Direct3D12FrontEnd.h"
 
 #include <d3d12.h>
 #include <d3d9.h>
 #include <d3d9on12.h>
+#include <dxgi.h>
 
 #include <atomic>
 #include <cstdio>
@@ -48,6 +51,8 @@ struct CachedModule
 std::vector<CachedModule> g_modules;
 bool g_running = false;
 bool g_native = false;
+bool g_startFailed = false;
+HMODULE g_dxgi = nullptr;
 char g_status[256] = "off";
 
 void Read()
@@ -115,6 +120,7 @@ void Fail(const char* what, HRESULT result)
 {
 	sprintf_s(g_status, "%s (0x%08lx), so the game uses the normal Direct3D 9", what,
 		static_cast<unsigned long>(result));
+	g_startFailed = true;
 	LOG("[D3D9On12] %s", g_status);
 
 	if (g_infoQueue != nullptr)
@@ -153,6 +159,42 @@ void EnableDebugLayer(HMODULE d3d12)
 	debug->Release();
 }
 
+bool CreateQueue()
+{
+	D3D12_COMMAND_QUEUE_DESC queueDesc = {};
+	queueDesc.Type = D3D12_COMMAND_LIST_TYPE_DIRECT;
+
+	const HRESULT result = g_device->CreateCommandQueue(&queueDesc, __uuidof(ID3D12CommandQueue),
+		reinterpret_cast<void**>(&g_queue));
+
+	if (SUCCEEDED(result))
+		return true;
+
+	Fail("CreateCommandQueue failed", result);
+	return false;
+}
+
+bool CreateDirect3D11Device()
+{
+	const Device11::Runtime runtime = { SystemModule("d3d11.dll"), SystemModule("dxgi.dll") };
+
+	if (runtime.d3d11 == nullptr || runtime.dxgi == nullptr)
+	{
+		Fail("d3d11.dll or dxgi.dll is missing", E_NOINTERFACE);
+		return false;
+	}
+
+	const HRESULT result = Device11::CreateDevice(runtime, DebugLayerAsked(), &g_device);
+	if (FAILED(result))
+	{
+		Fail("no Direct3D 11 device could be created", result);
+		return false;
+	}
+
+	g_dxgi = runtime.dxgi;
+	return CreateQueue();
+}
+
 bool CreateDeviceAndQueue()
 {
 	const HMODULE d3d12 = SystemModule("d3d12.dll");
@@ -178,20 +220,27 @@ bool CreateDeviceAndQueue()
 
 	PipelineCapture::Install(g_device);
 
-	D3D12_COMMAND_QUEUE_DESC queueDesc = {};
-	queueDesc.Type = D3D12_COMMAND_LIST_TYPE_DIRECT;
-
-	result = g_device->CreateCommandQueue(&queueDesc, __uuidof(ID3D12CommandQueue),
-		reinterpret_cast<void**>(&g_queue));
-
-	if (FAILED(result))
-	{
-		Fail("CreateCommandQueue failed", result);
+	if (!CreateQueue())
 		return false;
-	}
+
+	g_dxgi = SystemModule("dxgi.dll");
 
 	g_device->QueryInterface(__uuidof(ID3D12InfoQueue), reinterpret_cast<void**>(&g_infoQueue));
 	return true;
+}
+
+bool CreateNativeDevice()
+{
+	return RendererChoice::UsesDirect3D11(g_renderer) ? CreateDirect3D11Device() : CreateDeviceAndQueue();
+}
+
+void LogUnsupportedCall()
+{
+	const char* const call = Device11::TakeUnsupported();
+	if (call == nullptr || g_debugMessagesLogged.fetch_add(1, std::memory_order_relaxed) >= kDebugMessagesLogged)
+		return;
+
+	LOG("[D3D9On12] the Direct3D 11 driver does not cover %s", call);
 }
 
 }
@@ -199,12 +248,22 @@ bool CreateDeviceAndQueue()
 bool D3D9On12::IsEnabled()
 {
 	Read();
-	return RendererChoice::UsesD3D9On12(g_renderer);
+	return RendererChoice::ReplacesRuntime(g_renderer);
 }
 
 bool D3D9On12::PresentsItself()
 {
 	return g_running && RendererChoice::PresentsItself(g_renderer);
+}
+
+RendererChoice::Renderer D3D9On12::Running()
+{
+	return g_running ? g_renderer : RendererChoice::Renderer_D3D9;
+}
+
+bool D3D9On12::FailedToStart()
+{
+	return g_startFailed;
 }
 
 RendererChoice::Renderer D3D9On12::Chosen()
@@ -234,21 +293,21 @@ IDirect3D9* D3D9On12::Create(UINT sdkVersion)
 	if (g_running)
 		return g_native && g_device != nullptr ? Device12::CreateFrontEnd(g_device) : nullptr;
 
-	if (g_renderer == RendererChoice::Renderer_D3D12)
+	if (RendererChoice::PresentsItself(g_renderer))
 	{
-		if (!CreateDeviceAndQueue())
+		if (!CreateNativeDevice())
 			return nullptr;
 
 		IDirect3D9* const d3d9 = Device12::CreateFrontEnd(g_device);
 		if (d3d9 == nullptr)
 		{
-			Fail("the native Direct3D 12 front-end could not be created", E_FAIL);
+			Fail("the native front-end could not be created", E_FAIL);
 			return nullptr;
 		}
 
 		g_running = true;
 		g_native = true;
-		sprintf_s(g_status, "Running: native Direct3D 12 (D3D9On12 retired)");
+		sprintf_s(g_status, "Running: native %s (D3D9On12 retired)", RendererChoice::Label(g_renderer));
 		LOG("[D3D9On12] %s (device 0x%p, queue 0x%p, sdk %u)", g_status, static_cast<void*>(g_device),
 			static_cast<void*>(g_queue), sdkVersion);
 		return d3d9;
@@ -297,8 +356,8 @@ void D3D9On12::OnDeviceCreated(IDirect3DDevice9* device)
 
 	if (g_native)
 	{
-		LOG("[D3D9On12] the game's device is the mod's native Direct3D 12 front-end on device 0x%p (no D3D9On12)",
-			static_cast<void*>(g_device));
+		LOG("[D3D9On12] the game's device is the mod's native %s front-end on device 0x%p (no D3D9On12)",
+			RendererChoice::Label(g_renderer), static_cast<void*>(g_device));
 		return;
 	}
 
@@ -354,8 +413,34 @@ ID3D12CommandQueue* D3D9On12::Queue()
 	return g_queue;
 }
 
+HMODULE D3D9On12::DxgiModule()
+{
+	return g_dxgi;
+}
+
+IUnknown* D3D9On12::SwapChainOwner()
+{
+	return RendererChoice::UsesDirect3D11(Running()) ? Device11::PresentingDevice(g_device) : g_queue;
+}
+
+HRESULT D3D9On12::SwapBuffer(IDXGISwapChain* swapChain, UINT index, ID3D12Resource** buffer)
+{
+	if (RendererChoice::UsesDirect3D11(Running()))
+		return Device11::WrapSwapBuffer(g_device, swapChain, buffer);
+
+	return swapChain->GetBuffer(index, __uuidof(ID3D12Resource), reinterpret_cast<void**>(buffer));
+}
+
+void D3D9On12::ReleaseSwapBuffers()
+{
+	if (RendererChoice::UsesDirect3D11(Running()))
+		Device11::ReleaseSwapBuffers(g_device);
+}
+
 void D3D9On12::LogDebugMessages()
 {
+	LogUnsupportedCall();
+
 	if (g_infoQueue == nullptr || g_debugMessagesLogged.load(std::memory_order_relaxed) >= kDebugMessagesLogged)
 		return;
 

@@ -67,6 +67,7 @@
 #include "Game/Lobby/PersonaNameHook.h"
 #include "Game/Lobby/RoomNameCensor.h"
 #include "Game/Lobby/RoomHeaderGuard.h"
+#include "Game/Characters/CharacterLock.h"
 #include "Game/Lobby/RoomMemberRecord.h"
 #include "Game/Menus/BattleCockpit.h"
 #include "Game/Menus/CharaSelectProbe.h"
@@ -98,8 +99,15 @@
 #include "Hooks/InputProbe.h"
 #include "Network/BackgroundUpload.h"
 #include "Network/MatchConnectSpeed.h"
+#include "Network/RoomSearchDedup.h"
+#include "Network/StandbyRecovery.h"
 #include "Network/ModChannel.h"
 #include "Network/NetplayTick.h"
+#include "Network/ReceiveGuard.h"
+#include "Network/RoomDataGuard.h"
+#include "Network/OnlineTrainingBattle.h"
+#include "Network/OnlineTrainingPanels.h"
+#include "Network/OnlineTrainingRoom.h"
 #include "Core/Boot/BackgroundPriority.h"
 #include "Game/Lobby/WatchInProgressItem.h"
 #include "Network/PaletteShare.h"
@@ -140,6 +148,7 @@
 #include "Training/Dummy/PlayerControl.h"
 #include "Training/FrameStepper.h"
 #include "Training/QuickTraining.h"
+#include "Training/SaveStates/TakeoverSaveStates.h"
 #include "Training/SaveStates/TrainingSaveStates.h"
 #include "Training/Setups/TrainingSetups.h"
 #include "Training/StageColor.h"
@@ -235,6 +244,7 @@ const NamedStep kGameHooks[] = {
 	{ "game hooks: screen shake", [] { ScreenShake::Install(); } },
 	{ "game hooks: training menu", [] { if (!Features::IsStreamerModeFrozen()) TrainingMenuItems::Install(); } },
 	{ "game hooks: training save states", [] { if (!Features::IsStreamerModeFrozen() && TrainingSaveStates::Install()) SaveStateMenuItems::Install(); }, FeatureCatalog::Id_Training },
+	{ "game hooks: takeover save states", [] { if (!Features::IsStreamerModeFrozen()) TakeoverSaveStates::Install(); }, FeatureCatalog::Id_Training },
 	{ "game hooks: option menu", [] { if (!Features::IsStreamerModeFrozen()) DisplaySettingsItems::Install(); }, FeatureCatalog::Id_Graphics },
 	{ "game hooks: hud opacity", [] { if (!Features::IsStreamerModeFrozen() && HudOpacity::Install()) HudOpacityItems::Install(); } },
 	{ "game hooks: input history", [] { if (!Features::IsStreamerModeFrozen()) InputHistoryView::Install(); } },
@@ -263,8 +273,15 @@ const NamedStep kGameHooks[] = {
 	{ "game hooks: save state pool", [] { SaveStatePatch::Install(); }, FeatureCatalog::Id_NetcodePatches },
 	{ "game hooks: time sync", [] { TimeSyncPatch::Install(); }, FeatureCatalog::Id_NetcodePatches },
 	{ "game hooks: round trip smoothing", [] { RoundTripSmoothing::Install(); }, FeatureCatalog::Id_NetcodePatches },
+	{ "game hooks: receive guard", [] { ReceiveGuard::Install(); } },
+	{ "game hooks: room data guard", [] { RoomDataGuard::Install(); } },
 	{ "game hooks: match connect speed", [] { MatchConnectSpeed::Install(); } },
+	{ "game hooks: room search dedup", [] { RoomSearchDedup::Install(); } },
+	{ "game hooks: standby recovery", [] { StandbyRecovery::Install(); } },
 	{ "game hooks: room automation", [] { RoomAutomation::Install(); } },
+	{ "game hooks: online training room", [] { OnlineTrainingRoom::Install(); } },
+	{ "game hooks: online training battle", [] { OnlineTrainingBattle::Install(); } },
+	{ "game hooks: online training panels", [] { OnlineTrainingPanels::Install(); } },
 };
 
 const Task kPresentBegin[] = {
@@ -295,6 +312,7 @@ const Task kFrame[] = {
 	[] { RichPresence::OnFrame(); },
 	[] { BackgroundUpload::OnFrame(); },
 	[] { if (Loaded(FeatureCatalog::Id_GamePatches)) GamePatches::Update(); },
+	[] { if (Loaded(FeatureCatalog::Id_GamePatches)) CharacterLock::Update(); },
 	[] { DataSearchPath::Assert(); },
 	[] { ModFiles::OnFrame(); },
 	[] { if (Loaded(FeatureCatalog::Id_GamePatches)) PatchPacks::OnFrame(); },

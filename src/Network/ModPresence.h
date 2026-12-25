@@ -28,7 +28,9 @@ namespace ModPresence
 	int GekkoCount();
 	bool MemberAt(int index, Member& out);
 
+	bool HasMember(uint64_t id);
 	bool PeerHasMod(uint64_t id);
 	bool PeerHasGekko(uint64_t id);
-	bool RoomAgrees(const char* pick);
+	bool FindMember(uint64_t id, Member& out);
+	bool IsSelf(uint64_t id);
 }

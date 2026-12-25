@@ -79,6 +79,8 @@ namespace PatEdit
 	bool CutPart(const std::vector<uint8_t>& pat, const Layout& layout, const Part& part,
 		DdsImage::Image& out);
 
+	std::vector<int> PartsOf(const std::vector<uint8_t>& pat, const Pattern& pattern);
+
 	std::vector<uint8_t> ClonePattern(const std::vector<uint8_t>& pat, const Pattern& pattern,
 		int index, const std::string& name, const std::map<int, int>& partMap);
 

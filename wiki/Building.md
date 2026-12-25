@@ -10,6 +10,6 @@ MSBuild UNI2_IM.slnx /p:Configuration=Release /p:Platform=Win32
 
 `UNI2_IM.sln` is kept for older tools. Both build the same project.
 
-The output is `bin\Release\dinput8.dll`. **Win32 only**, because the game is 32-bit. Add
-`/p:EnableLogging=true` to get a runtime log next to the DLL. The game locks the DLL while it runs, so
+The output is `bin\Release\dinput8.dll`. **Win32 only**, because the game is 32-bit. The
+runtime log is always on, in `UNI2-IM\Logs`. The game locks the DLL while it runs, so
 close the game before you build over an installed copy.

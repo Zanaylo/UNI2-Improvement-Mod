@@ -27,6 +27,13 @@ namespace TrainingMenu
 		bool action;
 	};
 
+	struct GameRowSpec
+	{
+		int id;
+		const char* word;
+		const char* info;
+	};
+
 	class IClient
 	{
 	public:
@@ -41,6 +48,11 @@ namespace TrainingMenu
 
 		virtual bool OnOpenPicker(int id) = 0;
 		virtual bool OnConfirm(int id) = 0;
+
+		virtual int GameRowCount() const { return 0; }
+		virtual GameRowSpec GameRow(int) const { return {}; }
+		virtual bool OnConfirmGameRow(int) { return false; }
+		virtual unsigned HiddenGamePages() const { return 0; }
 	};
 
 	class IModal
@@ -64,6 +76,7 @@ namespace TrainingMenu
 	bool SetValue(int id, int value);
 	bool SetItemColour(int id, uint32_t colour);
 	bool SetItemWord(int id, const char* word);
+	bool LabelItem(int id, const char* word, const char* info);
 
 	bool IsActive();
 	bool IsHeld();

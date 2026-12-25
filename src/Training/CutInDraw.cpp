@@ -6,6 +6,7 @@
 #include "Core/utils.h"
 #include "Game/Engine/GameOffsets.h"
 #include "Game/Engine/OnlineState.h"
+#include "Network/OnlineTrainingBattle.h"
 #include "Hooks/GameHook.h"
 #include "Training/CharacterDraw.h"
 
@@ -167,7 +168,7 @@ bool CutInDraw::IsHidden()
 
 bool CutInDraw::IsHidingActive()
 {
-	return g_modVals.hideExFlash && !OnlineState::IsOnline();
+	return g_modVals.hideExFlash && (!OnlineState::IsOnline() || OnlineTrainingBattle::IsActive());
 }
 
 void CutInDraw::SetHidden(bool hidden)

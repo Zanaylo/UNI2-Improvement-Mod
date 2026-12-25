@@ -184,6 +184,14 @@ namespace GameOffsets
 	constexpr uintptr_t kPadRecordStride = 0x1f8;
 	constexpr uintptr_t kPadRecordLever = 0x00;
 	constexpr uintptr_t kPadRecordButtons = 0x04;
+	constexpr uintptr_t kPadRecordRawLever = 0x34;
+	constexpr size_t kPadRecordBytes = 0x38;
+	constexpr int kPadRecordDepth = 9;
+	constexpr uint32_t kPadRecordNeutral = 0x00ffff00;
+
+	constexpr uintptr_t kFnApplyDummySettings = 0x1ac3b0;
+	constexpr uintptr_t kDummyPlaybackType = 0x87aa2c;
+	constexpr uintptr_t kDummyPlaybackPhase = 0x87ad80;
 
 	constexpr uintptr_t kExternalInputFlag = 0x1d595ec;
 	constexpr uintptr_t kExternalInputLever = 0x1d59564;
@@ -194,6 +202,7 @@ namespace GameOffsets
 	constexpr uintptr_t kFnPackInput = 0x13a620;
 	constexpr uintptr_t kFnStoreInput = 0x1431b0;
 	constexpr uintptr_t kPlayerDataCurrentInput = 0x414;
+	constexpr uintptr_t kPlayerDataInputBytes = 0x20;
 	constexpr uintptr_t kPlayerDataLeverNumber = 0x41b;
 	constexpr uintptr_t kPlayerDataSideIndex = 0x4;
 
@@ -520,8 +529,13 @@ namespace GameOffsets
 	constexpr uintptr_t kFnMenuPageDots = 0x192b30;
 	constexpr uintptr_t kMenuPageDotsTrainingReturn = 0x191bf2;
 	constexpr uintptr_t kFnMenuItemPush = 0x47b8c0;
+	constexpr uintptr_t kFnMenuItemSetWord = 0x47bc40;
+	constexpr uintptr_t kFnMenuItemSetInfo = 0x47bbd0;
 	constexpr uintptr_t kFnVectorReallocate = 0xf100;
 	constexpr uintptr_t kTrainingMenuInstance = 0x757fe4;
+	constexpr uintptr_t kTrainingMenuLastPage = 0x87a9b4;
+	constexpr uintptr_t kTrainingMenuLastScroll = 0x87a9b8;
+	constexpr uintptr_t kTrainingMenuLastCursor = 0x87a9bc;
 	constexpr uintptr_t kTrainingMenuBuilt = 0x04;
 	constexpr uintptr_t kTrainingMenuPlayer = 0x10;
 	constexpr uintptr_t kTrainingMenuScroll = 0x14;
@@ -597,6 +611,9 @@ namespace GameOffsets
 	constexpr int kFontFullScale = 100;
 	constexpr uintptr_t kFnTrainingDamageInfoDraw = 0x1a51a0;
 	constexpr int kTrainingInfoLayer = 0x11f;
+	constexpr uintptr_t kFnTrainingPanelsUpdate = 0x1adff0;
+	constexpr uintptr_t kRoundPhase = 0x657e80;
+	constexpr uint32_t kRoundPhaseBeforeFight = 1;
 
 	constexpr uintptr_t kMenuWords = 0x843cb0;
 	constexpr int kMenuWordSelect = 94;
@@ -745,6 +762,15 @@ namespace GameOffsets
 	constexpr size_t kRoomMemberRecordStride = 0x60;
 	constexpr uintptr_t kRoomMemberStage = 0x24;
 	constexpr uintptr_t kCharacterNumbers = 0x8748ac;
+	constexpr uintptr_t kCharacterTable = 0x859380;
+	constexpr uintptr_t kCharacterTableFirst = 0x4;
+	constexpr uintptr_t kCharacterTableLast = 0x8;
+	constexpr uintptr_t kCharacterGridColumns = 0x338;
+	constexpr uintptr_t kCharacterGridRows = 0x33c;
+	constexpr uintptr_t kCharacterGrid = 0x340;
+	constexpr uint32_t kCharacterGridRowStride = 0xc;
+	constexpr uint32_t kCharacterRowStride = 0xc4;
+	constexpr uintptr_t kCharacterRowUnselect = 0x6c;
 	constexpr size_t kRoomRowStride = 0x220;
 	constexpr size_t kRoomRowName = 0x8;
 	constexpr size_t kRoomRowNameSize = 0x10;
@@ -824,6 +850,20 @@ namespace GameOffsets
 	constexpr uintptr_t kFnPaniFrameStep = 0x207600;
 	constexpr uintptr_t kSitePaniFrameStepPeriod = 0x207619;
 	constexpr uintptr_t kReplaySkipFrame = 0x657952;
+	constexpr uintptr_t kReplayAssist = 0x1d89de8;
+	constexpr uintptr_t kReplayAssistActive = 0x0;
+	constexpr uintptr_t kReplayAssistPlus = 0x1;
+	constexpr uintptr_t kReplayAssistStandby = 0xc;
+	constexpr uintptr_t kReplayAssistNeedsLoad = 0xd;
+	constexpr uintptr_t kReplayAssistSnapshot = 0x1e8a0f0;
+	constexpr uintptr_t kReplaySeek = 0x1d8a070;
+	constexpr uintptr_t kReplaySeekFrame = 0x4;
+	constexpr uintptr_t kReplaySeekBuffer = 0x10;
+	constexpr uintptr_t kReplaySeekCopying = 0x1000d4;
+	constexpr uintptr_t kFnReplayAssistDraw = 0x217310;
+	constexpr uintptr_t kFnReplayAssistRestart = 0x217a50;
+	constexpr uintptr_t kFnReplayLoadSnapshot = 0x21f180;
+	constexpr uintptr_t kFnReplayStoreCursors = 0x21f990;
 	constexpr uintptr_t kReplayPaused = 0x1e8a084;
 	constexpr uintptr_t kReplayFastForwardBlock = 0x1e8a146;
 	constexpr uintptr_t kReplayFastForward = 0x1e8a147;
@@ -943,6 +983,7 @@ namespace GameOffsets
 
 	constexpr uintptr_t kFnBgmPlay = 0xd6f50;
 	constexpr uintptr_t kFnBgmStop = 0xd6d40;
+	constexpr uintptr_t kFnSetSearchPath = 0xb8f80;
 	constexpr uintptr_t kSearchPathBase = 0x44410c0;
 	constexpr size_t kSearchPathStride = 0x104;
 	constexpr int kSearchPathCount = 4;
@@ -1040,6 +1081,16 @@ namespace GameOffsets
 	constexpr uintptr_t kGgpoEndpointLocalBehind = 0x898;
 	constexpr uintptr_t kGgpoEndpointRemoteBehind = 0x89c;
 	constexpr uintptr_t kFnGgpoUdpLog = 0xa0e20;
+	constexpr uintptr_t kFnGgpoReceive = 0xa0e90;
+	constexpr size_t kGgpoPacketTypeAt = 0x04;
+	constexpr uint8_t kGgpoInputPacket = 3;
+	constexpr size_t kGgpoInputStartFrameAt = 0x25;
+	constexpr size_t kGgpoInputBitCountAt = 0x31;
+	constexpr size_t kGgpoInputSizeAt = 0x33;
+	constexpr size_t kGgpoMostInputBytes = 32;
+	constexpr size_t kGgpoInputBitsAt = 0x34;
+	constexpr uintptr_t kFnRoomBlobHexDecode = 0xe5780;
+	constexpr size_t kRoomBlobBufferBytes = 0x400;
 	constexpr uintptr_t kFnGgpoProtocolLog = 0xa2280;
 	constexpr uintptr_t kFnGgpoPeer2PeerCtor = 0x9d110;
 	constexpr uintptr_t kFnGameOperatorDeleteSized = 0x99082;
@@ -1123,6 +1174,30 @@ namespace GameOffsets
 	constexpr uintptr_t kMatchmakingMutex = 0x1d58fdc;
 	constexpr uintptr_t kTrainingStandbyFlag = 0x1d58fe2;
 
+	constexpr uintptr_t kFnAbortTrainingStandby = 0x1ff010;
+	constexpr uintptr_t kFnRestartTrainingStandby = 0x1ff060;
+	constexpr uintptr_t kFnPollTrainingStandbyStop = 0x1fed00;
+
+	constexpr uintptr_t kTrainingStandbyState = 0x5a6310;
+	constexpr uintptr_t kTrainingStandbyPromptState = 0x5a6314;
+	constexpr uintptr_t kTrainingStandbyExitReason = 0x7582dc;
+	constexpr uintptr_t kNetworkDisconnectFlagA = 0x44486da;
+	constexpr uintptr_t kNetworkDisconnectFlagB = 0x657815;
+	constexpr uintptr_t kNetworkDisconnectFlagC = 0x657816;
+	constexpr uintptr_t kRankedStandbyOuterState = 0x2f45a08;
+	constexpr uintptr_t kRankedStandbyErrorCategory = 0x2f45a34;
+	constexpr uintptr_t kRankedStandbyStopFlag = 0x2f45a38;
+	constexpr uintptr_t kRankedStandbyErrorCode = 0x2f6f3e4;
+	constexpr uintptr_t kMatchmakingState = 0x1d58fc0;
+	constexpr uintptr_t kMatchmakingAbortReason = 0x1d58fc8;
+	constexpr uintptr_t kMatchmakingErrorCode = 0x1d58fcc;
+	constexpr uintptr_t kLobbyCreateErrorStep = 0x1eafedc;
+	constexpr uintptr_t kLobbyCreateErrorCode = 0x1eafee0;
+	constexpr uintptr_t kRoomManagerError = 0x849544;
+	constexpr uintptr_t kLobbySearchResult = 0x849524;
+	constexpr uintptr_t kLobbySearchError = 0x5a5694;
+	constexpr uintptr_t kFnRoomSearchRun = 0x0f7680;
+
 	constexpr uintptr_t kFnLobbySlotDraw = 0x33db40;
 	constexpr uintptr_t kLobbySlotSlideX = 0x274a0;
 	constexpr uintptr_t kLobbySlotTable = 0x37d2400;
@@ -1143,6 +1218,7 @@ namespace GameOffsets
 	constexpr uintptr_t kSpectatorOnEvent = 0x28;
 	constexpr int kGgpoEventSynchronized = 0x3ea;
 	constexpr int kGgpoEventRunning = 0x3eb;
+	constexpr int kGgpoEventDisconnected = 0x3ec;
 
 	constexpr uintptr_t kReplaySaveMenu = 0x8435f0;
 	constexpr uintptr_t kReplaySaveMenuState = 0x30;
@@ -1269,6 +1345,7 @@ namespace GameOffsets
 	constexpr int kMatchSpectatorSide = -1;
 	constexpr uintptr_t kMatchSettingsWin = 0x1d58fd4;
 	constexpr uintptr_t kMatchSeedCounter = 0x1d595e0;
+	constexpr uintptr_t kRollbackSpareWord = 0x1d595e8;
 	constexpr uintptr_t kRoomSettings = 0x1d59860;
 	constexpr size_t kRoomSettingsSize = 0x248;
 	constexpr uintptr_t kReadyFlags = 0x1d5962c;
@@ -1294,6 +1371,10 @@ namespace GameOffsets
 
 	constexpr uintptr_t kSessionManager = 0x848f08;
 	constexpr uintptr_t kSessionManagerLobbyId = 0x849031;
+	constexpr uintptr_t kSessionManagerLobbyCount = 0x84903c;
+	constexpr uintptr_t kPadStateTable = 0x1d59d88;
+	constexpr size_t kPadStateStride = 0x9c;
+	constexpr uintptr_t kRoomPolicyStringTable = 0x5dee64;
 	constexpr uintptr_t kFnOnGameLobbyJoinRequested = 0xe5a70;
 	constexpr uintptr_t kNetworkInitError = 0x5a6278;
 	constexpr uintptr_t kNetworkStepState = 0x1eafed8;
@@ -1327,6 +1408,69 @@ namespace GameOffsets
 
 	constexpr uintptr_t kFnPlayerMatchResult = 0x3bf900;
 	constexpr uintptr_t kFnPlayerMatchExitToMenu = 0x3bdce0;
+	constexpr uintptr_t kFnPlayerMatchStartBattle = 0x2df3b0;
+	constexpr uintptr_t kFnAdvanceNetplayFrame = 0x1c09a0;
+	constexpr uintptr_t kFnTrainingResetCheck = 0x15b8b0;
+	constexpr uintptr_t kFnBattlePauseUpdate = 0x15d350;
+	constexpr uintptr_t kFnInitRound = 0x1cf050;
+	constexpr uintptr_t kFnStepBattleStartFrame = 0x243b00;
+	constexpr uintptr_t kFnSeedBattleRng = 0x0198c0;
+	constexpr uintptr_t kFnChangeRoomAddRow = 0x378e10;
+	constexpr uintptr_t kFnCreateRoomAddRow = 0x37ac90;
+	constexpr uintptr_t kFnChangeRoomApply = 0x359df0;
+	constexpr uintptr_t kFnCreateRoomApply = 0x35ff30;
+	constexpr uintptr_t kFnChangeRoomCommit = 0x2e2b60;
+	constexpr uintptr_t kFnCreateRoomCommit = 0x3bebf0;
+	constexpr uintptr_t kFnRoomSearchRowDraw = 0x369070;
+	constexpr uintptr_t kFnRoomPolicyDraw = 0x32a040;
+	constexpr uintptr_t kFnTrainingMenuTick = 0x1acac0;
+	constexpr uintptr_t kFnRoomExtraMenuUpdate = 0x2d0c90;
+	constexpr uintptr_t kFnPollMatchPeerLoss = 0x1c0410;
+	constexpr uintptr_t kFnAnnounceReturnToRoom = 0x2c2560;
+	constexpr uintptr_t kRoomLeaveReason = 0x7582dc;
+	constexpr int kRoomLeaveReasonReturn = 0x0f;
+	constexpr uintptr_t kRoomLeaveSide = 0x7582d9;
+	constexpr uintptr_t kRoomMemberReturning = 0xcbd15f;
+	constexpr uintptr_t kRoomFlags = 0xcbde30;
+	constexpr uint32_t kRoomFlagOwnerGone = 0x20;
+	constexpr uintptr_t kBattleExitOptions = 0x150e2bc;
+	constexpr size_t kBattleExitOptionsBytes = 8;
+	constexpr uintptr_t kBattleExitRequest = 0x150e2c4;
+	constexpr uint32_t kBattleExitToRoom = 0x10000;
+	constexpr uintptr_t kFnClearBattleSounds = 0x0d9910;
+	constexpr uintptr_t kFnApplyQuickSelect = 0x1a87e0;
+	constexpr uintptr_t kFnApplyTrainingSettings = 0x1ac3b0;
+	constexpr uintptr_t kFnDeserializeBattleState = 0x1bfa30;
+	constexpr uintptr_t kSoundManager = 0x5a46f0;
+	constexpr uintptr_t kBattleStartSkipVs = 0x84357c;
+	constexpr uintptr_t kBattleStartReloadFlag = 0x843590;
+	constexpr uintptr_t kQuickSelectP1Chara = 0x87acc4;
+	constexpr uintptr_t kQuickSelectP2Chara = 0x87acc8;
+	constexpr uintptr_t kQuickSelectStage = 0x87accc;
+	constexpr uintptr_t kQuickSelectBgm = 0x87acd0;
+	constexpr uintptr_t kPlayerColorP1 = 0x875104;
+	constexpr uintptr_t kPlayerColorP2 = 0x877b8c;
+	constexpr uintptr_t kNetplayInputExtraByte = 0x1d59561;
+	constexpr uintptr_t kTrainingPadPromptFlag = 0x657fc4;
+	constexpr uintptr_t kRoomSearchManagerPtr = 0x849520;
+	constexpr uintptr_t kRoomDirectionSetting = 0x1d598a0;
+	constexpr uintptr_t kPauseMenuTrigger = 0x657ea0;
+	constexpr uintptr_t kTrainingResetPosCode = 0x5a5880;
+	constexpr uintptr_t kBattlePauseActive = 0x874894;
+	constexpr uintptr_t kBattlePauseFlag = 0x874898;
+	constexpr uintptr_t kBattlePauseResumeFlag = 0x87489c;
+	constexpr uintptr_t kTrainingMenuOpenerSide = 0x8748a4;
+	constexpr uintptr_t kTrainingMenuOpenFlag = 0x8748a8;
+	constexpr uintptr_t kBattlePauseUiFlag = 0x654c9c;
+	constexpr uintptr_t kRollbackResimFlag = 0x87d424;
+	constexpr uintptr_t kRoomExtraMenuOpenCmd = 0xcc795c;
+	constexpr uintptr_t kStartButtonSwapped = 0x150e2c8;
+	constexpr uintptr_t kPadConfigFn1Button = 0x28;
+	constexpr uintptr_t kPadConfigFn2Button = 0x2c;
+	constexpr uintptr_t kKeyTriggerFn1Offset = 0x75;
+	constexpr uintptr_t kKeyTriggerFn2Offset = 0x7e;
+	constexpr uintptr_t kKeyTriggerLagCursor = 0x5f8fe0;
+	constexpr uintptr_t kRoomSearchSlideX = 0x210;
 	constexpr uintptr_t kPlayerMatchRoot = 0x2f6f54c;
 	constexpr uintptr_t kPlayerMatchState = 0x00;
 	constexpr uintptr_t kPlayerMatchMode = 0x0c;
@@ -1364,15 +1508,22 @@ namespace GameOffsets
 	constexpr int kRoomRoundTimeDefault99 = 2;
 
 	constexpr uintptr_t kRoomTaskState = 0xcbcf90;
+	constexpr uintptr_t kRoomQuestion = 0xcbde38;
+	constexpr int kRoomQuestionNone = 0;
 	constexpr uintptr_t kRoomMemberChoice = 0xcbcfb8;
 	constexpr uintptr_t kRoomMemberChoiceLast = 0xcbcfbc;
 	constexpr uintptr_t kRoomLocalMember = 0xcbcfd4;
+	constexpr uintptr_t kRoomOwner = 0xcbde34;
+	constexpr uint16_t kRoomNoOwner = 0xffff;
 	constexpr uintptr_t kRoomMemberSlots = 0xcbcfd8;
 	constexpr uintptr_t kRoomMemberSteamIds = 0xcbcfe8;
 	constexpr size_t kRoomMemberNetStride = 0x198;
 	constexpr uintptr_t kRoomOrderCount = 0x1eaffb8;
 	constexpr uintptr_t kRoomOrder = 0x1eaffbc;
 	constexpr uintptr_t kRoomOrderSecond = 0x1eaffbe;
+	constexpr uintptr_t kRoomSeatReady = 0x1eaff68;
+	constexpr int kRoomSeats = 2;
+	constexpr uintptr_t kFnRoomRequestStateBroadcast = 0x2bffb0;
 	constexpr int kRoomMembers = 9;
 	constexpr uintptr_t kRoomMemberStride = 0xb8;
 	constexpr uintptr_t kRoomMemberRematchWins = 0xcbdeb0;
@@ -1489,6 +1640,9 @@ namespace GameOffsets
 	constexpr uintptr_t kCharaSelectSideStride = 0x40;
 	constexpr uintptr_t kCharaSelectSideChara = 0x0;
 	constexpr uintptr_t kCharaSelectSideColour = 0x4;
+	constexpr uintptr_t kCharaSelectSideState = 0x18;
+	constexpr uintptr_t kCharaSelectSideCellBefore = 0x4;
+	constexpr uintptr_t kCharaSelectSideRefreshBefore = 0x10;
 	constexpr int kCharaSelectRandom = 99;
 
 	constexpr uintptr_t kCharaSelectScreen = 0x776be4;

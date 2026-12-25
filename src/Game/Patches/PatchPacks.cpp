@@ -233,14 +233,14 @@ bool MarkerMatches(const std::string& id)
 	const std::string text(buf, n);
 	const size_t nl = text.find('\n');
 
-	// Legacy markers contain only the pack id; keep them valid so older packs do not re-unpack.
+	// Markers written before the fingerprint existed belong to packs whose files have been corrected since.
 	if (nl == std::string::npos)
-		return true;
+		return false;
 
 	const std::string stored = Trim(text.substr(nl + 1));
 
 	if (stored.empty())
-		return true;
+		return false;
 
 	const int index = BundledPack::Find(id.c_str());
 	const uint8_t* data = nullptr;

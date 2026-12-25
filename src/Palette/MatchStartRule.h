@@ -6,8 +6,10 @@ namespace MatchStartRule
 	{
 		SlotFile,
 		GamePick,
-		Remembered
+		Remembered,
+		Kept
 	};
 
 	Start Decide(bool hasSlotFile, bool extendedSlots);
+	Start DecideAfterReload(bool sameCharacter, bool hadFile, bool hasSlotFile);
 }

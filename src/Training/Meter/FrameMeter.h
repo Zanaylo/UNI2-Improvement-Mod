@@ -88,6 +88,8 @@ namespace FrameMeter
 		bool delayOnComboReaches;
 		bool delayOnBlockReaches;
 		bool delayOnManualPause;
+		bool countdownOnLoadState;
+		bool countdownOnReset;
 	};
 
 	enum class PauseSource
