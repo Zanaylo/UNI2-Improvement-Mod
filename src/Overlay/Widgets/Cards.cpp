@@ -63,14 +63,10 @@ void Cards::Problem(const char* text)
 	Gap();
 }
 
-bool Cards::TitleWithToggle(const char* title, bool open)
+void Cards::Title(const char* title, bool highlighted)
 {
-	const char* const label = Tr(open ? "Close" : "Open");
 	const char* const shownTitle = Tr(title);
-	const ImGuiStyle& style = ImGui::GetStyle();
-	const float buttonWidth = ImGui::CalcTextSize(label).x + style.FramePadding.x * 2.0f;
 	const ImVec2 at = ImGui::GetCursorScreenPos();
-	const float right = ImGui::GetCursorPosX() + ImGui::GetContentRegionAvail().x;
 	const float barW = Ui::Scaled(kBarWidth);
 	const float barGap = Ui::Scaled(kBarGap);
 	const float frameH = ImGui::GetFrameHeight();
@@ -80,13 +76,21 @@ bool Cards::TitleWithToggle(const char* title, bool open)
 	draw->AddRectFilled(
 		ImVec2(at.x, at.y + barPad),
 		ImVec2(at.x + barW, at.y + frameH - barPad),
-		Colour(open ? ModStyle::kAccent : ModStyle::kCardEdge),
+		Colour(highlighted ? ModStyle::kAccent : ModStyle::kCardEdge),
 		Ui::Scaled(1.5f));
 
-	BoldText::Draw(draw, ImVec2(at.x + barW + barGap, at.y + style.FramePadding.y),
+	BoldText::Draw(draw, ImVec2(at.x + barW + barGap, at.y + ImGui::GetStyle().FramePadding.y),
 		Colour(ModStyle::kText), shownTitle);
 	ImGui::Dummy(ImVec2(barW + barGap + BoldText::Size(shownTitle).x, frameH));
+}
 
+bool Cards::TitleWithToggle(const char* title, bool open)
+{
+	const char* const label = Tr(open ? "Close" : "Open");
+	const float buttonWidth = ImGui::CalcTextSize(label).x + ImGui::GetStyle().FramePadding.x * 2.0f;
+	const float right = ImGui::GetCursorPosX() + ImGui::GetContentRegionAvail().x;
+
+	Title(title, open);
 	ImGui::SameLine(right - buttonWidth);
 	ImGui::PushID(title);
 

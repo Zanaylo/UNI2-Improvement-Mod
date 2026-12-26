@@ -40,6 +40,7 @@ struct PadGlyph
 const PadGlyph kPadGlyphs[] = {
 	{ GameOffsets::kMenuKeyConfirm, GameArt::kPadA },
 	{ GameOffsets::kMenuKeyCancel, GameArt::kPadB },
+	{ GameOffsets::kMenuKeyShortcut, GameArt::kPadY },
 	{ GameOffsets::kMenuKeyOpenMenu, GameArt::kPadX },
 	{ GameOffsets::kMenuKeyNextPage, GameArt::kPadRb },
 	{ GameOffsets::kMenuKeyPreviousPage, GameArt::kPadLb },
@@ -97,14 +98,9 @@ bool PadFor(int function, GameArt::Sprite& out)
 	return false;
 }
 
-bool UsingPad()
-{
-	return PadInput::IsConnected() && g_padAt > g_keyboardAt;
-}
-
 bool SpriteFor(int function, GameArt::Sprite& out)
 {
-	if (UsingPad())
+	if (KeyGlyph::UsesPad())
 		return PadFor(function, out);
 
 	return KeycapFor(MenuKeys::KeyboardKey(function), out);
@@ -131,6 +127,11 @@ void KeyGlyph::Observe()
 		if (key != MenuKeys::kUnbound && (GetAsyncKeyState(key) & 0x8000) != 0)
 			g_keyboardAt = now;
 	}
+}
+
+bool KeyGlyph::UsesPad()
+{
+	return PadInput::IsConnected() && g_padAt > g_keyboardAt;
 }
 
 float KeyGlyph::Width(int function, float size)

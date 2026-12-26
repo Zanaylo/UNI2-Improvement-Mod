@@ -705,6 +705,12 @@
     <ClCompile Include="src\Game\Patches\PatchPacks.cpp">
       <Filter>Game\Patches</Filter>
     </ClCompile>
+    <ClCompile Include="src\Game\Patches\PatchDelta.cpp">
+      <Filter>Game\Patches</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Game\Patches\PatchVisuals.cpp">
+      <Filter>Game\Patches</Filter>
+    </ClCompile>
     <ClCompile Include="src\Network\NetLog.cpp">
       <Filter>Network</Filter>
     </ClCompile>
@@ -780,10 +786,22 @@
     <ClCompile Include="src\Game\Menus\MenuInput.cpp">
       <Filter>Game\Menus</Filter>
     </ClCompile>
+    <ClCompile Include="src\Game\Menus\BossPick.cpp">
+      <Filter>Game\Menus</Filter>
+    </ClCompile>
     <ClCompile Include="src\Game\Menus\TrainingMenu.cpp">
       <Filter>Game\Menus</Filter>
     </ClCompile>
+    <ClCompile Include="src\Game\Menus\GameWords.cpp">
+      <Filter>Game\Menus</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Game\Menus\MenuCursorColour.cpp">
+      <Filter>Game\Menus</Filter>
+    </ClCompile>
     <ClCompile Include="src\Game\Menus\OptionMenu.cpp">
+      <Filter>Game\Menus</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Game\Menus\CockpitDraw.cpp">
       <Filter>Game\Menus</Filter>
     </ClCompile>
     <ClCompile Include="src\Game\Menus\TrainingHud.cpp">
@@ -874,6 +892,9 @@
       <Filter>Core</Filter>
     </ClCompile>
     <ClCompile Include="src\Game\Audio\BgmLibrary.cpp">
+      <Filter>Game\Audio</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Game\Audio\RivalVoice.cpp">
       <Filter>Game\Audio</Filter>
     </ClCompile>
     <ClCompile Include="src\Game\Audio\BgmPicker.cpp">
@@ -1182,7 +1203,19 @@
     <ClCompile Include="src\Overlay\Hud\HealthReadout.cpp">
       <Filter>Overlay\Hud</Filter>
     </ClCompile>
+    <ClCompile Include="src\Overlay\Hud\MatchLabelsHud.cpp">
+      <Filter>Overlay\Hud</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Overlay\Hud\CharaSwitchHud.cpp">
+      <Filter>Overlay\Hud</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Overlay\Hud\BossPickHud.cpp">
+      <Filter>Overlay\Hud</Filter>
+    </ClCompile>
     <ClCompile Include="src\Overlay\Hud\ProrationHud.cpp">
+      <Filter>Overlay\Hud</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Overlay\Hud\PeerMenuHud.cpp">
       <Filter>Overlay\Hud</Filter>
     </ClCompile>
     <ClCompile Include="src\Overlay\Panels\RestartPrompt.cpp">
@@ -1234,6 +1267,21 @@
       <Filter>Game\Lobby</Filter>
     </ClCompile>
     <ClCompile Include="src\Game\Lobby\WatchInProgressItem.cpp">
+      <Filter>Game\Lobby</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Game\Lobby\CharaSwitch.cpp">
+      <Filter>Game\Lobby</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Game\Lobby\RoomSeats.cpp">
+      <Filter>Game\Lobby</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Game\Lobby\RematchFightersRule.cpp">
+      <Filter>Game\Lobby</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Game\Lobby\RematchFighters.cpp">
+      <Filter>Game\Lobby</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Game\Lobby\CharaSwitchRule.cpp">
       <Filter>Game\Lobby</Filter>
     </ClCompile>
     <ClCompile Include="src\Game\Lobby\WatchItemRule.cpp">
@@ -1827,6 +1875,9 @@
     <ClCompile Include="src\Game\Engine\GameState.cpp">
       <Filter>Game\Engine</Filter>
     </ClCompile>
+    <ClCompile Include="src\Game\Engine\ResourceThread.cpp">
+      <Filter>Game\Engine</Filter>
+    </ClCompile>
     <ClCompile Include="src\Game\Engine\OnlineState.cpp">
       <Filter>Game\Engine</Filter>
     </ClCompile>
@@ -1894,6 +1945,9 @@
       <Filter>Network</Filter>
     </ClCompile>
     <ClCompile Include="src\Network\OnlineTrainingPanels.cpp">
+      <Filter>Network</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Network\OnlineTrainingMenuShare.cpp">
       <Filter>Network</Filter>
     </ClCompile>
     <ClCompile Include="src\Network\OnlineTrainingRoom.cpp">
@@ -2076,6 +2130,9 @@
     <ClCompile Include="src\Game\Customize\PartName.cpp">
       <Filter>Game\Customize</Filter>
     </ClCompile>
+    <ClCompile Include="src\Game\Customize\PlayerTitle.cpp">
+      <Filter>Game\Customize</Filter>
+    </ClCompile>
     <ClCompile Include="src\Game\Customize\PlayerCard.cpp">
       <Filter>Game\Customize</Filter>
     </ClCompile>
@@ -2121,9 +2178,6 @@
     <ClCompile Include="src\Game\Engine\SceneWatch.cpp">
       <Filter>Game\Engine</Filter>
     </ClCompile>
-    <ClCompile Include="src\Game\Menus\CharaSelectProbe.cpp">
-      <Filter>Game\Menus</Filter>
-    </ClCompile>
     <ClCompile Include="src\Game\Menus\ColourPicker.cpp">
       <Filter>Game\Menus</Filter>
     </ClCompile>
@@ -2142,6 +2196,12 @@
     <ClCompile Include="src\Game\Menus\ColourPreview.cpp">
       <Filter>Game\Menus</Filter>
     </ClCompile>
+    <ClCompile Include="src\Screens\PatReader.cpp">
+      <Filter>Screens</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Game\Menus\CharaSelectProbe.cpp">
+      <Filter>Game\Menus</Filter>
+    </ClCompile>
     <ClCompile Include="src\Game\Menus\CharaSelectState.cpp">
       <Filter>Game\Menus</Filter>
     </ClCompile>
@@ -2151,19 +2211,16 @@
     <ClCompile Include="src\Screens\PatFile.cpp">
       <Filter>Screens</Filter>
     </ClCompile>
-    <ClCompile Include="src\Screens\PatReader.cpp">
-      <Filter>Screens</Filter>
-    </ClCompile>
     <ClCompile Include="src\Screens\PatTextures.cpp">
       <Filter>Screens</Filter>
     </ClCompile>
     <ClCompile Include="src\Screens\PatPainter.cpp">
       <Filter>Screens</Filter>
     </ClCompile>
-    <ClCompile Include="src\Screens\ScreenTheme.cpp">
+    <ClCompile Include="src\Screens\ScreenDirector.cpp">
       <Filter>Screens</Filter>
     </ClCompile>
-    <ClCompile Include="src\Screens\ScreenDirector.cpp">
+    <ClCompile Include="src\Screens\ScreenTheme.cpp">
       <Filter>Screens</Filter>
     </ClCompile>
     <ClCompile Include="src\Game\Customize\ColorPartTable.cpp">
@@ -2485,6 +2542,9 @@
       <Filter>D3D9\Device</Filter>
     </ClCompile>
     <ClCompile Include="src\D3D9\Device\DeviceCensus.cpp">
+      <Filter>D3D9\Device</Filter>
+    </ClCompile>
+    <ClCompile Include="src\D3D9\Device\ReleasedTargetGuard.cpp">
       <Filter>D3D9\Device</Filter>
     </ClCompile>
     <ClCompile Include="src\D3D9\Device\DeviceCensusTable.cpp">
@@ -2859,6 +2919,9 @@
     <ClCompile Include="src\Game\Battle\KeyboardSeat.cpp">
       <Filter>Game\Battle</Filter>
     </ClCompile>
+    <ClCompile Include="src\Game\Battle\BossStatus.cpp">
+      <Filter>Game\Battle</Filter>
+    </ClCompile>
     <ClCompile Include="src\Game\Display\PotatoMode.cpp">
       <Filter>Game\Display</Filter>
     </ClCompile>
@@ -2959,6 +3022,9 @@
       <Filter>Overlay\Panels</Filter>
     </ClCompile>
     <ClCompile Include="src\Overlay\Panels\NetworkPalettePanel.cpp">
+      <Filter>Overlay\Panels</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Overlay\Panels\PatchOptions.cpp">
       <Filter>Overlay\Panels</Filter>
     </ClCompile>
     <ClCompile Include="src\Overlay\Panels\TrainingPanel.cpp">
@@ -3650,6 +3716,12 @@
     <ClInclude Include="src\Game\Patches\PatchPacks.h">
       <Filter>Game\Patches</Filter>
     </ClInclude>
+    <ClInclude Include="src\Game\Patches\PatchDelta.h">
+      <Filter>Game\Patches</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Game\Patches\PatchVisuals.h">
+      <Filter>Game\Patches</Filter>
+    </ClInclude>
     <ClInclude Include="src\Network\NetLog.h">
       <Filter>Network</Filter>
     </ClInclude>
@@ -3722,10 +3794,25 @@
     <ClInclude Include="src\Game\Menus\MenuInput.h">
       <Filter>Game\Menus</Filter>
     </ClInclude>
+    <ClInclude Include="src\Game\Menus\BossPick.h">
+      <Filter>Game\Menus</Filter>
+    </ClInclude>
     <ClInclude Include="src\Game\Menus\TrainingMenu.h">
       <Filter>Game\Menus</Filter>
     </ClInclude>
+    <ClInclude Include="src\Game\Menus\GameWords.h">
+      <Filter>Game\Menus</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Game\Menus\CursorTint.h">
+      <Filter>Game\Menus</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Game\Menus\MenuCursorColour.h">
+      <Filter>Game\Menus</Filter>
+    </ClInclude>
     <ClInclude Include="src\Game\Menus\OptionMenu.h">
+      <Filter>Game\Menus</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Game\Menus\CockpitDraw.h">
       <Filter>Game\Menus</Filter>
     </ClInclude>
     <ClInclude Include="src\Game\Menus\TrainingHud.h">
@@ -3819,6 +3906,12 @@
       <Filter>Core</Filter>
     </ClInclude>
     <ClInclude Include="src\Game\Audio\BgmLibrary.h">
+      <Filter>Game\Audio</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Game\Audio\RivalVoice.h">
+      <Filter>Game\Audio</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Game\Audio\RivalVoiceText.h">
       <Filter>Game\Audio</Filter>
     </ClInclude>
     <ClInclude Include="src\Game\Audio\BgmPicker.h">
@@ -4124,7 +4217,25 @@
     <ClInclude Include="src\Overlay\Hud\HealthReadout.h">
       <Filter>Overlay\Hud</Filter>
     </ClInclude>
+    <ClInclude Include="src\Overlay\Hud\PaletteNameRule.h">
+      <Filter>Overlay\Hud</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Overlay\Hud\DrawLease.h">
+      <Filter>Overlay\Hud</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Overlay\Hud\MatchLabelsHud.h">
+      <Filter>Overlay\Hud</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Overlay\Hud\CharaSwitchHud.h">
+      <Filter>Overlay\Hud</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Overlay\Hud\BossPickHud.h">
+      <Filter>Overlay\Hud</Filter>
+    </ClInclude>
     <ClInclude Include="src\Overlay\Hud\ProrationHud.h">
+      <Filter>Overlay\Hud</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Overlay\Hud\PeerMenuHud.h">
       <Filter>Overlay\Hud</Filter>
     </ClInclude>
     <ClInclude Include="src\Overlay\Panels\RestartPrompt.h">
@@ -4176,6 +4287,21 @@
       <Filter>Game\Lobby</Filter>
     </ClInclude>
     <ClInclude Include="src\Game\Lobby\WatchInProgressItem.h">
+      <Filter>Game\Lobby</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Game\Lobby\CharaSwitch.h">
+      <Filter>Game\Lobby</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Game\Lobby\RoomSeats.h">
+      <Filter>Game\Lobby</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Game\Lobby\RematchFightersRule.h">
+      <Filter>Game\Lobby</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Game\Lobby\RematchFighters.h">
+      <Filter>Game\Lobby</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Game\Lobby\CharaSwitchRule.h">
       <Filter>Game\Lobby</Filter>
     </ClInclude>
     <ClInclude Include="src\Game\Lobby\WatchItemRule.h">
@@ -4652,6 +4778,9 @@
     <ClInclude Include="src\Overlay\Windows\ReplaysWindow.h">
       <Filter>Overlay\Windows</Filter>
     </ClInclude>
+    <ClInclude Include="src\Game\Customize\PlayerTitle.h">
+      <Filter>Game\Customize</Filter>
+    </ClInclude>
     <ClInclude Include="src\Game\Customize\PlayerCard.h">
       <Filter>Game\Customize</Filter>
     </ClInclude>
@@ -4697,9 +4826,6 @@
     <ClInclude Include="src\Game\Engine\SceneWatch.h">
       <Filter>Game\Engine</Filter>
     </ClInclude>
-    <ClInclude Include="src\Game\Menus\CharaSelectProbe.h">
-      <Filter>Game\Menus</Filter>
-    </ClInclude>
     <ClInclude Include="src\Game\Menus\ColourPicker.h">
       <Filter>Game\Menus</Filter>
     </ClInclude>
@@ -4718,6 +4844,12 @@
     <ClInclude Include="src\Game\Menus\ColourPreview.h">
       <Filter>Game\Menus</Filter>
     </ClInclude>
+    <ClInclude Include="src\Screens\PatReader.h">
+      <Filter>Screens</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Game\Menus\CharaSelectProbe.h">
+      <Filter>Game\Menus</Filter>
+    </ClInclude>
     <ClInclude Include="src\Game\Menus\CharaSelectState.h">
       <Filter>Game\Menus</Filter>
     </ClInclude>
@@ -4727,19 +4859,16 @@
     <ClInclude Include="src\Screens\PatFile.h">
       <Filter>Screens</Filter>
     </ClInclude>
-    <ClInclude Include="src\Screens\PatReader.h">
-      <Filter>Screens</Filter>
-    </ClInclude>
     <ClInclude Include="src\Screens\PatTextures.h">
       <Filter>Screens</Filter>
     </ClInclude>
     <ClInclude Include="src\Screens\PatPainter.h">
       <Filter>Screens</Filter>
     </ClInclude>
-    <ClInclude Include="src\Screens\ScreenTheme.h">
+    <ClInclude Include="src\Screens\ScreenDirector.h">
       <Filter>Screens</Filter>
     </ClInclude>
-    <ClInclude Include="src\Screens\ScreenDirector.h">
+    <ClInclude Include="src\Screens\ScreenTheme.h">
       <Filter>Screens</Filter>
     </ClInclude>
     <ClInclude Include="src\Game\Customize\ColorPartTable.h">
@@ -4770,6 +4899,9 @@
       <Filter>Game\Battle</Filter>
     </ClInclude>
     <ClInclude Include="src\Game\Engine\GameState.h">
+      <Filter>Game\Engine</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Game\Engine\ResourceThread.h">
       <Filter>Game\Engine</Filter>
     </ClInclude>
     <ClInclude Include="src\Game\Engine\OnlineState.h">
@@ -4845,6 +4977,24 @@
       <Filter>Network</Filter>
     </ClInclude>
     <ClInclude Include="src\Network\OnlineTrainingPanels.h">
+      <Filter>Network</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Network\OnlineTrainingSavedState.h">
+      <Filter>Network</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Network\OnlineTrainingMenuView.h">
+      <Filter>Network</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Network\OnlineTrainingMenuSync.h">
+      <Filter>Network</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Network\OnlineTrainingMenuPacer.h">
+      <Filter>Network</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Network\OnlineTrainingCommandQueue.h">
+      <Filter>Network</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Network\OnlineTrainingMenuShare.h">
       <Filter>Network</Filter>
     </ClInclude>
     <ClInclude Include="src\Network\OnlineTrainingProtocol.h">
@@ -5417,6 +5567,9 @@
     <ClInclude Include="src\D3D9\Device\DeviceCensus.h">
       <Filter>D3D9\Device</Filter>
     </ClInclude>
+    <ClInclude Include="src\D3D9\Device\ReleasedTargetGuard.h">
+      <Filter>D3D9\Device</Filter>
+    </ClInclude>
     <ClInclude Include="src\D3D9\Device\DeviceCensusTable.h">
       <Filter>D3D9\Device</Filter>
     </ClInclude>
@@ -5777,6 +5930,9 @@
     <ClInclude Include="src\D3D9\Draw\DrawQueue.h">
       <Filter>D3D9\Draw</Filter>
     </ClInclude>
+    <ClInclude Include="src\D3D9\Draw\QueuedSprite.h">
+      <Filter>D3D9\Draw</Filter>
+    </ClInclude>
     <ClInclude Include="src\D3D9\Draw\QueuedQuad.h">
       <Filter>D3D9\Draw</Filter>
     </ClInclude>
@@ -5856,6 +6012,12 @@
       <Filter>Game\Display</Filter>
     </ClInclude>
     <ClInclude Include="src\Game\Battle\KeyboardSeat.h">
+      <Filter>Game\Battle</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Game\Battle\BossRules.h">
+      <Filter>Game\Battle</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Game\Battle\BossStatus.h">
       <Filter>Game\Battle</Filter>
     </ClInclude>
     <ClInclude Include="src\Game\Display\PotatoMode.h">
@@ -6029,10 +6191,16 @@
     <ClInclude Include="src\Overlay\Panels\NetworkPalettePanel.h">
       <Filter>Overlay\Panels</Filter>
     </ClInclude>
+    <ClInclude Include="src\Overlay\Panels\PatchOptions.h">
+      <Filter>Overlay\Panels</Filter>
+    </ClInclude>
     <ClInclude Include="src\Overlay\Panels\TrainingPanel.h">
       <Filter>Overlay\Panels</Filter>
     </ClInclude>
     <ClInclude Include="src\Training\Meter\MeterTrace.h">
+      <Filter>Training\Meter</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Training\Meter\MovementKind.h">
       <Filter>Training\Meter</Filter>
     </ClInclude>
     <ClInclude Include="src\Core\Formats\ImageDecode.h">

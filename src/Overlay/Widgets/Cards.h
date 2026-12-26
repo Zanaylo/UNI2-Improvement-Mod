@@ -3,6 +3,7 @@
 namespace Cards
 {
 	void Problem(const char* text);
+	void Title(const char* title, bool highlighted = false);
 	bool TitleWithToggle(const char* title, bool open);
 
 	class Scope

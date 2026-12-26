@@ -58,6 +58,8 @@ namespace AddonCatalog
 
 	bool ParseGitHubRepo(const std::string& url, std::string& outOwner, std::string& outRepo);
 	bool IsSameGitHubRepo(const std::string& leftUrl, const std::string& rightUrl);
+	bool IsSameGitHubOwner(const std::string& leftUrl, const std::string& rightUrl);
+	bool IsSameVersion(const std::string& left, const std::string& right);
 	std::string NormalizeVersion(const std::string& raw);
 
 	bool IsHttpsUrl(const std::string& url);

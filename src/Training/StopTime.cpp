@@ -64,6 +64,22 @@ bool ReadQueue(QueueView& out)
 	return out.count <= kMaxQueueEntries;
 }
 
+struct Message
+{
+	uint16_t targetId;
+	int32_t frames;
+};
+
+bool ReadMessage(const QueueView& view, int index, Message& out)
+{
+	const uintptr_t message = view.begin + static_cast<uintptr_t>(index) * kMessageSize;
+
+	return TryReadMemory(&out.targetId, reinterpret_cast<const void*>(message + kMessageTargetId),
+		sizeof(out.targetId)) &&
+		TryReadMemory(&out.frames, reinterpret_cast<const void*>(message + kMessageFrames),
+			sizeof(out.frames));
+}
+
 bool CanApply()
 {
 	if (g_setStopTimeAll == nullptr || g_battleObject == nullptr)
@@ -166,27 +182,35 @@ bool StopTime::ReadQueuedFrames(int& outFrames)
 
 	for (int i = 0; i < view.count; ++i)
 	{
-		const uintptr_t message = view.begin + static_cast<uintptr_t>(i) * kMessageSize;
-
-		uint16_t targetId = 0;
-		if (!TryReadMemory(&targetId, reinterpret_cast<const void*>(message + kMessageTargetId),
-			sizeof(targetId)))
-		{
+		Message message = {};
+		if (!ReadMessage(view, i, message))
 			return false;
-		}
 
-		if (targetId != kTargetAllCharacters)
+		if (message.targetId != kTargetAllCharacters)
 			continue;
 
-		int32_t frames = 0;
-		if (!TryReadMemory(&frames, reinterpret_cast<const void*>(message + kMessageFrames),
-			sizeof(frames)))
-		{
-			return false;
-		}
-
-		outFrames = frames;
+		outFrames = message.frames;
 		return true;
+	}
+
+	return false;
+}
+
+bool StopTime::IsGameStopQueued()
+{
+	QueueView view = {};
+	if (!ReadQueue(view))
+		return false;
+
+	for (int i = 0; i < view.count; ++i)
+	{
+		Message message = {};
+		if (!ReadMessage(view, i, message))
+			return false;
+
+		// Only the mod's own pause stops every character by this id.
+		if (message.targetId != kTargetAllCharacters && message.frames > 0)
+			return true;
 	}
 
 	return false;

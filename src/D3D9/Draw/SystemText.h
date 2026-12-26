@@ -13,6 +13,16 @@ namespace SystemText
 		float v;
 	};
 
-	bool Render(IDirect3DDevice9* device, const char* text, int pixelHeight, Image& out);
+	struct Style
+	{
+		const char* face;
+		unsigned codePage;
+	};
+
+	extern const Style kInterface;
+	extern const Style kJapanese;
+
+	bool Render(IDirect3DDevice9* device, const char* text, int pixelHeight, Image& out,
+		const Style& style = kInterface);
 	void Release();
 }

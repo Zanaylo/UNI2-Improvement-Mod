@@ -6,6 +6,7 @@
 
 #include "Overlay/Panels/ConfigPanel.h"
 #include "Overlay/Panels/PalettesPanel.h"
+#include "Overlay/Panels/PatchOptions.h"
 #include "Overlay/Panels/TrainingPanel.h"
 #include "Overlay/Rml/RmlHost.h"
 #include "Game/Replays/ReplayFiles.h"
@@ -40,6 +41,7 @@
 #include "Game/Audio/SoundPacks.h"
 #include "Game/Subtitles/SubtitleWatch.h"
 #include "Core/Text/Language.h"
+#include "Core/Text/TrKey.h"
 
 #include <Windows.h>
 #include <d3d9.h>
@@ -428,6 +430,7 @@ void MainWindow::DrawVisualsTab()
 {
 	DrawPalettesSection();
 	DrawPerformanceSection();
+	DrawUni1LookSection();
 	DrawStagesSection();
 	DrawThemeSection();
 	DrawMiscSection();
@@ -627,6 +630,12 @@ void MainWindow::DrawSoundSection()
 	LauncherTitle("Voices and sound", WindowType_Sound);
 	Description("Swap a character's voice, shared sound effects or MBTL announcers.");
 	UiText::Muted("%s", SoundPacks::StatusText());
+
+	if (ImGui::Checkbox(TrLabel("Gordeau's voice from the Wagner fight"), &g_modVals.gordeauRivalVoice))
+		Settings::SaveInt("Sounds", "GordeauRivalVoice", g_modVals.gordeauRivalVoice ? 1 : 0);
+
+	UiText::Help("Gordeau has a second set of battle lines, normally heard only against Wagner. Turn this on to hear it "
+		"against everyone. Only you hear it. Applies from the next match. Default: off.");
 }
 
 void MainWindow::DrawSubtitlesSection()
@@ -683,12 +692,26 @@ void MainWindow::DrawPatchSection()
 	const GamePatches::Patch* const active = GamePatches::Get(GamePatches::ActiveIndex());
 
 	if (active == nullptr)
-	{
 		UiText::Muted("Playing the installed game.");
-		return;
-	}
+	else
+		UiText::Good("Playing %s.", active->name.c_str());
 
-	UiText::Good("Playing %s.", active->name.c_str());
+	PatchOptions::DrawLegacy();
+}
+
+void MainWindow::DrawUni1LookSection()
+{
+	if (!Features::Shows(FeatureCatalog::Id_GamePatches))
+		return;
+
+	const Cards::Scope card("##uni1Look");
+
+	if (!card)
+		return;
+
+	Cards::Title(TrKey("UNI1 look"));
+	Description("UNI1's effects and HUD while playing UNI2. The UNI1 patches already use them.");
+	PatchOptions::DrawUni1Look();
 }
 
 void MainWindow::DrawThemeSection()

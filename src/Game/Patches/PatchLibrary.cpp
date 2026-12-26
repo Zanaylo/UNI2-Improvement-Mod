@@ -14,6 +14,9 @@
 
 namespace {
 
+constexpr const char* kHudParent = "grpdat";
+constexpr const char* kHudFolder = "grpdat\\cockpit";
+constexpr const char* kCommandListFolder = "grpdat\\command";
 constexpr int kMaxPatches = 32;
 
 constexpr size_t kDataPrefix = 5;
@@ -39,6 +42,7 @@ constexpr const char* kMenuFolders[] = { "_csel", "_coloredit", "_talk" };
 std::vector<std::unique_ptr<PatchLibrary::Patch>> g_patches;
 bool g_loaded = false;
 bool g_automatic = true;
+PatchVisuals::Choice g_visuals;
 bool g_reloads = false;
 char g_status[192] = "not loaded";
 
@@ -163,6 +167,19 @@ bool IsBattleData(const std::string& relative)
 	return true;
 }
 
+bool IsWithin(const std::string& relative, const char* folder)
+{
+	const size_t length = strlen(folder);
+
+	return relative.compare(0, length, folder) == 0 &&
+		(relative.size() == length || relative[length] == '\\');
+}
+
+bool IsPatchFolder(const std::string& relative)
+{
+	return IsBattleData(relative) || IsWithin(relative, kHudFolder) || IsWithin(relative, kCommandListFolder);
+}
+
 class PatchNaming : public FileIndexNaming
 {
 public:
@@ -185,7 +202,7 @@ bool PatchNaming::Folder(const std::string& path, const std::string& relative, s
 		return true;
 	}
 
-	if (!IsBattleData(relative))
+	if (!IsPatchFolder(relative) && relative != kHudParent)
 		return false;
 
 	renamed = relative;
@@ -216,7 +233,7 @@ bool PatchNaming::Folder(const std::string& path, const std::string& relative, s
 
 bool PatchNaming::File(const std::string& folder, const std::string& name, std::string& key)
 {
-	if (!IsBattleData(folder))
+	if (!IsPatchFolder(folder))
 		return false;
 
 	key = FileIndex::Join(folder, FileIndex::Key(name));
@@ -451,7 +468,8 @@ BalanceRules::Ruleset DetectLegacyRuleset(const std::string& source)
 	if (!FileExists(Combine(source, "script\\btl_LegacyCompat_Init.txt")))
 		return BalanceRules::Ruleset::Uni2;
 
-	return BalanceRules::LegacyRuleset(FolderExists(Combine(source, "data\\chr016")),
+	return BalanceRules::LegacyRuleset(FolderExists(Combine(source, "data\\chr015")),
+		FolderExists(Combine(source, "data\\chr016")),
 		FolderExists(Combine(source, "data\\chr018")));
 }
 
@@ -511,6 +529,10 @@ void PatchLibrary::Load()
 
 	g_automatic = ReadFlag("AutoForReplays", true);
 	g_reloads = ReadFlag("RebuildTables", false);
+	g_visuals.oldEffects = ReadFlag("OldEffects", true);
+	g_visuals.oldHud = ReadFlag("OldHud", true);
+	g_visuals.uni1Effects = ReadFlag("Uni1EffectsInUni2", false);
+	g_visuals.uni1Hud = ReadFlag("Uni1HudInUni2", false);
 
 	Summarise();
 }
@@ -804,6 +826,23 @@ void PatchLibrary::SetAutomatic(bool enabled)
 {
 	g_automatic = enabled;
 	WriteFlag("AutoForReplays", enabled);
+}
+
+const PatchVisuals::Choice& PatchLibrary::Visuals()
+{
+	if (!g_loaded)
+		Load();
+
+	return g_visuals;
+}
+
+void PatchLibrary::SetVisuals(const PatchVisuals::Choice& choice)
+{
+	g_visuals = choice;
+	WriteFlag("OldEffects", choice.oldEffects);
+	WriteFlag("OldHud", choice.oldHud);
+	WriteFlag("Uni1EffectsInUni2", choice.uni1Effects);
+	WriteFlag("Uni1HudInUni2", choice.uni1Hud);
 }
 
 bool PatchLibrary::ReloadsTables()

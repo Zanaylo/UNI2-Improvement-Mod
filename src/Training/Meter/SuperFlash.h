@@ -9,8 +9,15 @@ class SuperFlash
 public:
 	static constexpr int kPlayers = 2;
 
+	struct LegacyScripts
+	{
+		bool active;
+		bool stopQueued;
+	};
+
 	void Reset();
-	void Update(const PlayerState::State* states, const bool* valid, int count);
+	void Update(const PlayerState::State* states, const bool* valid, int count,
+		const LegacyScripts& legacy);
 
 	bool IsRunning() const { return m_running; }
 	bool IsFreezing() const { return m_freezing; }
@@ -28,6 +35,8 @@ private:
 	};
 
 	Reading Read(const PlayerState::State* states, const bool* valid, int count) const;
+	Reading ReadLegacy(const PlayerState::State* states, const bool* valid, int count,
+		bool stopQueued) const;
 	bool Advanced(int player, const PlayerState::State& state) const;
 	void Begin(int owner);
 	void Advance(const Reading& reading);

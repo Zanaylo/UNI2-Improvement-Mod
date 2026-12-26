@@ -5,16 +5,24 @@
 #include "Game/Engine/CodeSignatures.h"
 #include "Game/Engine/GameOffsets.h"
 #include "Game/Lobby/RoomSeat.h"
+#include "Game/Menus/MenuCursorColour.h"
+#include "Game/Menus/TrainingMenu.h"
 #include "Game/Menus/TrainingMenuPages.h"
+#include "Game/Stages/OnlineStage.h"
 #include "Hooks/GameHook.h"
 #include "Network/ModChannel.h"
 #include "Network/ModHandshake.h"
 #include "Network/ModPresence.h"
 #include "Network/NetLink.h"
 #include "Network/NetLog.h"
+#include "Network/OnlineTrainingCommandQueue.h"
+#include "Network/OnlineTrainingMenuShare.h"
+#include "Network/OnlineTrainingMenuSync.h"
+#include "Network/OnlineTrainingMenuView.h"
 #include "Network/OnlineTrainingProtocol.h"
 #include "Network/OnlineTrainingReadyRule.h"
 #include "Network/OnlineTrainingRoom.h"
+#include "Network/OnlineTrainingSavedState.h"
 #include "Network/OnlineTrainingTimeline.h"
 #include "Palette/PaletteChoice.h"
 
@@ -71,6 +79,9 @@ constexpr int kMenuItemApplyRangeFirst = 0x4e;
 constexpr int kMenuItemApplyRangeLast = 0x57;
 constexpr int kMenuItemExit = 0x5d;
 constexpr int kMenuItemQuickSelect = 100;
+constexpr int kMenuItemStage = 0x63;
+constexpr int kMenuItemBgm = 0x65;
+constexpr int kRandomChoice = 0;
 constexpr int kMenuItemSaveStateAlt = 0x79;
 
 constexpr uintptr_t kTrainingDummyStance = 0x87a9d0;
@@ -97,6 +108,8 @@ constexpr uintptr_t kTrainingDummyReversalA = 0x87aa50;
 constexpr uintptr_t kTrainingDummyReversalB = 0x87aa54;
 constexpr uintptr_t kTrainingExtraOptionsBase = 0x87aa58;
 constexpr int kTrainingExtraOptionsCount = 20;
+constexpr uintptr_t kTrainingCharaGauge = kTrainingExtraOptionsBase;
+constexpr uintptr_t kTrainingTauntVoice = kTrainingExtraOptionsBase + 8;
 constexpr uintptr_t kTrainingTimingBase = 0x87aaac;
 constexpr int kTrainingTimingCount = 5;
 constexpr uintptr_t kTrainingExtraFlagA = 0x87ad38;
@@ -109,6 +122,38 @@ constexpr uintptr_t kKeyHeldUpOffset = 0x00;
 constexpr uintptr_t kKeyHeldRightOffset = 0x09;
 constexpr uintptr_t kKeyHeldDownOffset = 0x12;
 constexpr uintptr_t kKeyHeldLeftOffset = 0x1b;
+
+struct MenuSetting
+{
+	int item;
+	uint32_t OnlineTrainingProtocol::TrainingConfig::* setting;
+};
+
+constexpr MenuSetting kMenuSettings[] = {
+	{ 0x0b, &OnlineTrainingProtocol::TrainingConfig::lifeRefreshMode },
+	{ 0x0c, &OnlineTrainingProtocol::TrainingConfig::hpP1 },
+	{ 0x0d, &OnlineTrainingProtocol::TrainingConfig::hpP2 },
+	{ 0x0e, &OnlineTrainingProtocol::TrainingConfig::exsMode },
+	{ 0x0f, &OnlineTrainingProtocol::TrainingConfig::grdMode },
+	{ 0x11, &OnlineTrainingProtocol::TrainingConfig::grdBlocks },
+	{ 0x12, &OnlineTrainingProtocol::TrainingConfig::counterHit },
+	{ 0x43, &OnlineTrainingProtocol::TrainingConfig::grdCycle },
+	{ 0x10, &OnlineTrainingProtocol::TrainingConfig::vorpalAuto },
+	{ 0x44, &OnlineTrainingProtocol::TrainingConfig::p1GrdStart },
+	{ 0x45, &OnlineTrainingProtocol::TrainingConfig::p2GrdStart },
+	{ 0x29, &OnlineTrainingProtocol::TrainingConfig::charaGauge },
+	{ 0x2b, &OnlineTrainingProtocol::TrainingConfig::tauntVoice },
+};
+static_assert(sizeof(kMenuSettings) / sizeof(kMenuSettings[0]) ==
+	sizeof(OnlineTrainingProtocol::TrainingConfig) / sizeof(uint32_t), "every setting has a row in the menu");
+
+struct PickedScene
+{
+	bool hasStage;
+	bool hasBgm;
+	int stage;
+	int bgm;
+};
 
 struct StagedConfig
 {
@@ -158,7 +203,7 @@ bool g_pendingQuickSelectCapture = false;
 OnlineTrainingProtocol::Command g_latchedCmd = OnlineTrainingProtocol::Command::None;
 int32_t g_latchedAtFrame = -1;
 std::atomic<bool> g_latchedCmdObserved{ false };
-OnlineTrainingProtocol::Command g_queuedCmd = OnlineTrainingProtocol::Command::None;
+OnlineTrainingCommandQueue g_commands;
 
 uint64_t g_syncedConfigLobby = 0;
 uint16_t g_syncedConfigRevision = 0;
@@ -170,8 +215,9 @@ uint64_t g_lastTrackedLobby = 0;
 
 OnlineTrainingProtocol::TrainingConfig g_activeSimConfig = OnlineTrainingProtocol::CanonicalDefaults();
 OnlineTrainingProtocol::TrainingConfig g_lastAppliedToGame = OnlineTrainingProtocol::CanonicalDefaults();
-OnlineTrainingProtocol::TrainingConfig g_menuDraftConfig = OnlineTrainingProtocol::CanonicalDefaults();
-OnlineTrainingProtocol::TrainingConfig g_menuOpenedConfig = OnlineTrainingProtocol::CanonicalDefaults();
+OnlineTrainingMenuSync g_menuSync;
+OnlineTrainingSavedState g_savedState;
+PickedScene g_pickedScene = {};
 StagedConfig g_stagedConfigs[2][OnlineTrainingProtocol::kConfigSlotCount] = {};
 StagedQuickSelect g_stagedQuickSelect[2] = {};
 
@@ -290,7 +336,11 @@ void ResetLiveSyncState()
 	g_returnToRoomRequested.store(false);
 	g_uiQueuedCmd.store(0);
 	g_latchedCmdObserved.store(false);
-	g_queuedCmd = OnlineTrainingProtocol::Command::None;
+	g_commands.Clear();
+	g_menuSync = {};
+	g_pickedScene = {};
+	OnlineTrainingMenuShare::Reset();
+	MenuCursorColour::Follow(false);
 	g_pendingAckActive = false;
 	g_pendingAckRetries = 0;
 	g_outboundRevision = 0;
@@ -344,6 +394,8 @@ void ExitOnlineTraining()
 	WriteExtraByte(OnlineTrainingProtocol::Command::None, false);
 	RestartTimeline(OnlineTrainingProtocol::CanonicalDefaults());
 	g_history.Clear();
+	g_savedState.Forget();
+	OnlineStage::ReleaseSharedStage();
 	PaletteChoice::DropReloadHold();
 	NetLog::Write("online training: battle ended");
 }
@@ -362,6 +414,8 @@ OnlineTrainingProtocol::TrainingConfig ReadLocalTrainingConfig()
 	raw.vorpalAuto = ReadU32Rva(kTrainingVorpalAuto);
 	raw.p1GrdStart = ReadU32Rva(kTrainingP1GrdStart);
 	raw.p2GrdStart = ReadU32Rva(kTrainingP2GrdStart);
+	raw.charaGauge = ReadU32Rva(kTrainingCharaGauge);
+	raw.tauntVoice = ReadU32Rva(kTrainingTauntVoice);
 	return OnlineTrainingProtocol::SanitizeConfig(raw);
 }
 
@@ -391,6 +445,55 @@ void WriteSimConfigFields(const OnlineTrainingProtocol::TrainingConfig& cfg)
 	WriteU32Rva(kTrainingVorpalAuto, clean.vorpalAuto);
 	WriteU32Rva(kTrainingP1GrdStart, clean.p1GrdStart);
 	WriteU32Rva(kTrainingP2GrdStart, clean.p2GrdStart);
+	WriteU32Rva(kTrainingCharaGauge, clean.charaGauge);
+	WriteU32Rva(kTrainingTauntVoice, clean.tauntVoice);
+}
+
+OnlineTrainingProtocol::TrainingConfig ReadMenuConfig(void* menu, const OnlineTrainingProtocol::TrainingConfig& known)
+{
+	OnlineTrainingProtocol::TrainingConfig cfg = known;
+
+	for (const MenuSetting& row : kMenuSettings)
+	{
+		int value = 0;
+		if (TrainingMenu::ReadChoice(menu, row.item, value))
+			cfg.*row.setting = static_cast<uint32_t>(value);
+	}
+
+	return OnlineTrainingProtocol::SanitizeConfig(cfg);
+}
+
+void WriteMenuConfig(void* menu, const OnlineTrainingProtocol::TrainingConfig& cfg)
+{
+	for (const MenuSetting& row : kMenuSettings)
+		TrainingMenu::WriteChoice(menu, row.item, static_cast<int>(cfg.*row.setting));
+}
+
+bool PickScene(void* menu, int item, int& value)
+{
+	return TrainingMenu::ReadChoice(menu, item, value) &&
+		(value != kRandomChoice || TrainingMenu::PickRandomChoice(menu, item, value));
+}
+
+void ReadHudOverlays(uint32_t (&out)[OnlineTrainingSavedState::kObjects])
+{
+	static_assert(OnlineTrainingSavedState::kObjects == GameOffsets::kHudOverlaySlotCount, "one address per overlay");
+
+	for (int i = 0; i < OnlineTrainingSavedState::kObjects; ++i)
+		out[i] = ReadU32Rva(GameOffsets::kHudOverlaySlots + static_cast<uintptr_t>(i) * sizeof(uint32_t));
+}
+
+void ForgetSavedState()
+{
+	g_savedState.Forget();
+	WriteU32Rva(GameOffsets::kTrainingSaveStateValid, 0);
+	WriteU32Rva(GameOffsets::kTrainingSaveStatePending, 0);
+	WriteU32Rva(GameOffsets::kTrainingSaveStateCommand, 0);
+}
+
+bool HasSyncedState()
+{
+	return g_savedState.Exists() && ReadU32Rva(GameOffsets::kTrainingSaveStateValid) != 0;
 }
 
 void EnforceOnlineTrainingInvariants()
@@ -421,7 +524,11 @@ void EnforceOnlineTrainingInvariants()
 	WriteU32Rva(kTrainingExtraFlagB, 0);
 
 	for (int i = 0; i < kTrainingExtraOptionsCount; ++i)
-		WriteU32Rva(kTrainingExtraOptionsBase + static_cast<uintptr_t>(i) * 4, 0);
+	{
+		const uintptr_t option = kTrainingExtraOptionsBase + static_cast<uintptr_t>(i) * 4;
+		if (option != kTrainingCharaGauge && option != kTrainingTauntVoice)
+			WriteU32Rva(option, 0);
+	}
 
 	for (int i = 0; i < kTrainingTimingCount; ++i)
 		WriteU32Rva(kTrainingTimingBase + static_cast<uintptr_t>(i) * 4, 0);
@@ -439,7 +546,7 @@ void ApplyInitialTrainingConfig(const OnlineTrainingProtocol::TrainingConfig& cf
 
 	g_activeSimConfig = clean;
 	g_lastAppliedToGame = clean;
-	g_menuDraftConfig = clean;
+	g_menuSync.Open(clean);
 }
 
 OnlineTrainingProtocol::ConfigPacket BuildConfigPacket(uint8_t msgType, uint8_t authorSide, uint64_t lobbyId,
@@ -650,6 +757,13 @@ void OnTrainingPacket(const uint8_t* data, int size, uint64_t from)
 	if (lobby == 0)
 		return;
 
+	if (OnlineTrainingMenuView::IsView(data, size))
+	{
+		if (g_inOnlineTraining.load() && from == g_activePeerId)
+			OnlineTrainingMenuShare::Receive(data, size, lobby);
+		return;
+	}
+
 	if (size == static_cast<int>(sizeof(OnlineTrainingProtocol::HistoryRequest)))
 	{
 		OnlineTrainingProtocol::HistoryRequest request = {};
@@ -708,7 +822,7 @@ void OnTrainingPacket(const uint8_t* data, int size, uint64_t from)
 				return;
 
 			g_pendingQuickAckActive = false;
-			g_queuedCmd = OnlineTrainingProtocol::Command::QuickSelect;
+			g_commands.Push(OnlineTrainingProtocol::Command::QuickSelect);
 		}
 		return;
 	}
@@ -756,8 +870,8 @@ void OnTrainingPacket(const uint8_t* data, int size, uint64_t from)
 			return;
 
 		g_pendingAckActive = false;
-		g_queuedCmd = OnlineTrainingProtocol::MakeApplyConfigCommand(
-			pkt.revision & OnlineTrainingProtocol::kConfigSlotMask);
+		g_commands.Push(OnlineTrainingProtocol::MakeApplyConfigCommand(
+			pkt.revision & OnlineTrainingProtocol::kConfigSlotMask));
 	}
 }
 
@@ -957,14 +1071,27 @@ void ExecuteSyncedSaveState()
 	reinterpret_cast<SerializeStateFn>(serializeAddr)(0, reinterpret_cast<void*>(bufAddr), 0);
 	WriteU32Rva(GameOffsets::kTrainingSaveStatePending, 0);
 	WriteU32Rva(GameOffsets::kTrainingSaveStateValid, 1);
+
+	uint32_t overlays[OnlineTrainingSavedState::kObjects] = {};
+	ReadHudOverlays(overlays);
+	g_savedState.Saved(overlays);
 	WriteByteRva(GameOffsets::kTrainingSaveStateActiveFlag, 0);
 	WriteU32Rva(GameOffsets::kTrainingSaveStateCommand, 0);
 }
 
 void ExecuteSyncedLoadState(const OnlineTrainingProtocol::TrainingConfig& activeCfg)
 {
-	if (ReadU32Rva(GameOffsets::kTrainingSaveStateValid) == 0)
+	if (!HasSyncedState())
 		return;
+
+	uint32_t overlays[OnlineTrainingSavedState::kObjects] = {};
+	ReadHudOverlays(overlays);
+	if (!g_savedState.MayLoad(overlays))
+	{
+		NetLog::Write("online training: the saved state belongs to another battle and was dropped");
+		ForgetSavedState();
+		return;
+	}
 
 	const uintptr_t deserializeAddr = CodeSignatures::Address(GameOffsets::kFnDeserializeBattleState);
 	const uintptr_t bufAddr = RvaToAddress(GameOffsets::kTrainingSaveStateBuffer);
@@ -1010,7 +1137,7 @@ void ExecuteSyncedQuickSelect(const OnlineTrainingProtocol::QuickSelectConfig& s
 	g_peerLost.store(false);
 	g_latchedCmd = OnlineTrainingProtocol::Command::None;
 	g_latchedAtFrame = -1;
-	g_queuedCmd = OnlineTrainingProtocol::Command::None;
+	g_commands.Clear();
 	WriteExtraByte(OnlineTrainingProtocol::Command::None, false);
 
 	reinterpret_cast<VoidCdeclFn>(teardownAddr)();
@@ -1022,10 +1149,13 @@ void ExecuteSyncedQuickSelect(const OnlineTrainingProtocol::QuickSelectConfig& s
 		WriteU32Rva(GameOffsets::kPlayerColorP1, static_cast<uint32_t>(sel.p1Color));
 	if (sel.p2Color >= 0)
 		WriteU32Rva(GameOffsets::kPlayerColorP2, static_cast<uint32_t>(sel.p2Color));
-	WriteU32Rva(GameOffsets::kQuickSelectStage, static_cast<uint32_t>(sel.stageId));
+	WriteU32Rva(GameOffsets::kQuickSelectStage, static_cast<uint32_t>(OnlineStage::UseSharedStage(sel.stageId)));
 	WriteU32Rva(GameOffsets::kQuickSelectBgm, static_cast<uint32_t>(sel.bgmId));
 
 	reinterpret_cast<VoidCdeclFn>(applyQuickAddr)();
+
+	// In a room match the battle load (0x448430) takes the music from the match block, not from the quick select.
+	WriteU32Rva(GameOffsets::kBattleBgm, static_cast<uint32_t>(sel.bgmId));
 
 	// Reset Player Match BattleStart handshake so Scene 0x0f rebuilds GGPO/GekkoNet cleanly after loading.
 	WriteU32Rva(GameOffsets::kBattleStartSessionStep, 1);
@@ -1034,14 +1164,13 @@ void ExecuteSyncedQuickSelect(const OnlineTrainingProtocol::QuickSelectConfig& s
 	WriteU32Rva(GameOffsets::kBattleStartSkipVs, 1);
 	WriteU32Rva(GameOffsets::kBattleStartReloadFlag, 0);
 
-	WriteU32Rva(GameOffsets::kTrainingSaveStateValid, 0);
-	WriteU32Rva(GameOffsets::kTrainingSaveStatePending, 0);
-	WriteU32Rva(GameOffsets::kTrainingSaveStateCommand, 0);
+	ForgetSavedState();
 	WriteU32Rva(GameOffsets::kBattleMode, kBattleModeTraining);
 	WriteU32Rva(GameOffsets::kReplayTakeState, 0);
 	EnforceOnlineTrainingInvariants();
 
 	g_activeSimConfig = startConfig;
+	g_menuSync.Open(startConfig);
 	g_startFromFirstPlayer = false;
 	RestartTimeline(startConfig);
 	BeginAuthoredHistory(startConfig);
@@ -1124,15 +1253,31 @@ void LeaveHiddenPage()
 	WriteU32Rva(GameOffsets::kTrainingMenuLastCursor, 0);
 }
 
-void SendMenuEdits(int localSide, const OnlineTrainingProtocol::TrainingConfig& edited)
+OnlineTrainingMenuSync::Step SyncMenu(int localSide, const OnlineTrainingProtocol::TrainingConfig& menu)
 {
-	if (OnlineTrainingProtocol::TrainingConfigEqual(edited, g_menuDraftConfig))
-		return;
+	const bool sending = g_pendingAckActive || g_commands.HasApplyConfig() ||
+		OnlineTrainingProtocol::IsApplyConfigCommand(g_latchedCmd);
+	const OnlineTrainingMenuSync::Step step = g_menuSync.Update(localSide, menu, g_activeSimConfig, GetTickCount(),
+		sending);
 
-	g_menuDraftConfig = OnlineTrainingProtocol::MergeMenuEdits(localSide, g_menuOpenedConfig,
-		OnlineTrainingProtocol::SanitizeConfig(edited), g_activeSimConfig);
-	if (!OnlineTrainingProtocol::TrainingConfigEqual(g_menuDraftConfig, g_activeSimConfig))
-		BeginLiveConfigSync(localSide, g_menuDraftConfig);
+	if (step.send)
+		BeginLiveConfigSync(localSide, step.config);
+
+	return step;
+}
+
+void SendPickedScene(int localSide)
+{
+	OnlineTrainingProtocol::QuickSelectConfig select = ReadQuickSelectConfig();
+
+	if (g_pickedScene.hasStage)
+		select.stageId = g_pickedScene.stage;
+
+	if (g_pickedScene.hasBgm)
+		select.bgmId = g_pickedScene.bgm;
+
+	g_pickedScene = {};
+	BeginQuickSelectSync(localSide, select);
 }
 
 void TickLiveTrainingMenu()
@@ -1150,8 +1295,7 @@ void TickLiveTrainingMenu()
 	const bool hasInstance = ReadU32Rva(GameOffsets::kTrainingMenuInstance) != 0;
 	if (!hasInstance && g_openTrainingMenuRequested.exchange(false))
 	{
-		g_menuDraftConfig = g_activeSimConfig;
-		g_menuOpenedConfig = g_activeSimConfig;
+		g_menuSync.Open(g_activeSimConfig);
 		LeaveHiddenPage();
 		g_menuOpen = true;
 		g_menuJustOpened = true;
@@ -1176,7 +1320,7 @@ void TickLiveTrainingMenu()
 	const uint32_t savedPadSlotP2 = ReadU32Rva(GameOffsets::kInputPadSlotP2);
 	const uint32_t localPadSlot = ReadU32Rva(GameOffsets::kNetplayPadSlot);
 
-	WriteSimConfigFields(g_menuDraftConfig);
+	WriteSimConfigFields(g_menuSync.Menu());
 	WriteU32Rva(GameOffsets::kBattlePauseActive, 1);
 	WriteU32Rva(GameOffsets::kPlayerSideIndex, 0);
 	WriteU32Rva(GameOffsets::kInputPadSlotP1, localPadSlot);
@@ -1190,17 +1334,26 @@ void TickLiveTrainingMenu()
 
 	reinterpret_cast<TrainingMenuTickFn>(tickAddr)();
 
-	const OnlineTrainingProtocol::TrainingConfig updatedDraft = ReadLocalTrainingConfig();
 	const bool menuClosedNow = ReadU32Rva(GameOffsets::kTrainingMenuInstance) == 0;
 	if (hasInstance == menuClosedNow)
 		NetLog::Write("online training: the menu %s", menuClosedNow ? "closed" : "opened");
 	else if (!hasInstance)
 		NetLog::Write("online training: the game did not open the menu");
 
+	if (menuClosedNow)
+		g_menuSync.Close(GetTickCount());
+
+	void* const menu = TrainingMenu::LiveMenu();
+	const OnlineTrainingMenuSync::Step step = SyncMenu(localSide,
+		menuClosedNow ? ReadLocalTrainingConfig() : ReadMenuConfig(menu, g_menuSync.Menu()));
+
+	if (step.refresh)
+		WriteMenuConfig(menu, step.menu);
+
 	if (menuClosedNow && g_pendingQuickSelectCapture)
 	{
 		g_pendingQuickSelectCapture = false;
-		BeginQuickSelectSync(localSide, ReadQuickSelectConfig());
+		SendPickedScene(localSide);
 	}
 
 	WriteSimConfigFields(g_activeSimConfig);
@@ -1218,8 +1371,6 @@ void TickLiveTrainingMenu()
 
 	if (menuClosedNow)
 		g_menuOpen = false;
-
-	SendMenuEdits(localSide, updatedDraft);
 }
 
 void __fastcall HookedPlayerMatchStartBattle(void* self, void* edx)
@@ -1263,9 +1414,7 @@ void __fastcall HookedPlayerMatchStartBattle(void* self, void* edx)
 	g_prevFn1Down = false;
 	g_prevFn2Down = false;
 	g_prevStartDown = false;
-	WriteU32Rva(GameOffsets::kTrainingSaveStateValid, 0);
-	WriteU32Rva(GameOffsets::kTrainingSaveStatePending, 0);
-	WriteU32Rva(GameOffsets::kTrainingSaveStateCommand, 0);
+	ForgetSavedState();
 	WriteExtraByte(OnlineTrainingProtocol::Command::None, false);
 	g_inOnlineTraining.store(true);
 
@@ -1343,26 +1492,30 @@ int __fastcall HookedTrainingMenuClose(void* self, void* /*edx*/, int itemId)
 
 	if (itemId == kMenuItemRestart)
 	{
-		g_queuedCmd = OnlineTrainingProtocol::Command::ResetCenter;
+		g_commands.Push(OnlineTrainingProtocol::Command::ResetCenter);
 		return g_menuCloseHook.Original()(self, kMenuItemResume);
 	}
 
 	if (itemId == kMenuItemSaveState || itemId == kMenuItemSaveStateAlt)
 	{
-		g_queuedCmd = OnlineTrainingProtocol::Command::SaveState;
+		g_commands.Push(OnlineTrainingProtocol::Command::SaveState);
 		return g_menuCloseHook.Original()(self, kMenuItemResume);
 	}
 
 	if (itemId == kMenuItemLoadState)
 	{
-		if (ReadU32Rva(GameOffsets::kTrainingSaveStateValid) != 0)
-			g_queuedCmd = OnlineTrainingProtocol::Command::LoadState;
+		if (HasSyncedState())
+			g_commands.Push(OnlineTrainingProtocol::Command::LoadState);
 		return g_menuCloseHook.Original()(self, kMenuItemResume);
 	}
 
 	if (itemId == kMenuItemQuickSelect)
 	{
+		// The game copies the picked music only when the menu closes with this action, which is swapped for a
+		// plain close here. A random pick is drawn once, so both players load the same one.
 		g_pendingQuickSelectCapture = true;
+		g_pickedScene.hasStage = PickScene(self, kMenuItemStage, g_pickedScene.stage);
+		g_pickedScene.hasBgm = PickScene(self, kMenuItemBgm, g_pickedScene.bgm);
 		return g_menuCloseHook.Original()(self, kMenuItemResume);
 	}
 
@@ -1448,6 +1601,7 @@ void RunCommand(int32_t frame, OnlineTrainingProtocol::Command cmd, int side, On
 		if (!FindAppliedConfig(frame, side, OnlineTrainingProtocol::ApplyConfigSlot(cmd), sent))
 			return;
 
+		const OnlineTrainingProtocol::TrainingConfig previous = now.config;
 		now.config = OnlineTrainingProtocol::AllowedChange(side, sent, now.config);
 		WriteSimConfigFields(now.config);
 		g_lastAppliedToGame = now.config;
@@ -1456,8 +1610,9 @@ void RunCommand(int32_t frame, OnlineTrainingProtocol::Command cmd, int side, On
 		if (ReadIntRva(GameOffsets::kMatchLocalSide) == 0)
 			g_history.Add(g_history.Epoch(), frame, now.config);
 
-		if (!g_pendingAckActive)
-			g_menuDraftConfig = now.config;
+		if (OnlineTrainingProtocol::RestartsRound(previous, now.config))
+			ExecuteSyncedReset(frame, OnlineTrainingProtocol::ResolveResetPosition(
+				OnlineTrainingProtocol::Command::ResetCenter, now.sidesInverted));
 		return;
 	}
 
@@ -1738,7 +1893,6 @@ void OnlineTrainingBattle::OnFrame()
 		if (++g_pendingAckRetries > kMaxLiveSyncRetries)
 		{
 			g_pendingAckActive = false;
-			g_menuDraftConfig = g_activeSimConfig;
 		}
 		else
 		{
@@ -1760,6 +1914,12 @@ void OnlineTrainingBattle::OnFrame()
 		}
 	}
 
+	OnlineTrainingMenuShare::OnFrame(g_activePeerId, lobby);
+	MenuCursorColour::Follow(localSide == 1 && TrainingMenu::LiveMenu() != nullptr);
+
+	if (!g_menuOpen && ReadU32Rva(GameOffsets::kTrainingMenuInstance) == 0 && g_menuSync.IsPending(now))
+		SyncMenu(localSide, g_menuSync.Menu());
+
 	bool startDown = false;
 	bool fn1Down = false;
 	bool fn2Down = false;
@@ -1770,8 +1930,7 @@ void OnlineTrainingBattle::OnFrame()
 	const int32_t curFrame = ReadIntRva(GameOffsets::kNetplayFrame);
 
 	const int uiCmd = g_uiQueuedCmd.exchange(0);
-	if (uiCmd != 0 && g_queuedCmd == OnlineTrainingProtocol::Command::None)
-		g_queuedCmd = static_cast<OnlineTrainingProtocol::Command>(uiCmd);
+	g_commands.Push(static_cast<OnlineTrainingProtocol::Command>(uiCmd));
 
 	if (g_latchedCmd != OnlineTrainingProtocol::Command::None)
 	{
@@ -1796,7 +1955,7 @@ void OnlineTrainingBattle::OnFrame()
 		{
 			const int32_t restartSetting = ReadIntRva(GameOffsets::kTrainingSettingsBlock + GameOffsets::kTrainingBlockRestart);
 			if ((lever == 0 || lever == 5) && restartSetting == OnlineTrainingProtocol::kRestartPosSaveState &&
-				ReadU32Rva(GameOffsets::kTrainingSaveStateValid) != 0)
+				HasSyncedState())
 			{
 				g_latchedCmd = OnlineTrainingProtocol::Command::LoadState;
 			}
@@ -1822,11 +1981,9 @@ void OnlineTrainingBattle::OnFrame()
 			ReadIntRva(GameOffsets::kRollbackResimFlag));
 	}
 
-	if (g_latchedCmd == OnlineTrainingProtocol::Command::None &&
-		g_queuedCmd != OnlineTrainingProtocol::Command::None)
+	if (g_latchedCmd == OnlineTrainingProtocol::Command::None && !g_commands.IsEmpty())
 	{
-		g_latchedCmd = g_queuedCmd;
-		g_queuedCmd = OnlineTrainingProtocol::Command::None;
+		g_latchedCmd = g_commands.Pop();
 		g_latchedAtFrame = curFrame;
 		g_latchedCmdObserved.store(false);
 	}
@@ -1849,9 +2006,16 @@ bool OnlineTrainingBattle::HidesGauges()
 		!OnlineTrainingProtocol::OwnsGauges(ReadIntRva(GameOffsets::kMatchLocalSide));
 }
 
+int OnlineTrainingBattle::PeerSide()
+{
+	const int localSide = g_inOnlineTraining.load() ? ReadIntRva(GameOffsets::kMatchLocalSide) : -1;
+
+	return localSide == 0 || localSide == 1 ? 1 - localSide : -1;
+}
+
 bool OnlineTrainingBattle::HasSaveState()
 {
-	return g_inOnlineTraining.load() && ReadU32Rva(GameOffsets::kTrainingSaveStateValid) != 0;
+	return g_inOnlineTraining.load() && HasSyncedState();
 }
 
 void OnlineTrainingBattle::RequestReset()
@@ -1896,9 +2060,7 @@ void OnlineTrainingBattle::ActivateForSpectator()
 	g_activePeerId = 0;
 	g_latchedCmd = OnlineTrainingProtocol::Command::None;
 	g_latchedAtFrame = -1;
-	WriteU32Rva(GameOffsets::kTrainingSaveStateValid, 0);
-	WriteU32Rva(GameOffsets::kTrainingSaveStatePending, 0);
-	WriteU32Rva(GameOffsets::kTrainingSaveStateCommand, 0);
+	ForgetSavedState();
 	WriteExtraByte(OnlineTrainingProtocol::Command::None, false);
 	g_inOnlineTraining.store(true);
 

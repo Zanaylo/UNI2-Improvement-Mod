@@ -350,6 +350,23 @@ bool AddonCatalog::IsSameGitHubRepo(const std::string& leftUrl, const std::strin
 	return SameNoCase(lo, ro) && SameNoCase(lr, rr);
 }
 
+bool AddonCatalog::IsSameGitHubOwner(const std::string& leftUrl, const std::string& rightUrl)
+{
+	std::string leftOwner;
+	std::string rightOwner;
+	std::string repo;
+
+	return ParseGitHubRepo(leftUrl, leftOwner, repo) && ParseGitHubRepo(rightUrl, rightOwner, repo) &&
+		SameNoCase(leftOwner, rightOwner);
+}
+
+bool AddonCatalog::IsSameVersion(const std::string& left, const std::string& right)
+{
+	const std::string version = NormalizeVersion(left);
+
+	return !version.empty() && SameNoCase(version, NormalizeVersion(right));
+}
+
 std::string AddonCatalog::NormalizeVersion(const std::string& raw)
 {
 	std::string out = Trim(raw);

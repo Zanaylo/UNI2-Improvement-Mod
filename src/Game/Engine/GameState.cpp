@@ -127,6 +127,16 @@ bool GameState::IsSimulating()
 	return CharaTracker::IsBattleActive();
 }
 
+bool GameState::IsInBattleScene()
+{
+	uint32_t scene = 0;
+
+	if (!TryReadDword(reinterpret_cast<const void*>(RvaToAddress(GameOffsets::kSceneId)), scene))
+		return false;
+
+	return scene == GameOffsets::kSceneBattle || scene == static_cast<uint32_t>(GameOffsets::kSceneRoomBattleStart);
+}
+
 bool GameState::IsInMatch()
 {
 	const DWORD now = GetTickCount();

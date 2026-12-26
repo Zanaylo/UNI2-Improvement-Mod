@@ -24,6 +24,7 @@ const SheetFile kFiles[GameArt::Sheet_COUNT] = {
 	{ "System", "system_button00_steam_keycap.dds" },
 	{ "System", "system_button00_steam_type1.dds" },
 	{ "System", "sys_scrollbar00.dds" },
+	{ "grpdat\\CharaColorBar", "colorbar.dds" },
 };
 
 struct Loaded
@@ -101,17 +102,25 @@ BitmapFont& GameArt::Font()
 	return g_font.IsLoaded() ? g_font : GameFont::Face();
 }
 
-void GameArt::Draw(const Sprite& sprite, float x, float y, float width, float height, uint32_t tint)
+bool GameArt::Locate(const Sprite& sprite, Area& out)
 {
 	const Loaded& sheet = g_sheets[sprite.sheet];
 
 	if (sheet.texture == nullptr || sheet.width == 0 || sheet.height == 0)
-		return;
+		return false;
 
-	const float u0 = static_cast<float>(sprite.x) / sheet.width;
-	const float v0 = static_cast<float>(sprite.y) / sheet.height;
-	const float u1 = static_cast<float>(sprite.x + sprite.width) / sheet.width;
-	const float v1 = static_cast<float>(sprite.y + sprite.height) / sheet.height;
+	out.texture = sheet.texture;
+	out.u0 = static_cast<float>(sprite.x) / sheet.width;
+	out.v0 = static_cast<float>(sprite.y) / sheet.height;
+	out.u1 = static_cast<float>(sprite.x + sprite.width) / sheet.width;
+	out.v1 = static_cast<float>(sprite.y + sprite.height) / sheet.height;
+	return true;
+}
 
-	QuadRenderer::TexturedRect(sheet.texture, x, y, width, height, u0, v0, u1, v1, tint);
+void GameArt::Draw(const Sprite& sprite, float x, float y, float width, float height, uint32_t tint)
+{
+	Area area = {};
+
+	if (Locate(sprite, area))
+		QuadRenderer::TexturedRect(area.texture, x, y, width, height, area.u0, area.v0, area.u1, area.v1, tint);
 }

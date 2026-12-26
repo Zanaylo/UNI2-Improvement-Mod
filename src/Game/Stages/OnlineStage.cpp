@@ -20,6 +20,7 @@ int g_received = 0;
 int g_pendingFallback = 0;
 int g_blanchFallback = 0;
 bool g_forced = false;
+bool g_shared = false;
 uint8_t g_option = 0;
 
 GameHook<void(*)()> g_blanchStageHook("BlanchStage");
@@ -236,7 +237,25 @@ void OnlineStage::OnFrame()
 	if (!ReadStage(GameOffsets::kNetworkStagePick, pick))
 		return;
 
-	ShowLocalStage(Online() && Added(pick) ? pick : 0);
+	ShowLocalStage(!g_shared && Online() && Added(pick) ? pick : 0);
+}
+
+// With "separate stages" on, the battle load reads the local pick instead of the stage both players agreed on.
+int OnlineStage::UseSharedStage(int stage)
+{
+	const int playable = stage > 0 && !StageLibrary::IsGameStage(stage) && ExtraStages::RecordAt(stage) == 0
+		? StageLibrary::kStockStage
+		: stage;
+
+	g_shared = true;
+	Release();
+	WriteStage(GameOffsets::kStageLocalPick, playable);
+	return playable;
+}
+
+void OnlineStage::ReleaseSharedStage()
+{
+	g_shared = false;
 }
 
 const char* OnlineStage::StatusText()

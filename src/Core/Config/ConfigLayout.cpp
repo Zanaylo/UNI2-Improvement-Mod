@@ -28,6 +28,7 @@ const Route kRoutes[] = {
 	{ "Training", "Config\\Training.ini" },
 	{ "FrameMeter", "Config\\Training.ini" },
 	{ "HudOpacity", "Config\\Training.ini" },
+	{ "MatchHud", "Config\\Training.ini" },
 	{ "Graphics", "Config\\Graphics.ini" },
 	{ "Video", "Config\\Graphics.ini" },
 	{ "dgVoodoo", "Config\\Graphics.ini" },

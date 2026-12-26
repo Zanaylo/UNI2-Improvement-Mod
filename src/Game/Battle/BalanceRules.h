@@ -7,7 +7,8 @@ namespace BalanceRules
 		Uni2 = 0,
 		Clr,
 		Uniel,
-		St
+		St,
+		Arcade
 	};
 
 	struct Rule
@@ -25,9 +26,10 @@ namespace BalanceRules
 	bool IsActive(int index);
 
 	Ruleset ParseRuleset(const char* text);
-	Ruleset LegacyRuleset(bool hasWagner, bool hasLondrekia);
+	Ruleset LegacyRuleset(bool hasChaos, bool hasWagner, bool hasLondrekia);
 	const char* RulesetName(Ruleset ruleset);
 	const char* RulesetDisplayName(Ruleset ruleset);
+	const char* RulesetShortName(Ruleset ruleset);
 	bool RulesetHasCharacter(Ruleset ruleset, int charaId);
 	int ExpectedRosterCount(Ruleset ruleset, int installedCount);
 

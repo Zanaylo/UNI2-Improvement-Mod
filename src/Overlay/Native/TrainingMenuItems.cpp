@@ -36,6 +36,7 @@ constexpr int kShowChoiceCount = static_cast<int>(sizeof(kShowChoices) / sizeof(
 constexpr int kItemIdHudOpacity = 0x1008;
 constexpr int kItemIdCharacters = 0x1007;
 constexpr int kRowBattleSpeed = 0x4c;
+constexpr int kRowSpecialTraining = 0x2a;
 constexpr int kRowMissionMode = 9;
 constexpr int kRowCharacterSelect = 10;
 constexpr int kRowMainMenu = 0x5d;
@@ -61,6 +62,7 @@ const TrainingMenu::GameRowSpec kOnlineTrainingRows[] = {
 	{ kRowMainMenu, nullptr, nullptr },
 	{ kRowMissionMode, nullptr, nullptr },
 	{ kRowBattleSpeed, nullptr, nullptr },
+	{ kRowSpecialTraining, nullptr, nullptr },
 };
 constexpr int kOnlineTrainingRowCount = static_cast<int>(sizeof(kOnlineTrainingRows) / sizeof(kOnlineTrainingRows[0]));
 

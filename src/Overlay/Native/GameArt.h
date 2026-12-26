@@ -16,6 +16,7 @@ namespace GameArt
 		Sheet_Keycaps,
 		Sheet_PadButtons,
 		Sheet_Scrollbar,
+		Sheet_ColourBar,
 		Sheet_COUNT
 	};
 
@@ -41,6 +42,28 @@ namespace GameArt
 	constexpr Sprite kScrollTrack = { Sheet_Scrollbar, 2, 1, 12, 62 };
 	constexpr Sprite kScrollThumb = { Sheet_Scrollbar, 19, 3, 10, 58 };
 
+	constexpr Sprite kColourDisc = { Sheet_ColourBar, 0, 0, 32, 32 };
+	constexpr Sprite kColourSlices[] = {
+		{ Sheet_ColourBar, 32, 0, 32, 32 },
+		{ Sheet_ColourBar, 64, 0, 32, 32 },
+		{ Sheet_ColourBar, 96, 0, 32, 32 },
+	};
+
+	constexpr int kBarGlyphWidth = 16;
+	constexpr int kBarGlyphHeight = 24;
+	constexpr int kBarGlyphColumns = 16;
+	constexpr int kBarGlyphTop = 32;
+	constexpr char kBarGlyphFirst = ' ';
+	constexpr char kBarGlyphLast = '~';
+
+	constexpr Sprite BarGlyph(char letter)
+	{
+		const int index = letter - kBarGlyphFirst;
+
+		return { Sheet_ColourBar, index % kBarGlyphColumns * kBarGlyphWidth,
+			kBarGlyphTop + index / kBarGlyphColumns * kBarGlyphHeight, kBarGlyphWidth, kBarGlyphHeight };
+	}
+
 	constexpr int kKeycapCell = 32;
 	constexpr int kKeycapTop = 224;
 
@@ -59,6 +82,17 @@ namespace GameArt
 	bool Ensure(IDirect3DDevice9* device);
 
 	BitmapFont& Font();
+
+	struct Area
+	{
+		IDirect3DTexture9* texture;
+		float u0;
+		float v0;
+		float u1;
+		float v1;
+	};
+
+	bool Locate(const Sprite& sprite, Area& out);
 
 	void Draw(const Sprite& sprite, float x, float y, float width, float height, uint32_t tint = 0xFFFFFFFF);
 }

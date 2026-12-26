@@ -33,6 +33,7 @@ uint64_t g_lastPeer = 0;
 int g_warnedTarget = kUndecided;
 char g_warnedFiles[ModHandshake::kDataIdBytes] = "";
 bool g_unsupportedLogged = false;
+bool g_blockedLogged = false;
 
 char g_status[192] = "offline";
 
@@ -220,7 +221,16 @@ void WarnInMatch(const Decision& decision)
 	g_warnedTarget = decision.target;
 
 	sprintf_s(g_status, "this match is on the wrong patch: %s", decision.why);
-	LOG("OnlinePatch: %s", g_status);
+	NetLog::Write("online patch: %s", g_status);
+}
+
+void LogBlocked(const Decision& decision)
+{
+	if (g_blockedLogged)
+		return;
+
+	g_blockedLogged = true;
+	NetLog::Write("online patch: the switch waits for the game to finish loading, %s", decision.why);
 }
 
 void Apply(const Decision& decision)
@@ -241,16 +251,21 @@ void Apply(const Decision& decision)
 		return;
 	}
 
-	if (GameState::IsInMatch())
+	// The fighters load before the match connection opens, so a switch from here on mixes two versions' scripts.
+	if (GameState::IsInMatch() || GameState::IsInBattleScene())
 	{
 		WarnInMatch(decision);
 		return;
 	}
 
 	if (!BattleDataReload::CanRunNow())
+	{
+		LogBlocked(decision);
 		return;
+	}
 
 	g_warnedTarget = kUndecided;
+	g_blockedLogged = false;
 
 	NetLog::Write("online patch: switching data%s, %s", NetLink::InSession() ? " with a match connection open" : "",
 		decision.why);

@@ -5,7 +5,9 @@
 #include "Core/utils.h"
 #include "Game/Patches/BundledPack.h"
 #include "Game/Battle/BalanceRules.h"
+#include "Game/Files/DataArchive.h"
 #include "Game/Patches/GamePatches.h"
+#include "Game/Patches/PatchDelta.h"
 #include "Game/Engine/GameState.h"
 #include "Game/Patches/PatchLibrary.h"
 #include "Web/Job.h"
@@ -345,6 +347,33 @@ bool WriteBlob(const std::string& root, const std::string& relative,
 	return ok;
 }
 
+bool BuildFromInstalled(const std::vector<uint8_t>& delta, std::vector<uint8_t>& out)
+{
+	std::string folder;
+	std::string file;
+	std::vector<uint8_t> installed;
+
+	return PatchDelta::BaseOf(delta, folder, file) &&
+		DataArchive::Read(folder.c_str(), file.c_str(), installed) &&
+		PatchDelta::Apply(delta, installed, out);
+}
+
+bool WriteEntry(const std::string& root, const std::string& path, const std::vector<uint8_t>& data)
+{
+	if (!PatchDelta::IsDelta(path))
+		return WriteBlob(root, path, data);
+
+	std::vector<uint8_t> built;
+
+	if (!BuildFromInstalled(data, built))
+	{
+		LOG("PatchPacks: %s does not fit the installed game, the game's own file is used", path.c_str());
+		return true;
+	}
+
+	return WriteBlob(root, path.substr(0, path.size() - strlen(PatchDelta::kSuffix)), built);
+}
+
 bool ReadLinks(ZipArchive::Source& source, std::map<std::string, std::vector<std::string>>& out)
 {
 	std::vector<uint8_t> table;
@@ -416,7 +445,7 @@ bool Unpack(ZipArchive::Source& source, const std::string& root, Web::Job& job)
 
 		for (const std::string& path : found->second)
 		{
-			if (!WriteBlob(root, path, data))
+			if (!WriteEntry(root, path, data))
 			{
 				job.SetError("the patch folders could not be written. Check that the disk has space");
 				return false;

@@ -10,6 +10,7 @@ namespace GameState
 	bool IsPracticeBattle();
 
 	bool IsInMatch();
+	bool IsInBattleScene();
 
 	bool IsSingleMode();
 

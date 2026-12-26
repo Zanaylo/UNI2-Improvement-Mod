@@ -134,6 +134,11 @@ namespace PlayerState
 
 	int ReadCatchBoxIndex(void* playerData);
 
+	inline bool CanActByFrame(const State& state)
+	{
+		return state.cancelFree && !state.inReaction && state.stunTimer == 0;
+	}
+
 	inline bool IsStrikeInvulnerable(const State& state)
 	{
 		const uint16_t invuln = GetInvuln(state);

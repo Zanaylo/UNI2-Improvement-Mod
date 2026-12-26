@@ -6,10 +6,11 @@
 #include <cstring>
 #include <map>
 #include <string>
+#include <tuple>
 
 namespace {
 
-constexpr const char* kFace = "Arial";
+constexpr unsigned kShiftJis = 932;
 constexpr int kWeight = FW_BOLD;
 constexpr int kMargin = 2;
 constexpr size_t kMostCached = 32;
@@ -20,10 +21,11 @@ struct Key
 {
 	std::string text;
 	int pixelHeight;
+	const char* face;
 
 	bool operator<(const Key& other) const
 	{
-		return pixelHeight != other.pixelHeight ? pixelHeight < other.pixelHeight : text < other.text;
+		return std::tie(pixelHeight, face, text) < std::tie(other.pixelHeight, other.face, other.text);
 	}
 };
 
@@ -74,12 +76,12 @@ public:
 
 	bool IsReady() const { return m_bits != nullptr; }
 
-	void Write(const char* text)
+	void Write(const std::wstring& text)
 	{
 		memset(m_bits, 0, static_cast<size_t>(m_width) * m_height * sizeof(uint32_t));
 		SetBkMode(m_dc, TRANSPARENT);
 		SetTextColor(m_dc, RGB(255, 255, 255));
-		TextOutA(m_dc, kMargin, 0, text, static_cast<int>(strlen(text)));
+		TextOutW(m_dc, kMargin, 0, text.c_str(), static_cast<int>(text.size()));
 		GdiFlush();
 	}
 
@@ -98,11 +100,24 @@ private:
 	uint32_t* m_bits = nullptr;
 };
 
-bool Measure(const char* text, HFONT font, SIZE& out)
+std::wstring Widen(const char* text, unsigned codePage)
+{
+	const int length = MultiByteToWideChar(codePage, 0, text, -1, nullptr, 0);
+
+	if (length <= 1)
+		return std::wstring();
+
+	std::wstring wide(static_cast<size_t>(length), L'\0');
+	MultiByteToWideChar(codePage, 0, text, -1, &wide[0], length);
+	wide.pop_back();
+	return wide;
+}
+
+bool Measure(const std::wstring& text, HFONT font, SIZE& out)
 {
 	const HDC dc = CreateCompatibleDC(nullptr);
 	const HGDIOBJ previous = SelectObject(dc, font);
-	const BOOL measured = GetTextExtentPoint32A(dc, text, static_cast<int>(strlen(text)), &out);
+	const BOOL measured = GetTextExtentPoint32W(dc, text.c_str(), static_cast<int>(text.size()), &out);
 
 	SelectObject(dc, previous);
 	DeleteDC(dc);
@@ -137,10 +152,12 @@ IDirect3DTexture9* Upload(IDirect3DDevice9* device, const Canvas& canvas, int wi
 	return texture;
 }
 
-bool Draw(IDirect3DDevice9* device, const char* text, int pixelHeight, SystemText::Image& out)
+bool Draw(IDirect3DDevice9* device, const char* bytes, int pixelHeight, const SystemText::Style& style,
+	SystemText::Image& out)
 {
-	const HFONT font = CreateFontA(-pixelHeight, 0, 0, 0, kWeight, FALSE, FALSE, FALSE, ANSI_CHARSET,
-		OUT_TT_PRECIS, CLIP_DEFAULT_PRECIS, ANTIALIASED_QUALITY, DEFAULT_PITCH | FF_SWISS, kFace);
+	const std::wstring text = Widen(bytes, style.codePage);
+	const HFONT font = CreateFontA(-pixelHeight, 0, 0, 0, kWeight, FALSE, FALSE, FALSE, DEFAULT_CHARSET,
+		OUT_TT_PRECIS, CLIP_DEFAULT_PRECIS, ANTIALIASED_QUALITY, DEFAULT_PITCH | FF_SWISS, style.face);
 
 	if (font == nullptr)
 		return false;
@@ -172,7 +189,10 @@ bool Draw(IDirect3DDevice9* device, const char* text, int pixelHeight, SystemTex
 
 }
 
-bool SystemText::Render(IDirect3DDevice9* device, const char* text, int pixelHeight, Image& out)
+const SystemText::Style SystemText::kInterface = { "Arial", CP_ACP };
+const SystemText::Style SystemText::kJapanese = { "MS Gothic", kShiftJis };
+
+bool SystemText::Render(IDirect3DDevice9* device, const char* text, int pixelHeight, Image& out, const Style& style)
 {
 	if (device == nullptr || text == nullptr || text[0] == '\0' || pixelHeight <= 0)
 		return false;
@@ -183,7 +203,7 @@ bool SystemText::Render(IDirect3DDevice9* device, const char* text, int pixelHei
 		g_device = device;
 	}
 
-	const Key key = { text, pixelHeight };
+	const Key key = { text, pixelHeight, style.face };
 	const std::map<Key, Image>::const_iterator found = g_cache.find(key);
 
 	if (found != g_cache.end())
@@ -197,7 +217,7 @@ bool SystemText::Render(IDirect3DDevice9* device, const char* text, int pixelHei
 
 	Image image = {};
 
-	if (!Draw(device, text, pixelHeight, image))
+	if (!Draw(device, text, pixelHeight, style, image))
 		return false;
 
 	g_cache[key] = image;

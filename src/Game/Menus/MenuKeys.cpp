@@ -16,3 +16,22 @@ int MenuKeys::KeyboardKey(int function)
 
 	return TryReadMemory(&key, source, sizeof(key)) ? key : kUnbound;
 }
+
+bool MenuKeys::IsBattleKey(int key)
+{
+	uint8_t keys[GameOffsets::kKeyboardBattleStride] = {};
+
+	if (key == kUnbound ||
+		!TryReadMemory(keys, reinterpret_cast<const void*>(RvaToAddress(GameOffsets::kKeyboardBattleKeys)), sizeof(keys)))
+	{
+		return false;
+	}
+
+	for (const uint8_t battleKey : keys)
+	{
+		if (battleKey == key)
+			return true;
+	}
+
+	return false;
+}

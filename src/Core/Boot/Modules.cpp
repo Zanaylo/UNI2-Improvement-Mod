@@ -30,6 +30,7 @@
 #include "D3D9/Batch2D/BatchReplay.h"
 #include "D3D9/Present12/FramePrediction.h"
 #include "D3D9/Device/D3D9On12.h"
+#include "D3D9/Device/ReleasedTargetGuard.h"
 #include "D3D9/FrameList/FrameListProbe.h"
 #include "D3D9/FrameList/FrameListView.h"
 #include "Game/Audio/AnnouncerImport.h"
@@ -43,6 +44,7 @@
 #include "Game/Audio/VoiceImport.h"
 #include "Game/Audio/WinVoiceWatch.h"
 #include "Game/Battle/BalanceRules.h"
+#include "Game/Battle/BossStatus.h"
 #include "Game/Battle/CharaTint.h"
 #include "Game/Battle/GameRestart.h"
 #include "Game/Battle/KeyboardSeat.h"
@@ -68,6 +70,8 @@
 #include "Game/Lobby/RoomNameCensor.h"
 #include "Game/Lobby/RoomHeaderGuard.h"
 #include "Game/Characters/CharacterLock.h"
+#include "Game/Lobby/CharaSwitch.h"
+#include "Game/Lobby/RematchFighters.h"
 #include "Game/Lobby/RoomMemberRecord.h"
 #include "Game/Menus/BattleCockpit.h"
 #include "Game/Menus/CharaSelectProbe.h"
@@ -120,7 +124,12 @@
 #include "Overlay/Hud/ChargeMeterHud.h"
 #include "Overlay/Hud/FrameMeterHud.h"
 #include "Overlay/Hud/GrdPopupHud.h"
+#include "Overlay/Hud/BossPickHud.h"
 #include "Overlay/Hud/HealthReadout.h"
+#include "Overlay/Hud/CharaSwitchHud.h"
+#include "Overlay/Hud/MatchLabelsHud.h"
+#include "Game/Menus/BossPick.h"
+#include "Overlay/Hud/PeerMenuHud.h"
 #include "Overlay/Hud/ProrationHud.h"
 #include "Overlay/Hud/ReloadMeterHud.h"
 #include "Overlay/Native/DisplaySettingsItems.h"
@@ -241,6 +250,7 @@ const NamedStep kGameHooks[] = {
 	{ "game hooks: replay files", [] { ReplayFiles::Initialize(); }, FeatureCatalog::Id_Replays },
 	{ "game hooks: replay rescue", [] { ReplayRescue::Initialize(); }, FeatureCatalog::Id_Replays },
 	{ "game hooks: balance rules", [] { BalanceRules::Install(); } },
+	{ "game hooks: boss status", [] { BossStatus::Install(); BossPick::Install(); }, FeatureCatalog::Id_GamePatches },
 	{ "game hooks: screen shake", [] { ScreenShake::Install(); } },
 	{ "game hooks: training menu", [] { if (!Features::IsStreamerModeFrozen()) TrainingMenuItems::Install(); } },
 	{ "game hooks: training save states", [] { if (!Features::IsStreamerModeFrozen() && TrainingSaveStates::Install()) SaveStateMenuItems::Install(); }, FeatureCatalog::Id_Training },
@@ -248,6 +258,7 @@ const NamedStep kGameHooks[] = {
 	{ "game hooks: option menu", [] { if (!Features::IsStreamerModeFrozen()) DisplaySettingsItems::Install(); }, FeatureCatalog::Id_Graphics },
 	{ "game hooks: hud opacity", [] { if (!Features::IsStreamerModeFrozen() && HudOpacity::Install()) HudOpacityItems::Install(); } },
 	{ "game hooks: input history", [] { if (!Features::IsStreamerModeFrozen()) InputHistoryView::Install(); } },
+	{ "game hooks: match labels", [] { if (!Features::IsStreamerModeFrozen()) MatchLabelsHud::Install(); } },
 	{ "game hooks: training hud", [] { if (!Features::IsStreamerModeFrozen()) ProrationHud::Install(); }, FeatureCatalog::Id_Training },
 	{ "game hooks: name censor", [] { NameCensor::Install(); }, FeatureCatalog::Id_Privacy },
 	{ "game hooks: replay names", [] { PersonaNameHook::Install(); }, FeatureCatalog::Id_Replays },
@@ -256,6 +267,8 @@ const NamedStep kGameHooks[] = {
 	{ "game hooks: announcer keep", [] { AnnouncerKeep::Install(); }, FeatureCatalog::Id_CharacterArt },
 	{ "game hooks: room header guard", [] { RoomHeaderGuard::Install(); } },
 	{ "game hooks: room member record", [] { RoomMemberRecord::Install(); } },
+	{ "game hooks: rematch fighters", [] { RematchFighters::Install(); }, FeatureCatalog::Id_GamePatches },
+	{ "game hooks: character switch", [] { CharaSwitch::Install(); }, FeatureCatalog::Id_GamePatches },
 	{ "game hooks: online stage", [] { OnlineStage::Install(); } },
 	{ "game hooks: colour picker", [] { ColourPicker::Install(); }, FeatureCatalog::Id_Palettes },
 	{ "game hooks: colour window", [] { ColourWindow::Install(); }, FeatureCatalog::Id_Palettes },
@@ -265,6 +278,7 @@ const NamedStep kGameHooks[] = {
 	{ "game hooks: stage objects", [] { StageObjects::Initialize(); }, FeatureCatalog::Id_Stages },
 	{ "game hooks: stage sampler", [] { StageSampler::Initialize(); }, FeatureCatalog::Id_Stages },
 	{ "game hooks: announcer scroll", [] { AnnouncerScroll::Initialize(); }, FeatureCatalog::Id_CharacterArt },
+	{ "game hooks: released target guard", [] { ReleasedTargetGuard::Install(); } },
 	{ "game hooks: texture load", [] { TextureLoad::Install(); } },
 	{ "game hooks: stage cards", [] { StageCards::Initialize(); }, FeatureCatalog::Id_Stages },
 	{ "game hooks: bgm control", [] { BgmControl::Initialize(); }, FeatureCatalog::Id_Music },
@@ -365,6 +379,10 @@ const Task kHud[] = {
 	[](IDirect3DDevice9* device) { if (Loaded(FeatureCatalog::Id_Training)) { HudOpacity::Scope scope(HudLayers::Element_Mod); ChargeMeterHud::Render(device); } },
 	[](IDirect3DDevice9* device) { if (Loaded(FeatureCatalog::Id_Training)) { HudOpacity::Scope scope(HudLayers::Element_Mod); ReloadMeterHud::Render(device); } },
 	[](IDirect3DDevice9* device) { HudOpacity::Scope scope(HudLayers::Element_Menus); TrainingMenuItems::Render(device); },
+	[](IDirect3DDevice9* device) { HudOpacity::Scope scope(HudLayers::Element_Menus); PeerMenuHud::Render(device); },
+	[](IDirect3DDevice9* device) { if (Loaded(FeatureCatalog::Id_GamePatches)) { HudOpacity::Scope scope(HudLayers::Element_Menus); BossPickHud::Render(device); } },
+	[](IDirect3DDevice9* device) { if (Loaded(FeatureCatalog::Id_GamePatches)) { HudOpacity::Scope scope(HudLayers::Element_Menus); CharaSwitchHud::Render(device); } },
+	[](IDirect3DDevice9* device) { HudOpacity::Scope scope(HudLayers::Element_Battle); MatchLabelsHud::Render(device); },
 	[](IDirect3DDevice9* device) { OptionTitle::Render(device); },
 	[](IDirect3DDevice9* device) { FrameListView::Render(device); },
 };

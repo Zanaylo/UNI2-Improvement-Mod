@@ -82,6 +82,7 @@ void Decode(RawInput& raw, MenuInput::State& out)
 	out.openMenu = Triggered(raw, GameOffsets::kMenuButtonOpenMenu);
 	out.nextPage = Triggered(raw, GameOffsets::kMenuButtonNextPage);
 	out.previousPage = Triggered(raw, GameOffsets::kMenuButtonPreviousPage);
+	out.shortcut = Triggered(raw, GameOffsets::kMenuButtonShortcut);
 }
 
 }

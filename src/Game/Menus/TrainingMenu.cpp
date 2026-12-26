@@ -112,6 +112,7 @@ bool g_installed = false;
 std::atomic<TrainingMenu::IModal*> g_modal{ nullptr };
 std::atomic<DWORD> g_lastUpdate{ 0 };
 void* g_menu = nullptr;
+void* g_lastUpdated = nullptr;
 ExtraPages g_extra = {};
 std::atomic<void*> g_owner{ nullptr };
 std::atomic<bool> g_reloadRequested{ false };
@@ -209,6 +210,135 @@ MenuItem* FindList(void* menu, int id)
 		return nullptr;
 
 	return item;
+}
+
+bool HasChoices(const MenuItem& item)
+{
+	return item.type >= GameOffsets::kMenuItemTypeAction && item.type < GameOffsets::kMenuItemTypeGauge;
+}
+
+const MenuItem* CurrentChoice(const MenuItem& item)
+{
+	return HasChoices(item) && item.current >= 0 && item.current < ChoiceCount(item)
+		? item.choicesBegin[item.current]
+		: nullptr;
+}
+
+const char* TextOrEmpty(const char* text)
+{
+	return text != nullptr ? text : "";
+}
+
+bool ReadItem(void* menu, int id, int& value)
+{
+	const MenuItem* const item = FindItem(menu, id);
+
+	if (item == nullptr)
+		return false;
+
+	if (item->type == GameOffsets::kMenuItemTypeGauge)
+	{
+		value = item->current;
+		return true;
+	}
+
+	const MenuItem* const choice = CurrentChoice(*item);
+
+	if (choice == nullptr)
+		return false;
+
+	value = choice->id;
+	return true;
+}
+
+bool WriteItem(void* menu, int id, int value)
+{
+	MenuItem* const item = FindItem(menu, id);
+
+	if (item == nullptr)
+		return false;
+
+	if (item->type == GameOffsets::kMenuItemTypeGauge)
+	{
+		item->current = value;
+		return true;
+	}
+
+	for (int i = 0; HasChoices(*item) && i < ChoiceCount(*item); ++i)
+	{
+		if (item->choicesBegin[i]->id != value)
+			continue;
+
+		item->current = i;
+		return true;
+	}
+
+	return false;
+}
+
+// Zero is "random" and negative ids are the automatic choices of the lists.
+bool RandomItem(void* menu, int id, int& value)
+{
+	const MenuItem* const item = FindItem(menu, id);
+	const int count = item != nullptr && HasChoices(*item) ? ChoiceCount(*item) : 0;
+	const int start = count > 0 ? static_cast<int>(GetTickCount() % static_cast<DWORD>(count)) : 0;
+
+	for (int i = 0; i < count; ++i)
+	{
+		const MenuItem* const choice = item->choicesBegin[(start + i) % count];
+
+		if (choice->id <= 0)
+			continue;
+
+		value = choice->id;
+		return true;
+	}
+
+	return false;
+}
+
+TrainingMenu::ShownRow DescribeRow(const MenuItem& item)
+{
+	const MenuItem* const choice = CurrentChoice(item);
+
+	return { item.id, TextOrEmpty(item.word), choice != nullptr ? TextOrEmpty(choice->word) : nullptr,
+		item.type == GameOffsets::kMenuItemTypeGauge ? item.current : TrainingMenu::kNoValue };
+}
+
+bool DescribePage(void* menu, TrainingMenu::ShownPage& out)
+{
+	const int page = Field<int>(menu, GameOffsets::kTrainingMenuPage);
+
+	if (page < 0 || page >= GameOffsets::kTrainingMenuPageCount)
+		return false;
+
+	const GameVector& items = Pages(menu)[page];
+	const GameVector& rows = SelectableRows(menu)[page];
+	const int title = reinterpret_cast<const int*>(Titles(menu).begin)[page];
+	const int cursor = Field<int>(menu, GameOffsets::kTrainingMenuCursor);
+	const int scroll = Field<int>(menu, GameOffsets::kTrainingMenuScroll);
+	const int first = scroll > 0 && scroll < rows.Count() ? scroll : 0;
+
+	out.title = title >= 0 && title < items.Count()
+		? TextOrEmpty(static_cast<const MenuItem*>(items.begin[title])->word)
+		: "";
+	out.rowCount = 0;
+	out.cursor = TrainingMenu::kNoValue;
+
+	for (int i = first; i < rows.Count() && out.rowCount < TrainingMenu::kShownRows; ++i)
+	{
+		const int index = *reinterpret_cast<const int*>(rows.begin + i);
+
+		if (index < 0 || index >= items.Count() || items.begin[index] == nullptr)
+			continue;
+
+		if (i == cursor)
+			out.cursor = out.rowCount;
+
+		out.rows[out.rowCount++] = DescribeRow(*static_cast<const MenuItem*>(items.begin[index]));
+	}
+
+	return true;
 }
 
 MenuItem Blank()
@@ -723,6 +853,7 @@ void ReportBuild(int added)
 int __fastcall HookedBuild(void* menu, void* unused)
 {
 	g_owner.store(nullptr);
+	g_lastUpdated = nullptr;
 
 	const int built = g_buildHook.Original()(menu, unused);
 
@@ -810,6 +941,7 @@ void __fastcall HookedUpdate(void* menu, void* unused)
 		CloseModal(menu);
 
 	g_menu = menu;
+	g_lastUpdated = menu;
 	ReloadOpenMenuIfRequested(menu);
 
 	if (!HoldForModal(menu) && !ConfirmedModRow(menu) && !ConfirmedGameRow(menu))
@@ -996,6 +1128,74 @@ bool TrainingMenu::Install(IClient* client)
 	sprintf_s(g_status, "waiting for the game to build its training menu");
 	LOG("TrainingMenu: hooked, %s", g_status);
 	return true;
+}
+
+void* TrainingMenu::LiveMenu()
+{
+	void* live = nullptr;
+
+	if (g_lastUpdated == nullptr ||
+		!TryReadMemory(&live, reinterpret_cast<const void*>(RvaToAddress(GameOffsets::kTrainingMenuInstance)),
+			sizeof(live)))
+		return nullptr;
+
+	return live == g_lastUpdated && Intact(live) ? live : nullptr;
+}
+
+bool TrainingMenu::ReadChoice(void* menu, int id, int& value)
+{
+	__try
+	{
+		return menu != nullptr && ReadItem(menu, id, value);
+	}
+	__except (EXCEPTION_EXECUTE_HANDLER)
+	{
+		return false;
+	}
+}
+
+bool TrainingMenu::WriteChoice(void* menu, int id, int value)
+{
+	__try
+	{
+		return menu != nullptr && WriteItem(menu, id, value);
+	}
+	__except (EXCEPTION_EXECUTE_HANDLER)
+	{
+		return false;
+	}
+}
+
+bool TrainingMenu::PickRandomChoice(void* menu, int id, int& value)
+{
+	__try
+	{
+		return menu != nullptr && RandomItem(menu, id, value);
+	}
+	__except (EXCEPTION_EXECUTE_HANDLER)
+	{
+		return false;
+	}
+}
+
+bool TrainingMenu::ReadShownPage(void* menu, ShownPage& out)
+{
+	__try
+	{
+		return menu != nullptr && DescribePage(menu, out);
+	}
+	__except (EXCEPTION_EXECUTE_HANDLER)
+	{
+		return false;
+	}
+}
+
+bool TrainingMenu::ShowsNativeRows(void* menu)
+{
+	uint32_t shown = 0;
+
+	return menu != nullptr && g_modal.load() == nullptr && g_extra.activeExtra < 0 &&
+		TryReadDword(static_cast<const uint8_t*>(menu) + GameOffsets::kTrainingMenuWindowShown, shown) && shown != 0;
 }
 
 void TrainingMenu::OpenModal(IModal* modal)

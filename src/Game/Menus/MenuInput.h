@@ -16,6 +16,7 @@ namespace MenuInput
 		bool openMenu;
 		bool nextPage;
 		bool previousPage;
+		bool shortcut;
 	};
 
 	bool Read(int player, State& out);

@@ -1,6 +1,7 @@
 #include "Game/Engine/PlayerState.h"
 
 #include "Core/utils.h"
+#include "Game/Battle/BalanceRules.h"
 #include "Game/Engine/GameOffsets.h"
 #include "Game/Engine/HitboxData.h"
 #include "Game/Engine/MemoryMap.h"
@@ -353,6 +354,10 @@ bool PlayerState::Read(void* playerData, State& out)
 	uint32_t reaction = 0;
 	out.inReaction = ReadAt(playerData, GameOffsets::kPlayerDataInReaction, reaction) &&
 		reaction != 0;
+
+	// The arcade's neutral never calls SetMoveableFlag, so the flag reads 0 on a character standing free.
+	if (BalanceRules::ActiveRuleset() == BalanceRules::Ruleset::Arcade)
+		out.actionable = CanActByFrame(out);
 
 	if (!ReadAt(playerData, GameOffsets::kPlayerDataTechWindow, out.techWindow))
 		out.techWindow = 0;

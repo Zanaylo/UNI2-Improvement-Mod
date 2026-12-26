@@ -9,15 +9,20 @@ struct Legacy
 	BalanceRules::Ruleset ruleset;
 	const char* name;
 	const char* displayName;
+	const char* shortName;
 	int rosterCount;
 };
 
 constexpr Legacy kLegacy[] = {
-	{ BalanceRules::Ruleset::Clr, "clr", "UNI1 [cl-r]", 21 },
-	{ BalanceRules::Ruleset::St, "st", "UNI1 [st]", 20 },
-	{ BalanceRules::Ruleset::Uniel, "uniel", "UNIEL", 16 },
+	{ BalanceRules::Ruleset::Clr, "clr", "UNI1 [cl-r]", "UNICLR", 21 },
+	{ BalanceRules::Ruleset::St, "st", "UNI1 [st]", "UNIST", 20 },
+	{ BalanceRules::Ruleset::Uniel, "uniel", "UNIEL", "UNIEL", 16 },
+	{ BalanceRules::Ruleset::Arcade, "arcade", "UNIB (Arcade)", "UNIB", 15 },
 };
 
+constexpr int kLastArcade = 11;
+constexpr int kNanase = 12;
+constexpr int kAkatsuki = 14;
 constexpr int kLastUniel = 15;
 constexpr int kEnkidu = 17;
 constexpr int kLondrekia = 18;
@@ -51,12 +56,15 @@ BalanceRules::Ruleset BalanceRules::ParseRuleset(const char* text)
 	return Ruleset::Uni2;
 }
 
-BalanceRules::Ruleset BalanceRules::LegacyRuleset(bool hasWagner, bool hasLondrekia)
+BalanceRules::Ruleset BalanceRules::LegacyRuleset(bool hasChaos, bool hasWagner, bool hasLondrekia)
 {
 	if (hasLondrekia)
 		return Ruleset::Clr;
 
-	return hasWagner ? Ruleset::St : Ruleset::Uniel;
+	if (hasWagner)
+		return Ruleset::St;
+
+	return hasChaos ? Ruleset::Uniel : Ruleset::Arcade;
 }
 
 const char* BalanceRules::RulesetName(Ruleset ruleset)
@@ -71,6 +79,12 @@ const char* BalanceRules::RulesetDisplayName(Ruleset ruleset)
 	return legacy != nullptr ? legacy->displayName : "UNI2";
 }
 
+const char* BalanceRules::RulesetShortName(Ruleset ruleset)
+{
+	const Legacy* const legacy = Find(ruleset);
+	return legacy != nullptr ? legacy->shortName : "UNI2";
+}
+
 bool BalanceRules::RulesetHasCharacter(Ruleset ruleset, int charaId)
 {
 	if (charaId < 0)
@@ -78,6 +92,8 @@ bool BalanceRules::RulesetHasCharacter(Ruleset ruleset, int charaId)
 
 	switch (ruleset)
 	{
+	case Ruleset::Arcade:
+		return charaId <= kLastArcade || charaId == kNanase || charaId == kAkatsuki || charaId == kMika;
 	case Ruleset::Uniel:
 		return charaId <= kLastUniel;
 	case Ruleset::St:

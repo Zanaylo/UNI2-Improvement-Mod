@@ -13,6 +13,7 @@
 #include "Game/Files/ModPacks.h"
 #include "Game/Audio/BgmOverride.h"
 #include "Game/Audio/BgmPicker.h"
+#include "Game/Audio/RivalVoice.h"
 #include "Game/Characters/CharaRoster.h"
 #include "Game/Characters/LockedCards.h"
 #include "Game/Audio/SoundPacks.h"
@@ -299,8 +300,11 @@ bool Lookup(const char* path, std::string& out)
 	return true;
 }
 
-bool Redirect(const char* path, std::string& out)
+bool Answer(const char* path, std::string& out)
 {
+	if (GamePatches::FindUni1Look(path, out))
+		return true;
+
 	const GamePatches::Answer answer = GamePatches::Resolve(path, out);
 
 	if (answer == GamePatches::Answer_Found)
@@ -313,6 +317,20 @@ bool Redirect(const char* path, std::string& out)
 	}
 
 	return Lookup(path, out);
+}
+
+bool Redirect(const char* path, std::string& out)
+{
+	std::string answer;
+	const bool found = Answer(path, answer);
+
+	if (RivalVoice::Find(path, answer, out))
+		return true;
+
+	if (found)
+		out = answer;
+
+	return found;
 }
 
 HANDLE WINAPI HookedCreateFileA(LPCSTR fileName, DWORD access, DWORD share,

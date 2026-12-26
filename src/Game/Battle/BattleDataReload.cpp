@@ -4,6 +4,7 @@
 #include "Core/utils.h"
 #include "Game/Engine/GameOffsets.h"
 #include "Game/Engine/GameState.h"
+#include "Game/Engine/ResourceThread.h"
 
 #include <Windows.h>
 
@@ -15,7 +16,7 @@ namespace {
 
 using LoaderFn = int(__cdecl*)();
 
-constexpr size_t kPrologueBytes = 10;
+constexpr size_t kPrologueBytes = 29;
 constexpr uintptr_t kPreferredBase = 0x400000;
 
 struct Loader
@@ -35,6 +36,11 @@ constexpr Loader kLoaders[] = {
 		{ 0x55, 0x8b, 0xec, 0x6a, 0xff, 0x68, 0xee, 0xaa, 0x90, 0x00 }, 10, 6, false },
 	{ GameOffsets::kFnLoadBattleInfo, "BattleInfo",
 		{ 0x55, 0x8b, 0xec, 0x6a, 0xff, 0x68, 0xb8, 0xae, 0x90, 0x00 }, 10, 6, false },
+	{ GameOffsets::kFnLoadCommandLists, "the command lists",
+		{ 0x53, 0x8b, 0xdc, 0x83, 0xec, 0x08, 0x83, 0xe4, 0xf8, 0x83, 0xc4, 0x04, 0x55, 0x8b, 0x6b, 0x04, 0x89, 0x6c,
+			0x24, 0x04, 0x8b, 0xec, 0x6a, 0xff, 0x68, 0x72, 0x12, 0x92, 0x00 }, 29, 25, false },
+	{ GameOffsets::kFnNameCommandLists, "the names of the command lists",
+		{ 0x55, 0x8b, 0xec, 0x6a, 0xff, 0x68, 0xe4, 0x11, 0x92, 0x00 }, 10, 6, false },
 };
 
 int g_supported = -1;
@@ -84,13 +90,6 @@ bool Call(const Loader& loader, int& outResult)
 	}
 }
 
-bool NoLoadingThread()
-{
-	uint32_t running = 1;
-
-	return ReadDword(RvaToAddress(GameOffsets::kRunningResourceThread), running) && running == 0;
-}
-
 bool VmBuilt()
 {
 	uint32_t created = 0;
@@ -122,7 +121,8 @@ bool BattleDataReload::IsSupported()
 
 bool BattleDataReload::CanRunNow()
 {
-	return IsSupported() && !GameState::IsInMatch() && NoLoadingThread() && VmBuilt();
+	return IsSupported() && !GameState::IsInMatch() && !GameState::IsInBattleScene() && !ResourceThread::IsRunning() &&
+		VmBuilt();
 }
 
 bool BattleDataReload::Run()

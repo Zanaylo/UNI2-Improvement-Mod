@@ -730,7 +730,7 @@ bool TrackFighters()
 		MemoryMap::ReadStructDword(fighters[side], GameOffsets::kPlayerDataMvCountFrame, states[side].mvCountFrame);
 	}
 
-	g_superFlash.Update(states, valid, kSides);
+	g_superFlash.Update(states, valid, kSides, { false, false });
 
 	const bool flashFreezing = g_superFlash.IsFreezing();
 	bool anyEnemyStop = false;

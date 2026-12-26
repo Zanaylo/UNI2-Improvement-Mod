@@ -6,6 +6,22 @@ namespace {
 
 constexpr int kMaxFrames = 0xffff;
 
+int NewestMove(const PlayerState::State* states, const bool* valid, int count)
+{
+	int newest = -1;
+
+	for (int player = 0; player < count && player < SuperFlash::kPlayers; ++player)
+	{
+		if (!valid[player])
+			continue;
+
+		if (newest < 0 || states[player].mvCountFrame < states[newest].mvCountFrame)
+			newest = player;
+	}
+
+	return newest;
+}
+
 }
 
 void SuperFlash::Reset()
@@ -73,6 +89,32 @@ SuperFlash::Reading SuperFlash::Read(const PlayerState::State* states, const boo
 	return reading;
 }
 
+// UNIB and UNIEL raise neither flag, and [st] and [cl-r] only the one of the stopped character. Measured
+// on Waldstein's 236C: the game's own stop queue counts 20 to 1 over the frozen ticks in all of them.
+SuperFlash::Reading SuperFlash::ReadLegacy(const PlayerState::State* states, const bool* valid,
+	int count, bool stopQueued) const
+{
+	Reading reading = Read(states, valid, count);
+
+	if (!reading.flagsUp && stopQueued)
+	{
+		reading.flagsUp = true;
+		reading.anyoneStopped = true;
+		reading.stoppedMoved = true;
+
+		for (int player = 0; player < count && player < kPlayers; ++player)
+		{
+			if (valid[player] && !Advanced(player, states[player]))
+				reading.stoppedMoved = false;
+		}
+	}
+
+	if (reading.flagsUp && reading.owner < 0)
+		reading.owner = NewestMove(states, valid, count);
+
+	return reading;
+}
+
 void SuperFlash::Begin(int owner)
 {
 	m_running = true;
@@ -121,8 +163,10 @@ void SuperFlash::Remember(const PlayerState::State* states, const bool* valid, i
 	}
 }
 
-void SuperFlash::Update(const PlayerState::State* states, const bool* valid, int count)
+void SuperFlash::Update(const PlayerState::State* states, const bool* valid, int count,
+	const LegacyScripts& legacy)
 {
-	Advance(Read(states, valid, count));
+	Advance(legacy.active ? ReadLegacy(states, valid, count, legacy.stopQueued)
+		: Read(states, valid, count));
 	Remember(states, valid, count);
 }

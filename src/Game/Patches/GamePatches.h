@@ -57,6 +57,8 @@ namespace GamePatches
 	bool TakeAnnouncement(std::string& out);
 
 	Answer Resolve(const char* path, std::string& out);
+	bool FindUni1Look(const char* path, std::string& out);
+	void SetVisuals(const PatchVisuals::Choice& choice);
 	bool Find(const std::string& name, std::string& out);
 
 	int FilesRead();

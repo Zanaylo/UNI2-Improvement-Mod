@@ -10,6 +10,7 @@ namespace OnlineTrainingBattle
 
 	bool IsActive();
 	bool HidesGauges();
+	int PeerSide();
 	bool HasSaveState();
 
 	void RequestReset();

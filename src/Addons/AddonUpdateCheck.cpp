@@ -1281,12 +1281,19 @@ void DownloadAndApplySingle(int index)
 	}
 
 	std::vector<std::string> names;
-	if (!InspectZipForUpdate(tempZip, names, warnings, error))
+	std::vector<std::string> contentWarnings;
+	if (!InspectZipForUpdate(tempZip, names, contentWarnings, error))
 	{
 		DeleteFileA(tempZip.c_str());
 		FailUpdate(index, error);
 		return;
 	}
+
+	const bool verifiedOwnRelease = warnings.empty() &&
+		AddonCatalog::IsSameGitHubOwner(snap.repoUrl, kOfficialRepoUrl);
+
+	if (!verifiedOwnRelease)
+		warnings.insert(warnings.end(), contentWarnings.begin(), contentWarnings.end());
 
 	if (!warnings.empty())
 	{
@@ -1669,7 +1676,11 @@ void AddonUpdateCheck::DrawOverlay()
 			ImGui::PushID(i);
 			ImGui::Text("%s", u.name.c_str());
 			ImGui::SameLine();
-			UiText::Muted("v%s -> v%s", u.currentVersion.c_str(), u.latestVersion.c_str());
+
+			if (AddonCatalog::IsSameVersion(u.currentVersion, u.latestVersion))
+				UiText::Muted("v%s - %s", u.latestVersion.c_str(), Tr("the installed files are different, update again"));
+			else
+				UiText::Muted("v%s -> v%s", u.currentVersion.c_str(), u.latestVersion.c_str());
 
 			ImGui::BeginDisabled(busy || u.updating || u.updated || hasConfirm);
 			if (ImGui::SmallButton(u.updated ? TrLabel("Updated") : TrLabel("Update")))

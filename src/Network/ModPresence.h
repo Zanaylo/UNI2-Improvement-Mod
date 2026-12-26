@@ -17,9 +17,12 @@ namespace ModPresence
 		char pick[ModHandshake::kDataIdBytes];
 		bool hasMod;
 		bool hasGekko;
+		bool reloadsRematch;
 	};
 
 	void SetPick(const char* pick);
+	void AnnounceRematchReload();
+	bool AnnounceChoosing(bool choosing);
 	void Tick(const NetLink::Snapshot& snapshot);
 
 	bool InRoom();
@@ -31,6 +34,8 @@ namespace ModPresence
 	bool HasMember(uint64_t id);
 	bool PeerHasMod(uint64_t id);
 	bool PeerHasGekko(uint64_t id);
+	bool ReloadsRematch(uint64_t id);
+	bool IsChoosing(uint64_t id);
 	bool FindMember(uint64_t id, Member& out);
 	bool IsSelf(uint64_t id);
 }

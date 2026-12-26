@@ -18,4 +18,5 @@ namespace StopTime
 
 	bool ReadQueueState(int& outCount, int& outCapacity);
 	bool ReadQueuedFrames(int& outFrames);
+	bool IsGameStopQueued();
 }

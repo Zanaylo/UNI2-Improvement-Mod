@@ -1,6 +1,10 @@
 #pragma once
 
+#include "D3D9/Draw/QueuedSprite.h"
+
 #include <cstdint>
+
+struct IDirect3DTexture9;
 
 namespace GameDraw
 {
@@ -14,6 +18,7 @@ namespace GameDraw
 	bool IsReady();
 
 	bool Fill(int x, int y, int width, int height, uint32_t colour, int layer);
+	bool Sprite(IDirect3DTexture9* texture, const QueuedSprite::Shape& shape, int layer);
 	bool Frame(int x, int y, int width, int height, uint32_t colour, int layer);
 
 	constexpr int kCurrentFont = -1;

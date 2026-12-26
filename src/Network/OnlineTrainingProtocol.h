@@ -14,7 +14,7 @@ namespace OnlineTrainingProtocol
 	constexpr int kRoomPolicyOnlineTrainingChoice = 3;
 	constexpr int kVanillaRoomPolicyPractice = 3;
 
-	constexpr uint16_t kPacketVersion = 1;
+	constexpr uint16_t kPacketVersion = 2;
 	constexpr uint8_t kMsgConfig = 1;
 	constexpr uint8_t kMsgConfigAck = 2;
 	constexpr uint8_t kMsgLiveConfig = 3;
@@ -23,6 +23,7 @@ namespace OnlineTrainingProtocol
 	constexpr uint8_t kMsgQuickSelectAck = 6;
 	constexpr uint8_t kMsgHistoryRequest = 7;
 	constexpr uint8_t kMsgHistoryEntry = 8;
+	constexpr uint8_t kMsgMenuView = 9;
 
 	constexpr int kConfigSlotCount = 4;
 	constexpr int kConfigSlotMask = kConfigSlotCount - 1;
@@ -81,6 +82,8 @@ namespace OnlineTrainingProtocol
 		uint32_t vorpalAuto;
 		uint32_t p1GrdStart;
 		uint32_t p2GrdStart;
+		uint32_t charaGauge;
+		uint32_t tauntVoice;
 	};
 
 	struct ConfigPacket
@@ -148,6 +151,8 @@ namespace OnlineTrainingProtocol
 		cfg.vorpalAuto = 0;
 		cfg.p1GrdStart = 0;
 		cfg.p2GrdStart = 0;
+		cfg.charaGauge = 0;
+		cfg.tauntVoice = 0;
 		return cfg;
 	}
 
@@ -170,6 +175,8 @@ namespace OnlineTrainingProtocol
 		cfg.vorpalAuto = ClampU32(raw.vorpalAuto, 1);
 		cfg.p1GrdStart = ClampU32(raw.p1GrdStart, 6);
 		cfg.p2GrdStart = ClampU32(raw.p2GrdStart, 6);
+		cfg.charaGauge = ClampU32(raw.charaGauge, 3);
+		cfg.tauntVoice = ClampU32(raw.tauntVoice, 1);
 		return cfg;
 	}
 
@@ -185,7 +192,9 @@ namespace OnlineTrainingProtocol
 			a.grdCycle == b.grdCycle &&
 			a.vorpalAuto == b.vorpalAuto &&
 			a.p1GrdStart == b.p1GrdStart &&
-			a.p2GrdStart == b.p2GrdStart;
+			a.p2GrdStart == b.p2GrdStart &&
+			a.charaGauge == b.charaGauge &&
+			a.tauntVoice == b.tauntVoice;
 	}
 
 	inline uint32_t ComputeChecksum(uint64_t lobbyId, uint16_t revision, const TrainingConfig& cfg)
@@ -209,6 +218,8 @@ namespace OnlineTrainingProtocol
 		mix(cfg.vorpalAuto);
 		mix(cfg.p1GrdStart);
 		mix(cfg.p2GrdStart);
+		mix(cfg.charaGauge);
+		mix(cfg.tauntVoice);
 		return h;
 	}
 
@@ -274,23 +285,31 @@ namespace OnlineTrainingProtocol
 
 		TrainingConfig allowed = active;
 		allowed.counterHit = sent.counterHit;
+		allowed.charaGauge = sent.charaGauge;
+		allowed.tauntVoice = sent.tauntVoice;
 		return allowed;
 	}
+
+	inline bool RestartsRound(const TrainingConfig& before, const TrainingConfig& after)
+	{
+		return before.charaGauge != after.charaGauge;
+	}
+
+	constexpr uint32_t TrainingConfig::* kSettings[] = {
+		&TrainingConfig::lifeRefreshMode, &TrainingConfig::hpP1, &TrainingConfig::hpP2,
+		&TrainingConfig::exsMode, &TrainingConfig::grdMode, &TrainingConfig::grdBlocks,
+		&TrainingConfig::counterHit, &TrainingConfig::grdCycle, &TrainingConfig::vorpalAuto,
+		&TrainingConfig::p1GrdStart, &TrainingConfig::p2GrdStart, &TrainingConfig::charaGauge,
+		&TrainingConfig::tauntVoice,
+	};
+	static_assert(sizeof(kSettings) / sizeof(kSettings[0]) == sizeof(TrainingConfig) / sizeof(uint32_t),
+		"every setting has to be merged");
 
 	inline TrainingConfig MergeMenuEdits(int side, const TrainingConfig& opened, const TrainingConfig& edited,
 		const TrainingConfig& active)
 	{
-		constexpr uint32_t TrainingConfig::* kFields[] = {
-			&TrainingConfig::lifeRefreshMode, &TrainingConfig::hpP1, &TrainingConfig::hpP2,
-			&TrainingConfig::exsMode, &TrainingConfig::grdMode, &TrainingConfig::grdBlocks,
-			&TrainingConfig::counterHit, &TrainingConfig::grdCycle, &TrainingConfig::vorpalAuto,
-			&TrainingConfig::p1GrdStart, &TrainingConfig::p2GrdStart,
-		};
-		static_assert(sizeof(kFields) / sizeof(kFields[0]) == sizeof(TrainingConfig) / sizeof(uint32_t),
-			"every setting has to be merged");
-
 		TrainingConfig merged = active;
-		for (const auto field : kFields)
+		for (const auto field : kSettings)
 		{
 			const bool changedByOther = active.*field != opened.*field;
 			if (edited.*field != opened.*field && (side == 0 || !changedByOther))
@@ -298,6 +317,20 @@ namespace OnlineTrainingProtocol
 		}
 
 		return AllowedChange(side, merged, active);
+	}
+
+	inline TrainingConfig FollowActive(int side, const TrainingConfig& menu, const TrainingConfig& base,
+		const TrainingConfig& active)
+	{
+		TrainingConfig followed = menu;
+		for (const auto field : kSettings)
+		{
+			const bool editedHere = menu.*field != base.*field;
+			if (active.*field != base.*field && (side != 0 || !editedHere))
+				followed.*field = active.*field;
+		}
+
+		return followed;
 	}
 
 	constexpr int32_t kNoFirstPlayerCommand = -1;

@@ -44,6 +44,46 @@ volatile long g_read = 0;
 volatile long g_missing = 0;
 char g_status[256] = "not loaded";
 
+FileIndex g_look;
+
+void IndexLook()
+{
+	FileIndex look;
+
+	for (int i = 0; i < PatchLibrary::Count() && PatchLibrary::Visuals().DressesUni2(); ++i)
+	{
+		const GamePatches::Patch* const patch = PatchLibrary::Get(i);
+
+		if (patch == nullptr || !patch->present || patch->ruleset != BalanceRules::Ruleset::Clr)
+			continue;
+
+		PatchLibrary::EnsureIndexed(i);
+
+		for (const auto& entry : patch->files.Entries())
+			look.Add(entry.first, entry.second);
+	}
+
+	AcquireSRWLockExclusive(&g_lock);
+	g_look.Swap(look);
+	ReleaseSRWLockExclusive(&g_lock);
+}
+
+const std::string* FindVisual(const GamePatches::Patch& patch, const std::string& key)
+{
+	const PatchVisuals::Choice& choice = PatchLibrary::Visuals();
+	const std::string replacement = PatchVisuals::Replacement(key, choice);
+
+	if (!replacement.empty())
+	{
+		const std::string* const found = patch.files.Find(replacement);
+
+		if (found != nullptr)
+			return found;
+	}
+
+	return PatchVisuals::Keeps(key, choice) ? patch.files.Find(key) : nullptr;
+}
+
 void Take(int index, const std::string& prefix)
 {
 	AcquireSRWLockExclusive(&g_lock);
@@ -375,6 +415,36 @@ bool GamePatches::Find(const std::string& name, std::string& out)
 	return Resolve((g_prefix + name).c_str(), out) == Answer_Found;
 }
 
+void GamePatches::SetVisuals(const PatchVisuals::Choice& choice)
+{
+	PatchLibrary::SetVisuals(choice);
+	IndexLook();
+}
+
+bool GamePatches::FindUni1Look(const char* path, std::string& out)
+{
+	if (path == nullptr || !g_loaded || !PatchLibrary::Visuals().DressesUni2() ||
+		BalanceRules::ActiveRuleset() != BalanceRules::Ruleset::Uni2)
+	{
+		return false;
+	}
+
+	const std::string key = PatchVisuals::GameKey(FileIndex::Key(path, strlen(path)));
+	const std::string wanted = PatchVisuals::Uni1Look(key, PatchLibrary::Visuals());
+
+	if (wanted.empty())
+		return false;
+
+	AcquireSRWLockShared(&g_lock);
+	const std::string* const found = g_look.Find(wanted);
+
+	if (found != nullptr)
+		out = *found;
+
+	ReleaseSRWLockShared(&g_lock);
+	return found != nullptr;
+}
+
 GamePatches::Answer GamePatches::Resolve(const char* path, std::string& out)
 {
 	if (path == nullptr || path[0] == 0 || g_active < 0)
@@ -394,7 +464,7 @@ GamePatches::Answer GamePatches::Resolve(const char* path, std::string& out)
 
 		if (active != nullptr && active->isolated)
 		{
-			found = active->files.Find(key);
+			found = FindVisual(*active, key);
 		}
 		else
 		{
@@ -559,6 +629,7 @@ void GamePatches::OnReplayStarting(const SYSTEMTIME& when)
 void GamePatches::ApplyRemembered()
 {
 	Load();
+	IndexLook();
 
 	const std::string remembered = PatchLibrary::RememberedActive();
 
@@ -630,6 +701,7 @@ void GamePatches::FinishImport()
 	const std::string chosenId = previouslyChosen != nullptr ? previouslyChosen->id : std::string();
 
 	PatchLibrary::Save();
+	IndexLook();
 	PatchDigestCache::Forget();
 
 	g_chosen = chosenId.empty()

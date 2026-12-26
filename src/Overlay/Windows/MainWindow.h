@@ -42,6 +42,7 @@ private:
 	void DrawReplaysSection();
 	void DrawPerformanceSection();
 	void DrawPatchSection();
+	void DrawUni1LookSection();
 	void DrawThemeSection();
 	void DrawStagesSection();
 	void DrawModsSection();

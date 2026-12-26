@@ -1,5 +1,6 @@
 #include "Overlay/Hud/ChargeMeterHud.h"
 
+#include "Overlay/Hud/MatchLabelsHud.h"
 #include "Core/Config/Settings.h"
 #include "Core/Config/interfaces.h"
 #include "D3D9/Device/DeviceHooks.h"
@@ -424,7 +425,7 @@ void DrawPanel(int player, const ChargeReader::PlayerState& state, float viewW, 
 	const float panelX = player == 0
 		? viewW * kAnchorMarginX
 		: viewW * (1.0f - kAnchorMarginX) - panelW;
-	const float panelY = viewH * kAnchorTopY;
+	const float panelY = viewH * MatchLabelsHud::PanelTop(kAnchorTopY);
 
 	QuadRenderer::FillRect(panelX, panelY, panelW, panelH, kPanelBg);
 	QuadRenderer::StrokeRect(panelX, panelY, panelW, panelH, (std::max)(1.0f, 1.0f * s), kPanelBorder);

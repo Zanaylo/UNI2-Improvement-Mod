@@ -305,6 +305,7 @@ namespace GameOffsets
 	constexpr uintptr_t kPlayerDataPaletteTableAlt = 0x768;
 	constexpr uintptr_t kPaletteTableFirst = 0x58;
 	constexpr uintptr_t kPaletteTableCurrent = 0x4;
+	constexpr uintptr_t kPaletteOwnerColours = 0xc;
 	constexpr uintptr_t kPaletteTableOverride = 0x40;
 	constexpr uintptr_t kTintRequestPalette = 0x2c;
 	constexpr uintptr_t kTintPaletteBeforeTable = 0x400;
@@ -406,6 +407,9 @@ namespace GameOffsets
 	constexpr uintptr_t kCharaSideIndex = 0x434;
 
 	constexpr uintptr_t kCharaStatusTable = 0x868;
+	constexpr uintptr_t kStatusAttackRate = 0x8;
+	constexpr uintptr_t kStatusHealthRatio = 0x24;
+	constexpr uintptr_t kFnFighterParameters = 0x1cd270;
 	constexpr uintptr_t kStatusAttackRateTime = 0xe4;
 	constexpr uintptr_t kStatusAttackRateMoveCount = 0xfc;
 	constexpr uintptr_t kRateTableEntrySize = 8;
@@ -434,6 +438,7 @@ namespace GameOffsets
 	constexpr uint8_t kCharaTintHold = 3;
 
 	constexpr uintptr_t kBattleCockpit = 0x657ee0;
+	constexpr uintptr_t kFnBattleCockpitDraw = 0x1241c0;
 	constexpr uintptr_t kCockpitView = 0x4;
 	constexpr uint32_t kCockpitViewShown = 0;
 	constexpr uint32_t kCockpitViewHidden = 1;
@@ -515,6 +520,7 @@ namespace GameOffsets
 	constexpr uintptr_t kMenuInputButtons = 0x8;
 	constexpr int kMenuInputButtonCount = 0x10;
 	constexpr uint8_t kMenuInputTriggered = 0x2;
+	constexpr int kMenuButtonShortcut = 0;
 	constexpr int kMenuButtonOpenMenu = 1;
 	constexpr int kMenuButtonNextPage = 4;
 	constexpr int kMenuButtonPreviousPage = 5;
@@ -559,6 +565,7 @@ namespace GameOffsets
 	constexpr int kMenuItemTypeTitle = -1;
 	constexpr int kMenuItemTypeAction = 0;
 	constexpr int kMenuItemTypeList = 1;
+	constexpr int kMenuItemTypeGauge = 3;
 	constexpr uint32_t kMenuItemDefaultColour = 0xffffffffu;
 
 	constexpr uintptr_t kFnOptionRowsAllocate = 0x3f56c0;
@@ -599,6 +606,13 @@ namespace GameOffsets
 	constexpr uint32_t kOptionChangedColour = 0xff64ffffu;
 
 	constexpr uintptr_t kFnQueueFill = 0xbbd10;
+	constexpr uintptr_t kDrawQueue = 0x844fe0;
+	constexpr uintptr_t kQueueFillTakeCall = 0x13;
+	constexpr uintptr_t kFnQueueInitSprite = 0xac500;
+	constexpr uintptr_t kFnQueuePush = 0xbc570;
+	constexpr uintptr_t kQueueScales = 0x602ffe;
+	constexpr uintptr_t kQueueScaleX = 0x654c80;
+	constexpr uintptr_t kQueueScaleY = 0x654c7c;
 	constexpr uintptr_t kFnTextLeft = 0xcc3f0;
 	constexpr uintptr_t kFnTextCentre = 0xcc3b0;
 	constexpr uintptr_t kFnTextRight = 0xcc370;
@@ -626,6 +640,7 @@ namespace GameOffsets
 	constexpr int kMenuKeyLeft = 3;
 	constexpr int kMenuKeyCancel = 4;
 	constexpr int kMenuKeyConfirm = 5;
+	constexpr int kMenuKeyShortcut = 6;
 	constexpr int kMenuKeyOpenMenu = 7;
 	constexpr int kMenuKeyNextPage = 8;
 	constexpr int kMenuKeyPreviousPage = 9;
@@ -644,6 +659,7 @@ namespace GameOffsets
 	constexpr uintptr_t kKeyboardExtraKeys = 0x5bd50a;
 	constexpr uintptr_t kKeyboardExtraStride = 2;
 	constexpr uintptr_t kKeyboardMenuKeys = 0x5a867c;
+	constexpr uint32_t kKeyboardPort = 0;
 	constexpr uintptr_t kKeyboardMenuStride = 16;
 	constexpr uintptr_t kKeyboardSecondPlayer = 0x5a86a4;
 
@@ -756,11 +772,13 @@ namespace GameOffsets
 	constexpr uintptr_t kFnRoomMemberWrite = 0x1ecd60;
 	constexpr uintptr_t kFnRoomMemberRead = 0x1ecbc0;
 	constexpr uintptr_t kRoomMemberCharacter = 0x4;
+	constexpr uintptr_t kRoomMemberColour = 0x8;
 	constexpr uintptr_t kRoomMemberRecords = 0x1d557f8;
 	constexpr uintptr_t kRoomMatchRecords = 0x1d561c0;
 	constexpr int kRoomMatchSides = 2;
 	constexpr size_t kRoomMemberRecordStride = 0x60;
 	constexpr uintptr_t kRoomMemberStage = 0x24;
+	constexpr uintptr_t kRoomMemberExtra = 0x34;
 	constexpr uintptr_t kCharacterNumbers = 0x8748ac;
 	constexpr uintptr_t kCharacterTable = 0x859380;
 	constexpr uintptr_t kCharacterTableFirst = 0x4;
@@ -779,6 +797,7 @@ namespace GameOffsets
 	constexpr uintptr_t kPlayerInfoObjects = 0x1d5a550;
 	constexpr size_t kPlayerInfoStride = 0x41a0;
 	constexpr uintptr_t kPlayerInfoAbsent = 0x0c;
+	constexpr uintptr_t kPlayerInfoTitle = 0x90;
 	constexpr uintptr_t kPlayerInfoHasId = 0x4120;
 	constexpr uintptr_t kPlayerInfoSteamId = 0x4128;
 
@@ -1007,9 +1026,12 @@ namespace GameOffsets
 	constexpr uintptr_t kFnReloadBattleScripts = 0x4dcb00;
 	constexpr uintptr_t kFnLoadVectorTable = 0x129260;
 	constexpr uintptr_t kFnLoadBattleInfo = 0x12fd90;
+	constexpr uintptr_t kFnLoadCommandLists = 0x46fac0;
+	constexpr uintptr_t kFnNameCommandLists = 0x46f900;
 	constexpr uintptr_t kBattleVmCreated = 0x4401004;
 	constexpr uintptr_t kVectorTable = 0x657e70;
 	constexpr uintptr_t kRunningResourceThread = 0x843cc8;
+	constexpr uintptr_t kResourceThreadHandle = 0xc;
 	constexpr size_t kVectorSetAt = 0x4;
 	constexpr size_t kVectorRecordsBeginAt = 0x10;
 	constexpr size_t kVectorRecordsEndAt = 0x14;
@@ -1284,6 +1306,16 @@ namespace GameOffsets
 	constexpr uintptr_t kStageLocalPick = 0x4448868;
 	constexpr uintptr_t kAfterMatchState = 0x84380c;
 	constexpr int kAfterMatchAwaitRematch = 0x401;
+	constexpr uintptr_t kAfterMatchMenu = 0x843808;
+	constexpr uintptr_t kFnAfterMatchMenuItems = 0x451520;
+	constexpr uintptr_t kFnAfterMatchMenuSide = 0x4507e0;
+	constexpr uintptr_t kFnMenuDialogInput = 0x479180;
+	constexpr uintptr_t kFnMenuDialogItemInit = 0x47bd20;
+	constexpr uintptr_t kFnMenuDialogItemLabel = 0x47bc40;
+	constexpr uintptr_t kFnMenuDialogItemHelp = 0x47bbd0;
+	constexpr uintptr_t kFnMenuDialogItemAdd = 0x47b8c0;
+	constexpr uintptr_t kFnMenuDialogItemFree = 0x47bcc0;
+	constexpr uintptr_t kFnMenuDialogWord = 0x23bc0;
 	constexpr int kBattleStartVsScreen = 2;
 	constexpr uintptr_t kReplayRecording = 0x1d8a044;
 	constexpr uintptr_t kReplaySaveResult = 0x1e8a15c;
@@ -1510,8 +1542,30 @@ namespace GameOffsets
 	constexpr uintptr_t kRoomTaskState = 0xcbcf90;
 	constexpr uintptr_t kRoomQuestion = 0xcbde38;
 	constexpr int kRoomQuestionNone = 0;
+	constexpr int kRoomQuestionLeave = 1;
+	constexpr uintptr_t kRoomQuestionAnswer = 0xcbde3c;
+	constexpr int kRoomQuestionUnanswered = -1;
 	constexpr uintptr_t kRoomMemberChoice = 0xcbcfb8;
 	constexpr uintptr_t kRoomMemberChoiceLast = 0xcbcfbc;
+	constexpr int kRoomChoiceRematch = 2;
+	constexpr uintptr_t kRoomFightersKept = 0xcbcfc0;
+	constexpr uintptr_t kFnRoomBattleCommand = 0x2d6450;
+	constexpr uintptr_t kFnRoomIdleStep = 0x2ca200;
+	constexpr uintptr_t kFnRoomSetReady = 0x2cf130;
+	constexpr uintptr_t kRoomMemberInSelect = 0xcbd15c;
+	constexpr uintptr_t kRoomMemberBackFromSelect = 0xcbd15e;
+	constexpr uintptr_t kRoomSelectResult = 0x1d54b10;
+	constexpr int kRoomSelectNewProfile = 1;
+	constexpr uintptr_t kRoomInSelect = 0x1d54b16;
+	constexpr uintptr_t kRoomLeaveSeatStep = 0x1d54b20;
+	constexpr int kRoomLeaveSeatFirstStep = 1;
+	constexpr uintptr_t kRoomLeaveSeatKind = 0x1d54b24;
+	constexpr int kRoomLeaveSeatToSelect = 1;
+	constexpr uintptr_t kRoomLeaveSeatIcon = 0x1d54b28;
+	constexpr int kRoomLoadingIcon = 900;
+	constexpr uintptr_t kRoomLeaveSeatActive = 0x1d54b2c;
+	constexpr uintptr_t kBattleCommandSkipVs = 0x1eb85a4;
+	constexpr uintptr_t kBattleCommandKeepFighters = 0x1eb85a8;
 	constexpr uintptr_t kRoomLocalMember = 0xcbcfd4;
 	constexpr uintptr_t kRoomOwner = 0xcbde34;
 	constexpr uint16_t kRoomNoOwner = 0xffff;
@@ -1640,10 +1694,22 @@ namespace GameOffsets
 	constexpr uintptr_t kCharaSelectSideStride = 0x40;
 	constexpr uintptr_t kCharaSelectSideChara = 0x0;
 	constexpr uintptr_t kCharaSelectSideColour = 0x4;
+	constexpr uintptr_t kCharaSelectSideExtra = 0x8;
 	constexpr uintptr_t kCharaSelectSideState = 0x18;
 	constexpr uintptr_t kCharaSelectSideCellBefore = 0x4;
+	constexpr uintptr_t kCharaSelectSideControllerBefore = 0xc;
 	constexpr uintptr_t kCharaSelectSideRefreshBefore = 0x10;
 	constexpr int kCharaSelectRandom = 99;
+	constexpr uint32_t kCharaSelectSidePicking = 0;
+	constexpr uintptr_t kFnCharaSelectInput = 0x24abf0;
+	constexpr uintptr_t kFnCharaSelectTakesInput = 0x250560;
+	constexpr uintptr_t kCharaSelectDialog = 0x776f6c;
+	constexpr uint32_t kCharaSelectSideDone = 7;
+	constexpr uint32_t kCharaSelectInputCancel = 0x40000000;
+	constexpr uintptr_t kCharaSelectInputs = 0xcbba08;
+	constexpr uintptr_t kCharaSelectInputStride = 0x14;
+	constexpr uintptr_t kCharaSelectInputPressed = 0x8;
+	constexpr uint32_t kCharaSelectInputConfirm = 0x1fffffff;
 
 	constexpr uintptr_t kCharaSelectScreen = 0x776be4;
 	constexpr uintptr_t kColourSelectStride = 0x38;
@@ -1657,6 +1723,12 @@ namespace GameOffsets
 	constexpr uintptr_t kColourWindowCount = 0xe8;
 
 	constexpr uintptr_t kFnMenuText = 0x4a74b0;
+	constexpr uintptr_t kFnMenuWordLookUp = 0x461cc0;
+	constexpr uintptr_t kMenuCursorArt = 0x843c34;
+	constexpr uintptr_t kMenuCursorArtFrames = 0x8;
+
+	constexpr uintptr_t kFnBindQueuedTarget = 0x47f5c0;
+	constexpr uintptr_t kQueuedTargetHolder = 0x8;
 
 	constexpr uintptr_t kColourNameTable = 0x85d4e4;
 	constexpr uintptr_t kColourNameTableIndex = 0x874704;
@@ -1664,6 +1736,7 @@ namespace GameOffsets
 	constexpr uintptr_t kColourNameStride = 0x30;
 	constexpr uintptr_t kColourNameSwatch = 0x4;
 	constexpr uintptr_t kColourNameSwatchStride = 0x4;
+	constexpr uintptr_t kColourNameText = 0x10;
 	constexpr int kColourNameSwatches = 3;
 
 	constexpr uintptr_t kPlayerDataSelectColour = 0x10;

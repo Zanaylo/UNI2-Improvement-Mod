@@ -7,6 +7,7 @@
 
 #include <Windows.h>
 
+#include <atomic>
 #include <cstring>
 
 namespace {
@@ -14,6 +15,10 @@ namespace {
 constexpr const char* kMemberKey = "uni2im";
 constexpr const char* kPickKey = "uni2im_pick";
 constexpr const char* kGekkoKey = "uni2_gekkonet";
+constexpr const char* kRematchKey = "uni2im_rematch";
+constexpr const char* kRematchReloads = "2";
+constexpr const char* kChoosingKey = "uni2im_choosing";
+constexpr const char* kChoosing = "1";
 constexpr DWORD kRetryMs = 5000;
 constexpr DWORD kScanMs = 1000;
 
@@ -30,8 +35,17 @@ char g_pick[ModHandshake::kDataIdBytes] = "";
 char g_publishedPick[ModHandshake::kDataIdBytes] = "";
 char g_attemptedPick[ModHandshake::kDataIdBytes] = "";
 bool g_published = false;
+std::atomic<bool> g_reloadsRematch{ false };
 DWORD g_lastAttempt = 0;
 DWORD g_lastScan = 0;
+
+uint64_t CurrentLobby()
+{
+	AcquireSRWLockShared(&g_lock);
+	const uint64_t lobby = g_lobby;
+	ReleaseSRWLockShared(&g_lock);
+	return lobby;
+}
 
 void Forget(uint64_t lobby)
 {
@@ -67,7 +81,8 @@ void Publish(uint64_t lobby, DWORD now)
 	strncpy_s(g_attemptedPick, pick, _TRUNCATE);
 
 	if (!SteamInterfaces::SetLobbyMemberData(lobby, kMemberKey, UNI2_IM_VERSION) ||
-		!SteamInterfaces::SetLobbyMemberData(lobby, kPickKey, pick))
+		!SteamInterfaces::SetLobbyMemberData(lobby, kPickKey, pick) ||
+		(g_reloadsRematch && !SteamInterfaces::SetLobbyMemberData(lobby, kRematchKey, kRematchReloads)))
 	{
 		return;
 	}
@@ -121,6 +136,8 @@ void Scan(uint64_t lobby, DWORD now)
 
 		strncpy_s(member.version, version, _TRUNCATE);
 		strncpy_s(member.pick, SteamInterfaces::GetLobbyMemberData(lobby, member.id, kPickKey), _TRUNCATE);
+		member.reloadsRematch =
+			strcmp(SteamInterfaces::GetLobbyMemberData(lobby, member.id, kRematchKey), kRematchReloads) == 0;
 		member.hasMod = true;
 		++modded;
 	}
@@ -169,6 +186,24 @@ void ModPresence::SetPick(const char* pick)
 	AcquireSRWLockExclusive(&g_lock);
 	strncpy_s(g_pick, pick != nullptr ? pick : "", _TRUNCATE);
 	ReleaseSRWLockExclusive(&g_lock);
+}
+
+void ModPresence::AnnounceRematchReload()
+{
+	g_reloadsRematch = true;
+}
+
+bool ModPresence::AnnounceChoosing(bool choosing)
+{
+	return SteamInterfaces::SetLobbyMemberData(CurrentLobby(), kChoosingKey, choosing ? kChoosing : "");
+}
+
+bool ModPresence::IsChoosing(uint64_t id)
+{
+	const uint64_t lobby = CurrentLobby();
+
+	return lobby != 0 && id != 0 &&
+		strcmp(SteamInterfaces::GetLobbyMemberData(lobby, id, kChoosingKey), kChoosing) == 0;
 }
 
 void ModPresence::Tick(const NetLink::Snapshot& snapshot)
@@ -313,6 +348,13 @@ bool ModPresence::FindMember(uint64_t id, Member& out)
 
 	ReleaseSRWLockShared(&g_lock);
 	return found;
+}
+
+bool ModPresence::ReloadsRematch(uint64_t id)
+{
+	Member member = {};
+
+	return FindMember(id, member) && member.reloadsRematch;
 }
 
 bool ModPresence::IsSelf(uint64_t id)

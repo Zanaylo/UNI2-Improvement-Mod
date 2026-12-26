@@ -2,6 +2,7 @@
 
 #include "Core/FileIndex.h"
 #include "Game/Battle/BalanceRules.h"
+#include "Game/Patches/PatchVisuals.h"
 
 #include <memory>
 #include <string>
@@ -70,6 +71,9 @@ namespace PatchLibrary
 
 	bool Automatic();
 	void SetAutomatic(bool enabled);
+
+	const PatchVisuals::Choice& Visuals();
+	void SetVisuals(const PatchVisuals::Choice& choice);
 
 	bool ReloadsTables();
 	void SetReloadsTables(bool enabled);

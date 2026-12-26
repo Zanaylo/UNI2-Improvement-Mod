@@ -8,6 +8,7 @@
 #include "Game/Engine/OnlineState.h"
 #include "Game/Menus/TrainingMenu.h"
 #include "Hooks/GameHook.h"
+#include "Network/OnlineTrainingBattle.h"
 #include "Training/FrameStepper.h"
 #include "Training/Meter/FrameMeter.h"
 #include "Training/SaveStates/LoadStateCountdown.h"
@@ -1822,9 +1823,15 @@ void SetHooksEnabled(bool enabled, const Hooks&... hooks)
 	(hooks.SetEnabled(enabled), ...);
 }
 
+// While an online training battle reloads there is no session for a moment, so OnlineState alone reads as offline.
+bool IsOnlineBattle()
+{
+	return OnlineState::IsOnline() || OnlineTrainingBattle::IsActive();
+}
+
 void ParkHooksOutsideTraining()
 {
-	const bool wanted = GameState::IsTrainingBattle() && !OnlineState::IsOnline();
+	const bool wanted = GameState::IsTrainingBattle() && !IsOnlineBattle();
 
 	if (wanted == g_hooksEnabled)
 		return;
@@ -1882,7 +1889,7 @@ bool TrainingSaveStates::IsAvailable()
 	if (!g_installed || !MemoryMap::IsSupportedVersion())
 		return false;
 
-	if (OnlineState::IsOnline() || !GameState::IsTrainingBattle() || IsStandbyActive())
+	if (IsOnlineBattle() || !GameState::IsTrainingBattle() || IsStandbyActive())
 		return false;
 
 	return GameState::GetLoadedCharacter(0) >= 0 && GameState::GetLoadedCharacter(1) >= 0;

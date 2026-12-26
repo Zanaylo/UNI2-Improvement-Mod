@@ -65,6 +65,24 @@ namespace TrainingMenu
 		virtual void Update(const MenuInput::State& input) = 0;
 	};
 
+	constexpr int kShownRows = 12;
+
+	struct ShownRow
+	{
+		int id;
+		const char* word;
+		const char* value;
+		int number;
+	};
+
+	struct ShownPage
+	{
+		const char* title;
+		int cursor;
+		int rowCount;
+		ShownRow rows[kShownRows];
+	};
+
 	bool Install(IClient* client);
 	bool RegisterPage(IClient* client);
 
@@ -77,6 +95,13 @@ namespace TrainingMenu
 	bool SetItemColour(int id, uint32_t colour);
 	bool SetItemWord(int id, const char* word);
 	bool LabelItem(int id, const char* word, const char* info);
+
+	void* LiveMenu();
+	bool ReadChoice(void* menu, int id, int& value);
+	bool WriteChoice(void* menu, int id, int value);
+	bool PickRandomChoice(void* menu, int id, int& value);
+	bool ReadShownPage(void* menu, ShownPage& out);
+	bool ShowsNativeRows(void* menu);
 
 	bool IsActive();
 	bool IsHeld();

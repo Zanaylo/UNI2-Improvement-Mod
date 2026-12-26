@@ -3,10 +3,12 @@
 #include "Core/Config/Features.h"
 #include "Core/logger.h"
 #include "Core/utils.h"
+#include "Game/Battle/BossRules.h"
 #include "Game/Engine/CodeSignatures.h"
 #include "Game/Engine/GameOffsets.h"
 #include "Game/Lobby/RoomCharacter.h"
 #include "Game/Lobby/RoomStage.h"
+#include "Game/Menus/BossPick.h"
 #include "Hooks/GameHook.h"
 
 #include <cstdio>
@@ -26,6 +28,11 @@ int* StageField(void* record)
 	return reinterpret_cast<int*>(static_cast<char*>(record) + GameOffsets::kRoomMemberStage);
 }
 
+uint32_t* ExtraField(void* record)
+{
+	return reinterpret_cast<uint32_t*>(static_cast<char*>(record) + GameOffsets::kRoomMemberExtra);
+}
+
 void __fastcall HookedWrite(void* record, void* unused, void* cursor, char extended)
 {
 	// The room messages use the extended form; the short one is the player's own profile being saved.
@@ -34,12 +41,18 @@ void __fastcall HookedWrite(void* record, void* unused, void* cursor, char exten
 	int* const field = StageField(record);
 	const int stage = *field;
 
+	uint32_t* const extraField = ExtraField(record);
+	const uint32_t extra = *extraField;
+
 	if (g_stages)
 		*field = RoomStage::Outgoing(stage);
+
+	*extraField = BossRules::Outgoing(BossPick::PickedRuleset(), extra);
 
 	g_writeHook.Original()(record, cursor, extended);
 
 	*field = stage;
+	*extraField = extra;
 	RoomCharacter::Release(record, character);
 }
 
