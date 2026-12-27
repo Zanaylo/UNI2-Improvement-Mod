@@ -12,14 +12,30 @@ constexpr const char* kAppend = "Path.append(";
 constexpr const char* kFile = "file=";
 constexpr const char* kPath = "path=";
 constexpr const char* kEnd = "};";
-constexpr int kMinNoteRunes = 3;
+constexpr const char* kRemarks[] = {
+	"\xe2\x80\xbb",
+	"\xe3\x80\x80\xe3\x80\x80",
+};
+
+struct Bracket
+{
+	const char* open;
+	const char* close;
+};
+
+constexpr Bracket kDirections[] = {
+	{ "(", ")" },
+	{ "\xef\xbc\x88", "\xef\xbc\x89" },
+};
 
 constexpr const char* kNoise[] = {
 	"\xe3\x80\x8c", "\xe3\x80\x8d", "\xe3\x80\x8e", "\xe3\x80\x8f",
 	"\xef\xbc\x88", "\xef\xbc\x89", "\xe3\x80\x80", "\xef\xbc\x81",
 	"\xef\xbc\x9f", "\xe3\x80\x82", "\xe3\x80\x81", "\xe2\x80\xa6",
 	"\xe3\x80\x9c", "\xef\xbd\x9e", "\xe2\x98\x85", "\xe2\x80\xbb",
-	" ", "\t", "\r", "\n", "(", ")", "!", "?", ".", ",", "~",
+	"\xe3\x83\xbc", "\xe3\x83\xbb", "\xe3\x80\x9d", "\xef\xbc\x8c", "\xef\xbc\x8e",
+	"\xe2\x99\xaa", "\xe2\x97\x8f", "\xe2\x80\x95", "\xe2\x80\x9c", "\xe2\x80\x9d",
+	" ", "\t", "\r", "\n", "(", ")", "!", "?", ".", ",", "~", "-", "\"",
 };
 
 bool IsUtf8(const std::vector<uint8_t>& bytes)
@@ -186,17 +202,47 @@ std::string Normalise(const std::string& path)
 	return out;
 }
 
-int Runes(const std::string& text)
+std::string WithoutNoise(const std::string& text)
 {
-	int count = 0;
+	std::string out = text;
 
-	for (char c : text)
+	for (const char* noise : kNoise)
 	{
-		if ((static_cast<unsigned char>(c) & 0xc0) != 0x80)
-			++count;
+		const size_t length = strlen(noise);
+
+		for (size_t at = out.find(noise); at != std::string::npos; at = out.find(noise, at))
+			out.erase(at, length);
 	}
 
-	return count;
+	return out;
+}
+
+std::string WithoutDirections(const std::string& note)
+{
+	std::string out = note;
+
+	for (const char* remark : kRemarks)
+	{
+		const size_t at = out.find(remark);
+
+		if (at != std::string::npos && at > 0)
+			out.erase(at);
+	}
+
+	for (const Bracket& bracket : kDirections)
+	{
+		for (size_t at = out.find(bracket.open); at != std::string::npos; at = out.find(bracket.open, at))
+		{
+			const size_t end = out.find(bracket.close, at);
+
+			if (end == std::string::npos)
+				break;
+
+			out.erase(at, end + strlen(bracket.close) - at);
+		}
+	}
+
+	return out;
 }
 
 }
@@ -275,17 +321,10 @@ void SeList::Parse(const std::string& text, File& out)
 
 std::string SeList::NoteKey(const std::string& note)
 {
-	std::string out = note;
+	const std::string first = note.substr(0, note.find("//"));
+	const std::string said = WithoutNoise(WithoutDirections(first));
 
-	for (const char* noise : kNoise)
-	{
-		const size_t length = strlen(noise);
-
-		for (size_t at = out.find(noise); at != std::string::npos; at = out.find(noise, at))
-			out.erase(at, length);
-	}
-
-	return Runes(out) >= kMinNoteRunes ? out : std::string();
+	return said.empty() ? WithoutNoise(first) : said;
 }
 
 std::string SeList::Number(const std::string& stem)

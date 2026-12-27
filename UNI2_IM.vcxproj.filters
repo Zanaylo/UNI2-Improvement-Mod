@@ -771,6 +771,18 @@
     <ClCompile Include="src\Core\FileIndex.cpp">
       <Filter>Core</Filter>
     </ClCompile>
+    <ClCompile Include="src\Game\Battle\OldFrameTiming.cpp">
+      <Filter>Game\Battle</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Game\Battle\OldCommandWindow.cpp">
+      <Filter>Game\Battle</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Game\Battle\ArcadeDamage.cpp">
+      <Filter>Game\Battle</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Game\Battle\OldRepeatHits.cpp">
+      <Filter>Game\Battle</Filter>
+    </ClCompile>
     <ClCompile Include="src\Game\Battle\BalanceRules.cpp">
       <Filter>Game\Battle</Filter>
     </ClCompile>
@@ -879,6 +891,12 @@
     <ClCompile Include="src\Game\Audio\VoiceMap.cpp">
       <Filter>Game\Audio</Filter>
     </ClCompile>
+    <ClCompile Include="src\Game\Audio\SoundSituations.cpp">
+      <Filter>Game\Audio</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Game\Audio\VoicePairing.cpp">
+      <Filter>Game\Audio</Filter>
+    </ClCompile>
     <ClCompile Include="src\Game\Audio\VoiceBatch.cpp">
       <Filter>Game\Audio</Filter>
     </ClCompile>
@@ -895,6 +913,9 @@
       <Filter>Game\Audio</Filter>
     </ClCompile>
     <ClCompile Include="src\Game\Audio\RivalVoice.cpp">
+      <Filter>Game\Audio</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Game\Audio\OldSoundNumbers.cpp">
       <Filter>Game\Audio</Filter>
     </ClCompile>
     <ClCompile Include="src\Game\Audio\BgmPicker.cpp">
@@ -1198,6 +1219,12 @@
       <Filter>Game\Battle</Filter>
     </ClCompile>
     <ClCompile Include="src\Game\Menus\BattleCockpit.cpp">
+      <Filter>Game\Menus</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Game\Menus\EnergyLabel.cpp">
+      <Filter>Game\Menus</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Game\Menus\OldBarPieces.cpp">
       <Filter>Game\Menus</Filter>
     </ClCompile>
     <ClCompile Include="src\Overlay\Hud\HealthReadout.cpp">
@@ -3024,6 +3051,9 @@
     <ClCompile Include="src\Overlay\Panels\NetworkPalettePanel.cpp">
       <Filter>Overlay\Panels</Filter>
     </ClCompile>
+    <ClCompile Include="src\Overlay\Panels\SoundEffectsImport.cpp">
+      <Filter>Overlay\Panels</Filter>
+    </ClCompile>
     <ClCompile Include="src\Overlay\Panels\PatchOptions.cpp">
       <Filter>Overlay\Panels</Filter>
     </ClCompile>
@@ -3719,6 +3749,9 @@
     <ClInclude Include="src\Game\Patches\PatchDelta.h">
       <Filter>Game\Patches</Filter>
     </ClInclude>
+    <ClInclude Include="src\Game\Patches\PatchSoundFolders.h">
+      <Filter>Game\Patches</Filter>
+    </ClInclude>
     <ClInclude Include="src\Game\Patches\PatchVisuals.h">
       <Filter>Game\Patches</Filter>
     </ClInclude>
@@ -3781,6 +3814,36 @@
     </ClInclude>
     <ClInclude Include="src\Core\FileIndex.h">
       <Filter>Core</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Game\Battle\OldFrameTiming.h">
+      <Filter>Game\Battle</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Game\Battle\CodeVariant.h">
+      <Filter>Game\Battle</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Game\Battle\CodeVariantRule.h">
+      <Filter>Game\Battle</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Game\Battle\OldCommandWindow.h">
+      <Filter>Game\Battle</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Game\Battle\OldCommandWindowRule.h">
+      <Filter>Game\Battle</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Game\Battle\ArcadeDamage.h">
+      <Filter>Game\Battle</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Game\Battle\ArcadeDamageRule.h">
+      <Filter>Game\Battle</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Game\Battle\OldRepeatHits.h">
+      <Filter>Game\Battle</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Game\Battle\OldFrameTimingRule.h">
+      <Filter>Game\Battle</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Game\Battle\OldRepeatHitsRule.h">
+      <Filter>Game\Battle</Filter>
     </ClInclude>
     <ClInclude Include="src\Game\Battle\BalanceRules.h">
       <Filter>Game\Battle</Filter>
@@ -3890,6 +3953,12 @@
     <ClInclude Include="src\Game\Audio\VoiceMap.h">
       <Filter>Game\Audio</Filter>
     </ClInclude>
+    <ClInclude Include="src\Game\Audio\SoundSituations.h">
+      <Filter>Game\Audio</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Game\Audio\VoicePairing.h">
+      <Filter>Game\Audio</Filter>
+    </ClInclude>
     <ClInclude Include="src\Game\Audio\VoiceBatch.h">
       <Filter>Game\Audio</Filter>
     </ClInclude>
@@ -3909,6 +3978,12 @@
       <Filter>Game\Audio</Filter>
     </ClInclude>
     <ClInclude Include="src\Game\Audio\RivalVoice.h">
+      <Filter>Game\Audio</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Game\Audio\OldSoundNumbers.h">
+      <Filter>Game\Audio</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Game\Audio\OldSoundNumbersRule.h">
       <Filter>Game\Audio</Filter>
     </ClInclude>
     <ClInclude Include="src\Game\Audio\RivalVoiceText.h">
@@ -4212,6 +4287,18 @@
       <Filter>Game\Battle</Filter>
     </ClInclude>
     <ClInclude Include="src\Game\Menus\BattleCockpit.h">
+      <Filter>Game\Menus</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Game\Menus\EnergyLabel.h">
+      <Filter>Game\Menus</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Game\Menus\OldBarPieces.h">
+      <Filter>Game\Menus</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Game\Menus\EnergyLabelRule.h">
+      <Filter>Game\Menus</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Game\Menus\OldBarPiecesRule.h">
       <Filter>Game\Menus</Filter>
     </ClInclude>
     <ClInclude Include="src\Overlay\Hud\HealthReadout.h">
@@ -6189,6 +6276,9 @@
       <Filter>Overlay\Panels</Filter>
     </ClInclude>
     <ClInclude Include="src\Overlay\Panels\NetworkPalettePanel.h">
+      <Filter>Overlay\Panels</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Overlay\Panels\SoundEffectsImport.h">
       <Filter>Overlay\Panels</Filter>
     </ClInclude>
     <ClInclude Include="src\Overlay\Panels\PatchOptions.h">

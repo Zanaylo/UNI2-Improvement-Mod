@@ -1011,6 +1011,9 @@ namespace GameOffsets
 	constexpr size_t kSearchPathGateWriteSize = 5;
 
 	constexpr uintptr_t kFnMinGuaranteedDamage = 0x12e9a0;
+	constexpr uintptr_t kSiteFrameAdvanceExit = 0x141300;
+	constexpr uintptr_t kSiteCommandTableWindow = 0x4a4225;
+	constexpr uintptr_t kSiteCommandScriptWindow = 0x49744f;
 	constexpr uintptr_t kCharaHoseiMin = 0x21e;
 	constexpr uintptr_t kCharaHoseiBaseMin = 0x21f;
 
@@ -1036,6 +1039,26 @@ namespace GameOffsets
 	constexpr size_t kVectorRecordsBeginAt = 0x10;
 	constexpr size_t kVectorRecordsEndAt = 0x14;
 	constexpr size_t kVectorRecordStride = 0x94;
+	constexpr size_t kVectorOnCounter = 0x30;
+	constexpr size_t kVectorOnRepeat = 0x34;
+
+	constexpr uintptr_t kFnResolveHit = 0x137eb0;
+	constexpr size_t kHitStance = 0x4;
+	constexpr size_t kHitCounter = 0x2c;
+	constexpr size_t kAttackReactions = 0x6;
+	constexpr size_t kAttackReactionStride = 0x8;
+	constexpr size_t kAttackFlags = 0x38;
+	constexpr size_t kParamUsedAttacks = 0x8d4;
+
+	constexpr uintptr_t kFnCorrectDamage = 0x12ef80;
+	constexpr size_t kDamageAttacker = 0x4;
+	constexpr size_t kDamageFlags = 0x34;
+
+	constexpr uintptr_t kFnCockpitDrawPiece = 0x176cf0;
+	constexpr uintptr_t kFnCockpitDrawEnergyPiece = 0x176700;
+	constexpr uintptr_t kSiteEnergyLabels = 0x175dec;
+	constexpr size_t kEnergyLabelLeftAt = 0xf;
+	constexpr size_t kEnergyLabelRightAt = 0x40;
 
 	constexpr uintptr_t kFnBgmCurrent = 0xd6f00;
 	constexpr uintptr_t kFnBgmStart = 0xd6e50;

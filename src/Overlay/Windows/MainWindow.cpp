@@ -631,6 +631,8 @@ void MainWindow::DrawSoundSection()
 	Description("Swap a character's voice, shared sound effects or MBTL announcers.");
 	UiText::Muted("%s", SoundPacks::StatusText());
 
+	m_soundEffectsImport.Draw();
+
 	if (ImGui::Checkbox(TrLabel("Gordeau's voice from the Wagner fight"), &g_modVals.gordeauRivalVoice))
 		Settings::SaveInt("Sounds", "GordeauRivalVoice", g_modVals.gordeauRivalVoice ? 1 : 0);
 

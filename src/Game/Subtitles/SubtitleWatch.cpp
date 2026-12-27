@@ -3,6 +3,7 @@
 #include "Core/logger.h"
 #include "Core/utils.h"
 #include "Game/Engine/GameOffsets.h"
+#include "Game/Audio/OldSoundNumbers.h"
 #include "Game/Engine/GameState.h"
 #include "Game/Subtitles/SubtitleText.h"
 #include "Hooks/GameHook.h"
@@ -172,7 +173,12 @@ void Push(int chara, const char* text)
 
 int __fastcall HookedSePlay(void* self, void* unused, const char* group, int index, void* params)
 {
+	index = OldSoundNumbers::Now(group, index);
+
 	const int played = g_sePlayHook.Original()(self, unused, group, index, params);
+
+	if (played == 0)
+		OldSoundNumbers::NoteSilent(self, group, index);
 
 	if (played == 0 || !g_enabled)
 		return played;

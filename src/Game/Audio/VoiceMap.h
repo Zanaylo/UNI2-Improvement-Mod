@@ -62,4 +62,6 @@ namespace VoiceMap
 
 	void Build(Reader& ours, Reader& theirs, int chara, const std::string& tag,
 		std::vector<Copy>& out);
+
+	void BuildEffects(Reader& ours, Reader& theirs, std::vector<Copy>& out);
 }

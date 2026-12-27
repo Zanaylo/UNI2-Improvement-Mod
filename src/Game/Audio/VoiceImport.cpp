@@ -30,6 +30,8 @@ constexpr Build kBuilds[] = {
 	{ "UNIEL.exe", "UNI", "UNDER NIGHT IN-BIRTH Exe:Late" },
 };
 
+constexpr int kEveryone = -1;
+
 struct Job
 {
 	std::string folder;
@@ -87,12 +89,17 @@ bool WriteWhole(const std::string& path, const uint8_t* data, size_t size)
 	return ok;
 }
 
+const char* OwnerName(int chara)
+{
+	return chara == kEveryone ? "Sound effects" : CharaTables::Name(chara);
+}
+
 void WritePackFile(const std::string& root, int chara, const Build& build)
 {
 	char text[512] = {};
 
 	sprintf_s(text, "[Pack]\r\nName      = %s, %s\r\nAuthor    = \r\nSource    = %s\r\n"
-		"Character = %d\r\n", CharaTables::Name(chara), build.tag, build.title, chara);
+		"Character = %d\r\n", OwnerName(chara), build.tag, build.title, chara);
 
 	WriteWhole(Combine(root, "pack.ini"), reinterpret_cast<const uint8_t*>(text), strlen(text));
 }
@@ -100,7 +107,7 @@ void WritePackFile(const std::string& root, int chara, const Build& build)
 std::string PackFolder(int chara, const Build& build)
 {
 	char id[128] = {};
-	sprintf_s(id, "%s - %s", CharaTables::Name(chara), build.tag);
+	sprintf_s(id, "%s - %s", OwnerName(chara), build.tag);
 
 	strncpy_s(g_pack, id, _TRUNCATE);
 
@@ -189,7 +196,7 @@ int CopyAll(VoiceMap::Reader& theirs, const std::vector<VoiceMap::Copy>& copies,
 bool ReportTaken(int written, const char* source, int chara)
 {
 	sprintf_s(g_status, "%d sound(s) taken from %s for %s. Converting them to Ogg now", written,
-		source, CharaTables::Name(chara));
+		source, chara == kEveryone ? "everyone" : CharaTables::Name(chara));
 
 	LOG("VoiceImport: %s", g_status);
 	return true;
@@ -238,23 +245,20 @@ bool RunVoiceMod(const std::string& folder, int chara)
 	return ReportTaken(written, LeafOf(folder).c_str(), chara);
 }
 
-bool Run(const std::string& folder, int chara)
+bool BuildCopies(VoiceMap::Reader& ours, VoiceMap::Reader& theirs, int chara, const Build& build,
+	std::vector<VoiceMap::Copy>& copies)
 {
-	const Build* const build = BuildFor(folder);
-
-	if (build == nullptr)
+	if (chara == kEveryone)
 	{
-		if (IsVoiceModFolder(folder))
-			return RunVoiceMod(folder, chara);
+		VoiceMap::BuildEffects(ours, theirs, copies);
 
-		strncpy_s(g_status, "that folder holds no UNI executable and no se folder", _TRUNCATE);
-		return false;
+		if (copies.empty())
+			sprintf_s(g_status, "that copy of %s has no different sound effect", build.tag);
+
+		return !copies.empty();
 	}
 
-	const std::unique_ptr<VoiceMap::Reader> ours = VoiceMap::Open(GetModDirectory());
-	const std::unique_ptr<VoiceMap::Reader> theirs = VoiceMap::Open(folder);
-
-	const std::string tag = VoiceMap::TagOf(*ours, chara);
+	const std::string tag = VoiceMap::TagOf(ours, chara);
 
 	if (tag.empty())
 	{
@@ -263,16 +267,34 @@ bool Run(const std::string& folder, int chara)
 	}
 
 	InterlockedExchange(&g_progress, 10);
-
-	std::vector<VoiceMap::Copy> copies;
-	VoiceMap::Build(*ours, *theirs, chara, tag, copies);
+	VoiceMap::Build(ours, theirs, chara, tag, copies);
 
 	if (copies.empty())
+		sprintf_s(g_status, "%s has no voice in that copy of %s", CharaTables::Name(chara), build.tag);
+
+	return !copies.empty();
+}
+
+bool Run(const std::string& folder, int chara)
+{
+	const Build* const build = BuildFor(folder);
+
+	if (build == nullptr)
 	{
-		sprintf_s(g_status, "%s has no voice in that copy of %s", CharaTables::Name(chara),
-			build->tag);
+		if (chara != kEveryone && IsVoiceModFolder(folder))
+			return RunVoiceMod(folder, chara);
+
+		strncpy_s(g_status, "that folder holds no UNI game to take sounds from", _TRUNCATE);
 		return false;
 	}
+
+	const std::unique_ptr<VoiceMap::Reader> ours = VoiceMap::Open(GetModDirectory());
+	const std::unique_ptr<VoiceMap::Reader> theirs = VoiceMap::Open(folder);
+
+	std::vector<VoiceMap::Copy> copies;
+
+	if (!BuildCopies(*ours, *theirs, chara, *build, copies))
+		return false;
 
 	InterlockedExchange(&g_progress, 20);
 
@@ -283,7 +305,7 @@ bool Run(const std::string& folder, int chara)
 
 	if (written == 0)
 	{
-		strncpy_s(g_status, "no voice file could be copied out of that install", _TRUNCATE);
+		strncpy_s(g_status, "no sound could be copied out of that install", _TRUNCATE);
 		RemoveDirectoryTree(root);
 		return false;
 	}
@@ -307,6 +329,41 @@ DWORD WINAPI Worker(void* parameter)
 	InterlockedExchange(&g_progress, 100);
 	InterlockedExchange(&g_busy, 0);
 	return 0;
+}
+
+bool Start(const char* folder, int chara)
+{
+	if (folder == nullptr || folder[0] == 0)
+		return false;
+
+	if (InterlockedCompareExchange(&g_busy, 1, 0) != 0)
+		return false;
+
+	InterlockedExchange(&g_progress, 0);
+	InterlockedExchange(&g_chara, chara);
+	strncpy_s(g_status, "reading that install...", _TRUNCATE);
+
+	Job* const job = new Job{ folder, chara };
+	const HANDLE thread = CreateThread(nullptr, 0, &Worker, job, 0, nullptr);
+
+	if (thread == nullptr)
+	{
+		delete job;
+		InterlockedExchange(&g_busy, 0);
+		strncpy_s(g_status, "the import could not be started", _TRUNCATE);
+		return false;
+	}
+
+	CloseHandle(thread);
+	return true;
+}
+
+void ChoosePack(int chara, const std::string& id)
+{
+	if (chara == kEveryone)
+		SoundPacks::ChooseShared(id);
+	else
+		SoundPacks::Choose(chara, id);
 }
 
 }
@@ -348,32 +405,15 @@ bool VoiceImport::IsSupported(Source source)
 
 bool VoiceImport::Begin(const char* folder, int chara)
 {
-	if (folder == nullptr || folder[0] == 0)
-		return false;
-
 	if (chara < 0 || chara >= CharaTables::GetCharaCount())
 		return false;
 
-	if (InterlockedCompareExchange(&g_busy, 1, 0) != 0)
-		return false;
+	return Start(folder, chara);
+}
 
-	InterlockedExchange(&g_progress, 0);
-	InterlockedExchange(&g_chara, chara);
-	strncpy_s(g_status, "reading that install...", _TRUNCATE);
-
-	Job* const job = new Job{ folder, chara };
-	const HANDLE thread = CreateThread(nullptr, 0, &Worker, job, 0, nullptr);
-
-	if (thread == nullptr)
-	{
-		delete job;
-		InterlockedExchange(&g_busy, 0);
-		strncpy_s(g_status, "the import could not be started", _TRUNCATE);
-		return false;
-	}
-
-	CloseHandle(thread);
-	return true;
+bool VoiceImport::BeginEffects(const char* folder)
+{
+	return Start(folder, kEveryone);
 }
 
 void VoiceImport::Update()
@@ -384,7 +424,7 @@ void VoiceImport::Update()
 	SoundPacks::Scan();
 
 	if (g_pack[0] != '\0')
-		SoundPacks::Choose(static_cast<int>(g_chara), g_pack);
+		ChoosePack(static_cast<int>(g_chara), g_pack);
 
 	ModFiles::Rescan();
 }

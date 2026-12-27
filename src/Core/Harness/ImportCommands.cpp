@@ -1,6 +1,7 @@
 #include "Core/Harness/ImportCommands.h"
 
 #include "Game/Audio/AnnouncerImport.h"
+#include "Game/Audio/VoiceImport.h"
 #include "Game/Customize/PortraitCatalog.h"
 #include "Game/Customize/PortraitChoices.h"
 #include "Game/Customize/PortraitCompose.h"
@@ -12,6 +13,7 @@
 namespace {
 
 constexpr const char* kGameArt = "none";
+constexpr const char* kEffects = "effects";
 
 std::string Argument(const std::string& line, const std::string& verb)
 {
@@ -37,6 +39,18 @@ std::string Announcers(const std::string& line, const std::string& verb)
 		return "error " + AnnouncerImport::StatusText();
 
 	return "ok started " + folder;
+}
+
+std::string Voice(const std::vector<std::string>& words, const std::string& line)
+{
+	if (words.size() < 3)
+		return "error voice <chara|effects> <UNI folder>";
+
+	const std::string folder = Argument(line, words[0] + " " + words[1]);
+	const bool started = words[1] == kEffects ? VoiceImport::BeginEffects(folder.c_str())
+		: VoiceImport::Begin(folder.c_str(), atoi(words[1].c_str()));
+
+	return started ? "ok started" : std::string("error ") + VoiceImport::StatusText();
 }
 
 std::string Portrait(const std::vector<std::string>& words)
@@ -80,6 +94,18 @@ bool ImportCommands::Execute(const std::vector<std::string>& words, const std::s
 	if (verb == "announcers?")
 	{
 		reply = State(AnnouncerImport::IsBusy(), AnnouncerImport::Progress(), AnnouncerImport::StatusText());
+		return true;
+	}
+
+	if (verb == "voice")
+	{
+		reply = Voice(words, line);
+		return true;
+	}
+
+	if (verb == "voice?")
+	{
+		reply = State(VoiceImport::IsBusy(), VoiceImport::Progress(), VoiceImport::StatusText());
 		return true;
 	}
 

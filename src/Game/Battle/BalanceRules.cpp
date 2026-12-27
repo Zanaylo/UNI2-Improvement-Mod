@@ -2,6 +2,10 @@
 
 #include "Core/logger.h"
 #include "Core/utils.h"
+#include "Game/Battle/ArcadeDamage.h"
+#include "Game/Battle/OldCommandWindow.h"
+#include "Game/Battle/OldFrameTiming.h"
+#include "Game/Battle/OldRepeatHits.h"
 #include "Game/Engine/CodeSignatures.h"
 #include "Game/Engine/GameOffsets.h"
 #include "Game/Engine/GameState.h"
@@ -232,6 +236,10 @@ void BalanceRules::SetProfile(Ruleset ruleset, int version)
 	g_ruleset = ruleset;
 	g_version = version;
 	g_warnedInMatch = false;
+	OldFrameTiming::SetOlderGame(ruleset != Ruleset::Uni2);
+	OldCommandWindow::SetOlderGame(ruleset != Ruleset::Uni2);
+	OldRepeatHits::SetOlderGame(ruleset == Ruleset::Uniel || ruleset == Ruleset::Arcade);
+	ArcadeDamage::SetActive(ruleset == Ruleset::Arcade);
 	Recompute();
 	Summarise();
 }

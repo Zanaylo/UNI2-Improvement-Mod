@@ -17,6 +17,7 @@ namespace VoiceImport
 	bool IsSupported(Source source);
 
 	bool Begin(const char* folder, int chara);
+	bool BeginEffects(const char* folder);
 
 	void Update();
 

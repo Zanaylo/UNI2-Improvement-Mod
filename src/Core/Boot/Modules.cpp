@@ -33,6 +33,7 @@
 #include "D3D9/Device/ReleasedTargetGuard.h"
 #include "D3D9/FrameList/FrameListProbe.h"
 #include "D3D9/FrameList/FrameListView.h"
+#include "Game/Audio/OldSoundNumbers.h"
 #include "Game/Audio/AnnouncerImport.h"
 #include "Game/Audio/BgmControl.h"
 #include "Game/Audio/CharaSounds.h"
@@ -274,6 +275,7 @@ const NamedStep kGameHooks[] = {
 	{ "game hooks: colour window", [] { ColourWindow::Install(); }, FeatureCatalog::Id_Palettes },
 	{ "game hooks: random stage", [] { RandomStage::Install(); }, FeatureCatalog::Id_Stages },
 	{ "game hooks: subtitle watch", [] { SubtitleWatch::Install(); }, FeatureCatalog::Id_Subtitles },
+	{ "game hooks: old sound numbers", [] { OldSoundNumbers::Install(); }, FeatureCatalog::Id_GamePatches },
 	{ "game hooks: subtitle text", [] { SubtitleText::Install(); }, FeatureCatalog::Id_Subtitles },
 	{ "game hooks: stage objects", [] { StageObjects::Initialize(); }, FeatureCatalog::Id_Stages },
 	{ "game hooks: stage sampler", [] { StageSampler::Initialize(); }, FeatureCatalog::Id_Stages },

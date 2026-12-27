@@ -4,6 +4,7 @@
 #include "Core/logger.h"
 #include "Core/utils.h"
 #include "Game/Tables/CharaTables.h"
+#include "Game/Patches/PatchSoundFolders.h"
 
 #include <algorithm>
 #include <cctype>
@@ -177,7 +178,8 @@ bool IsWithin(const std::string& relative, const char* folder)
 
 bool IsPatchFolder(const std::string& relative)
 {
-	return IsBattleData(relative) || IsWithin(relative, kHudFolder) || IsWithin(relative, kCommandListFolder);
+	return IsBattleData(relative) || IsWithin(relative, kHudFolder) || IsWithin(relative, kCommandListFolder) ||
+		PatchSoundFolders::Holds(relative);
 }
 
 class PatchNaming : public FileIndexNaming
@@ -202,7 +204,7 @@ bool PatchNaming::Folder(const std::string& path, const std::string& relative, s
 		return true;
 	}
 
-	if (!IsPatchFolder(relative) && relative != kHudParent)
+	if (!IsPatchFolder(relative) && relative != kHudParent && !PatchSoundFolders::Enters(relative))
 		return false;
 
 	renamed = relative;
@@ -533,6 +535,7 @@ void PatchLibrary::Load()
 	g_visuals.oldHud = ReadFlag("OldHud", true);
 	g_visuals.uni1Effects = ReadFlag("Uni1EffectsInUni2", false);
 	g_visuals.uni1Hud = ReadFlag("Uni1HudInUni2", false);
+	g_visuals.uni1Version = PatchVisuals::Uni1Version(BalanceRules::ParseRuleset(ReadText("Patches", "Uni1LookInUni2", "").c_str()));
 
 	Summarise();
 }
@@ -843,6 +846,7 @@ void PatchLibrary::SetVisuals(const PatchVisuals::Choice& choice)
 	WriteFlag("OldHud", choice.oldHud);
 	WriteFlag("Uni1EffectsInUni2", choice.uni1Effects);
 	WriteFlag("Uni1HudInUni2", choice.uni1Hud);
+	WriteText("Patches", "Uni1LookInUni2", BalanceRules::RulesetName(choice.uni1Version));
 }
 
 bool PatchLibrary::ReloadsTables()

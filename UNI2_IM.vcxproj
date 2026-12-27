@@ -299,6 +299,10 @@
     <ClCompile Include="src\Core\HexText.cpp" />
     <ClCompile Include="src\Core\LegacyFolder.cpp" />
     <ClCompile Include="src\Core\FileIndex.cpp" />
+    <ClCompile Include="src\Game\Battle\OldFrameTiming.cpp" />
+    <ClCompile Include="src\Game\Battle\OldCommandWindow.cpp" />
+    <ClCompile Include="src\Game\Battle\ArcadeDamage.cpp" />
+    <ClCompile Include="src\Game\Battle\OldRepeatHits.cpp" />
     <ClCompile Include="src\Game\Battle\BalanceRules.cpp" />
     <ClCompile Include="src\Game\Battle\Rulesets.cpp" />
     <ClCompile Include="src\Game\Battle\MatchBlock.cpp" />
@@ -335,12 +339,15 @@
     <ClCompile Include="src\Game\Audio\WinVoiceVerdict.cpp" />
     <ClCompile Include="src\Game\Audio\WinVoiceWatch.cpp" />
     <ClCompile Include="src\Game\Audio\VoiceMap.cpp" />
+    <ClCompile Include="src\Game\Audio\SoundSituations.cpp" />
+    <ClCompile Include="src\Game\Audio\VoicePairing.cpp" />
     <ClCompile Include="src\Game\Audio\VoiceBatch.cpp" />
     <ClCompile Include="src\Game\Audio\OggReader.cpp" />
     <ClCompile Include="src\Game\Audio\SoundsReadme.cpp" />
     <ClCompile Include="src\Core\SoundOutput.cpp" />
     <ClCompile Include="src\Game\Audio\BgmLibrary.cpp" />
     <ClCompile Include="src\Game\Audio\RivalVoice.cpp" />
+    <ClCompile Include="src\Game\Audio\OldSoundNumbers.cpp" />
     <ClCompile Include="src\Game\Audio\BgmPicker.cpp" />
     <ClCompile Include="src\Game\Audio\BgmLayers.cpp" />
     <ClCompile Include="src\Game\Audio\BgmCeiling.cpp" />
@@ -442,6 +449,8 @@
     <ClCompile Include="src\Game\Engine\GameDraw.cpp" />
     <ClCompile Include="src\Game\Battle\CharaTint.cpp" />
     <ClCompile Include="src\Game\Menus\BattleCockpit.cpp" />
+    <ClCompile Include="src\Game\Menus\EnergyLabel.cpp" />
+    <ClCompile Include="src\Game\Menus\OldBarPieces.cpp" />
     <ClCompile Include="src\Overlay\Hud\HealthReadout.cpp" />
     <ClCompile Include="src\Overlay\Hud\MatchLabelsHud.cpp" />
     <ClCompile Include="src\Overlay\Hud\CharaSwitchHud.cpp" />
@@ -1054,6 +1063,7 @@
     <ClCompile Include="src\Overlay\Panels\ModulesPanel.cpp" />
     <ClCompile Include="src\Overlay\Panels\PalettesPanel.cpp" />
     <ClCompile Include="src\Overlay\Panels\NetworkPalettePanel.cpp" />
+    <ClCompile Include="src\Overlay\Panels\SoundEffectsImport.cpp" />
     <ClCompile Include="src\Overlay\Panels\PatchOptions.cpp" />
     <ClCompile Include="src\Overlay\Panels\TrainingPanel.cpp" />
     <ClCompile Include="src\Overlay\Windows\DebugWindowMeter.cpp" />
@@ -1254,6 +1264,7 @@
     <ClInclude Include="src\Game\Customize\BasePals.h" />
     <ClInclude Include="src\Game\Patches\PatchPacks.h" />
     <ClInclude Include="src\Game\Patches\PatchDelta.h" />
+    <ClInclude Include="src\Game\Patches\PatchSoundFolders.h" />
     <ClInclude Include="src\Game\Patches\PatchVisuals.h" />
     <ClInclude Include="src\Network\NetLog.h" />
     <ClInclude Include="src\Network\NetLink.h" />
@@ -1275,6 +1286,16 @@
     <ClInclude Include="src\Core\HexText.h" />
     <ClInclude Include="src\Core\LegacyFolder.h" />
     <ClInclude Include="src\Core\FileIndex.h" />
+    <ClInclude Include="src\Game\Battle\OldFrameTiming.h" />
+    <ClInclude Include="src\Game\Battle\CodeVariant.h" />
+    <ClInclude Include="src\Game\Battle\CodeVariantRule.h" />
+    <ClInclude Include="src\Game\Battle\OldCommandWindow.h" />
+    <ClInclude Include="src\Game\Battle\OldCommandWindowRule.h" />
+    <ClInclude Include="src\Game\Battle\ArcadeDamage.h" />
+    <ClInclude Include="src\Game\Battle\ArcadeDamageRule.h" />
+    <ClInclude Include="src\Game\Battle\OldRepeatHits.h" />
+    <ClInclude Include="src\Game\Battle\OldFrameTimingRule.h" />
+    <ClInclude Include="src\Game\Battle\OldRepeatHitsRule.h" />
     <ClInclude Include="src\Game\Battle\BalanceRules.h" />
     <ClInclude Include="src\Game\Battle\MatchBlock.h" />
     <ClInclude Include="src\Game\Battle\ScreenShake.h" />
@@ -1311,6 +1332,8 @@
     <ClInclude Include="src\Game\Audio\WinVoiceVerdict.h" />
     <ClInclude Include="src\Game\Audio\WinVoiceWatch.h" />
     <ClInclude Include="src\Game\Audio\VoiceMap.h" />
+    <ClInclude Include="src\Game\Audio\SoundSituations.h" />
+    <ClInclude Include="src\Game\Audio\VoicePairing.h" />
     <ClInclude Include="src\Game\Audio\VoiceBatch.h" />
     <ClInclude Include="src\Game\Audio\OggReader.h" />
     <ClInclude Include="src\Game\Audio\PcmSink.h" />
@@ -1318,6 +1341,8 @@
     <ClInclude Include="src\Core\SoundOutput.h" />
     <ClInclude Include="src\Game\Audio\BgmLibrary.h" />
     <ClInclude Include="src\Game\Audio\RivalVoice.h" />
+    <ClInclude Include="src\Game\Audio\OldSoundNumbers.h" />
+    <ClInclude Include="src\Game\Audio\OldSoundNumbersRule.h" />
     <ClInclude Include="src\Game\Audio\RivalVoiceText.h" />
     <ClInclude Include="src\Game\Audio\BgmPicker.h" />
     <ClInclude Include="src\Game\Audio\BgmLayers.h" />
@@ -1419,6 +1444,10 @@
     <ClInclude Include="src\Game\Engine\GameDraw.h" />
     <ClInclude Include="src\Game\Battle\CharaTint.h" />
     <ClInclude Include="src\Game\Menus\BattleCockpit.h" />
+    <ClInclude Include="src\Game\Menus\EnergyLabel.h" />
+    <ClInclude Include="src\Game\Menus\OldBarPieces.h" />
+    <ClInclude Include="src\Game\Menus\EnergyLabelRule.h" />
+    <ClInclude Include="src\Game\Menus\OldBarPiecesRule.h" />
     <ClInclude Include="src\Overlay\Hud\HealthReadout.h" />
     <ClInclude Include="src\Overlay\Hud\PaletteNameRule.h" />
     <ClInclude Include="src\Overlay\Hud\DrawLease.h" />
@@ -2078,6 +2107,7 @@
     <ClInclude Include="src\Overlay\Panels\ModulesPanel.h" />
     <ClInclude Include="src\Overlay\Panels\PalettesPanel.h" />
     <ClInclude Include="src\Overlay\Panels\NetworkPalettePanel.h" />
+    <ClInclude Include="src\Overlay\Panels\SoundEffectsImport.h" />
     <ClInclude Include="src\Overlay\Panels\PatchOptions.h" />
     <ClInclude Include="src\Overlay\Panels\TrainingPanel.h" />
     <ClInclude Include="src\Training\Meter\MeterTrace.h" />

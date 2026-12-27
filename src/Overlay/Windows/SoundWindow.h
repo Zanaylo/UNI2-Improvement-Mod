@@ -48,6 +48,8 @@ private:
 
 	void DrawChooser(const char* label, int owner);
 	void DrawGetVoice();
+	void PickUniFolder();
+	void TakeUniFolder(const std::string& picked);
 	void DrawOwnerThumb(int owner, const ImVec2& box);
 
 	void SelectOwner(int owner);

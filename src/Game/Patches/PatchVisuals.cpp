@@ -53,6 +53,11 @@ std::string PatchVisuals::Replacement(const std::string& key, const Choice& choi
 	return WithSuffix(key, kUni2EffectSuffix);
 }
 
+BalanceRules::Ruleset PatchVisuals::Uni1Version(BalanceRules::Ruleset saved)
+{
+	return saved != BalanceRules::Ruleset::Uni2 ? saved : Choice().uni1Version;
+}
+
 std::string PatchVisuals::GameKey(const std::string& path)
 {
 	if (path.find(kModFolder) != std::string::npos)

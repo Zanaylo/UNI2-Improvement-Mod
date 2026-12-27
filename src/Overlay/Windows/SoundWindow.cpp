@@ -294,7 +294,7 @@ void SoundWindow::DrawOwnerMenu(int owner)
 			!VoiceImport::IsBusy() && !m_uni.IsRunning()))
 		{
 			SelectOwner(owner);
-			m_uni.BeginFolder("Pick an UNDER NIGHT IN-BIRTH folder or a voice mod folder");
+			PickUniFolder();
 		}
 	}
 
@@ -1030,6 +1030,24 @@ void SoundWindow::DrawNewPack()
 	ImGui::EndPopup();
 }
 
+void SoundWindow::PickUniFolder()
+{
+	m_uni.BeginFolder("Pick an UNDER NIGHT IN-BIRTH folder or a voice mod folder");
+}
+
+void SoundWindow::TakeUniFolder(const std::string& picked)
+{
+	const VoiceImport::Source source = VoiceImport::Detect(picked.c_str());
+
+	if (!VoiceImport::IsSupported(source))
+	{
+		sprintf_s(m_status, "that folder holds %s", VoiceImport::SourceName(source));
+		return;
+	}
+
+	m_importing = VoiceImport::Begin(picked.c_str(), m_chara);
+}
+
 void SoundWindow::DrawGetVoice()
 {
 	if (m_importing && !VoiceImport::IsBusy())
@@ -1041,7 +1059,7 @@ void SoundWindow::DrawGetVoice()
 	ImGui::BeginDisabled(VoiceImport::IsBusy());
 
 	if (ImGui::Button(TrLabel("Get this voice from UNI or a mod...")) && !m_uni.IsRunning())
-		m_uni.BeginFolder("Pick an UNDER NIGHT IN-BIRTH folder or a voice mod folder");
+		PickUniFolder();
 
 	ImGui::EndDisabled();
 
@@ -1049,7 +1067,8 @@ void SoundWindow::DrawGetVoice()
 	UiText::Help("Pick a folder with UNIclr.exe, UNIst.exe or UNIEL.exe to take that game's voice "
 		"for this character, matched line by line. Or pick a voice mod for this game (a folder "
 		"with an se folder inside) to take this character's sounds from it. Either way you get a "
-		"pack for this character only, and running it again replaces what it added.");
+		"pack for this character only, and running it again replaces what it added. Story and win "
+		"quotes stay as they are, because UNI2 has new ones.");
 
 	if (VoiceImport::IsBusy())
 	{
@@ -1429,14 +1448,7 @@ void SoundWindow::PumpDialogs()
 	}
 
 	if (m_uni.TakeResult(picked) && !picked.empty())
-	{
-		const VoiceImport::Source source = VoiceImport::Detect(picked.c_str());
-
-		if (VoiceImport::IsSupported(source))
-			m_importing = VoiceImport::Begin(picked.c_str(), m_chara);
-		else
-			sprintf_s(m_status, "that folder holds %s", VoiceImport::SourceName(source));
-	}
+		TakeUniFolder(picked);
 
 	if (m_announcers.TakeResult(picked) && !picked.empty())
 	{

@@ -3,6 +3,9 @@
 #include "Core/FileIndex.h"
 #include "Core/utils.h"
 #include "Game/Audio/SeList.h"
+#include "Game/Audio/SoundSituations.h"
+#include "Game/Audio/VoicePairing.h"
+#include "Game/Files/UnielCipher.h"
 
 #include <Windows.h>
 
@@ -12,18 +15,13 @@
 
 namespace {
 
-struct Group
-{
-	const char* parent;
-	bool byName;
-	bool notes;
-};
-
-constexpr Group kGroups[] = {
-	{ "se\\battle_se", false, true },
-	{ "se\\winner_message", false, false },
-	{ "se\\talk", true, false },
-};
+constexpr const char* kVoices = "se\\battle_se";
+constexpr const char* kSharedEffects = "se\\normal_se";
+constexpr const char* kSharedListFolder = "se";
+constexpr const char* kSharedList = "normal_se_list.txt";
+constexpr const char* kMenuSound = "_system_";
+constexpr const char* kListMark = "file";
+constexpr const char* kSituationMark = "selist";
 
 std::string Combine(const std::string& folder, const std::string& name)
 {
@@ -74,16 +72,11 @@ bool WearsTag(const std::string& name, const std::string& tag)
 	return before >= '0' && before <= '9';
 }
 
-std::string OurFolder(const Group& group, int chara, const std::string& tag)
-{
-	return Combine(group.parent, group.byName ? tag : CharaFolder(chara));
-}
-
-std::string TheirFolder(VoiceMap::Reader& reader, const Group& group, const std::string& tag)
+std::string TheirFolder(VoiceMap::Reader& reader, const std::string& tag)
 {
 	std::vector<std::string> folders;
 
-	if (!reader.SubFolders(group.parent, folders))
+	if (!reader.SubFolders(kVoices, folders))
 		return std::string();
 
 	for (const std::string& folder : folders)
@@ -95,12 +88,42 @@ std::string TheirFolder(VoiceMap::Reader& reader, const Group& group, const std:
 	return std::string();
 }
 
-bool ListFor(VoiceMap::Reader& reader, const std::string& tag, SeList::File& out)
+struct Texts
 {
+	SeList::File list;
+	SoundSituations::Table situations;
+};
+
+bool ReadFirst(VoiceMap::Reader& reader, const std::string& folder,
+	const std::vector<std::string>& names, std::vector<uint8_t>& out)
+{
+	for (const std::string& name : names)
+	{
+		if (reader.Read(folder, name, out))
+			return true;
+	}
+
+	return false;
+}
+
+std::string TextWith(std::vector<uint8_t>& bytes, const char* mark)
+{
+	const std::string text = SeList::Text(bytes);
+
+	if (text.find(mark) != std::string::npos)
+		return text;
+
+	UnielCipher::Decrypt(bytes);
+	return SeList::Text(bytes);
+}
+
+Texts TextsFor(VoiceMap::Reader& reader, const std::string& tag)
+{
+	Texts texts;
 	std::vector<std::string> folders;
 
 	if (!reader.SubFolders("data", folders))
-		return false;
+		return texts;
 
 	for (const std::string& folder : folders)
 	{
@@ -111,136 +134,150 @@ bool ListFor(VoiceMap::Reader& reader, const std::string& tag, SeList::File& out
 
 		std::vector<uint8_t> bytes;
 
-		if (!reader.Read(folder, "_se_list.txt", bytes) &&
-			!reader.Read(folder, name + "_se_list.txt", bytes))
-		{
+		if (!ReadFirst(reader, folder, { "_se_list.txt", name + "_se_list.txt" }, bytes))
 			continue;
-		}
 
-		SeList::Parse(SeList::Text(bytes), out);
-		return true;
+		SeList::Parse(TextWith(bytes, kListMark), texts.list);
+
+		if (ReadFirst(reader, folder, { name + "_selist.txt", name + "_se_category.txt" }, bytes))
+			texts.situations = SoundSituations::Parse(TextWith(bytes, kSituationMark));
+
+		return texts;
 	}
 
-	return false;
+	return texts;
 }
 
-void MapSource(const std::vector<std::string>& files, const SeList::File& list,
-	std::map<std::string, std::string>& outNotes, std::map<std::string, std::string>& outNumbers)
+void AddUses(const SoundSituations::Uses& uses, bool first, SoundSituations::Uses& out)
 {
-	std::map<std::string, std::string> present;
+	out.names.insert(out.names.end(), uses.names.begin(), uses.names.end());
+	out.matchup = uses.matchup && (first || out.matchup);
+}
+
+std::vector<VoicePairing::Line> LinesOf(const std::vector<std::string>& files, const Texts& texts)
+{
+	std::vector<VoicePairing::Line> lines(files.size());
+	std::map<std::string, size_t> places;
+
+	for (size_t i = 0; i < files.size(); ++i)
+	{
+		const std::string stem = WithoutExtension(files[i]);
+
+		lines[i].number = SeList::Number(stem);
+		places[FileIndex::Key(stem)] = i;
+	}
+
+	for (const SeList::Row& row : texts.list.rows)
+	{
+		const auto place = places.find(FileIndex::Key(row.stem));
+
+		if (place == places.end())
+			continue;
+
+		VoicePairing::Line& line = lines[place->second];
+
+		if (line.words.empty())
+			line.words = SeList::NoteKey(row.note);
+
+		const SoundSituations::Uses uses = SoundSituations::Of(texts.situations, row.index);
+
+		if (!uses.names.empty())
+			AddUses(uses, line.uses.names.empty(), line.uses);
+	}
+
+	return lines;
+}
+
+using Stems = std::map<std::string, std::string>;
+
+std::map<std::string, std::string> FilesByStem(VoiceMap::Reader& reader, const std::string& folder)
+{
+	std::map<std::string, std::string> out;
+	std::vector<std::string> files;
+
+	reader.List(folder, files);
 
 	for (const std::string& file : files)
-		present[FileIndex::Key(WithoutExtension(file))] = file;
+		out[FileIndex::Key(WithoutExtension(file))] = file;
 
-	for (const auto& entry : present)
-	{
-		const std::string number = SeList::Number(WithoutExtension(entry.second));
+	return out;
+}
 
-		if (!number.empty() && outNumbers.find(number) == outNumbers.end())
-			outNumbers[number] = entry.second;
-	}
+Stems SameNames(VoiceMap::Reader& reader, const std::string& folder)
+{
+	Stems stems;
+
+	for (const auto& entry : FilesByStem(reader, folder))
+		stems[entry.first] = entry.first;
+
+	return stems;
+}
+
+std::map<int, std::string> SharedSlots(VoiceMap::Reader& reader)
+{
+	std::map<int, std::string> slots;
+	std::vector<uint8_t> bytes;
+
+	if (!reader.Read(kSharedListFolder, kSharedList, bytes))
+		return slots;
+
+	SeList::File list;
+	SeList::Parse(TextWith(bytes, kListMark), list);
 
 	for (const SeList::Row& row : list.rows)
 	{
-		const std::string key = SeList::NoteKey(row.note);
-
-		if (key.empty() || outNotes.find(key) != outNotes.end())
-			continue;
-
-		const auto found = present.find(FileIndex::Key(row.stem));
-
-		if (found == present.end())
-			continue;
-
-		outNotes[key] = found->second;
+		if (row.index >= 0)
+			slots[row.index] = FileIndex::Key(row.stem);
 	}
+
+	return slots;
 }
 
-void MapOurNotes(const SeList::File& list, std::map<std::string, std::string>& out)
+Stems SameSlots(VoiceMap::Reader& ours, VoiceMap::Reader& theirs)
 {
-	for (const SeList::Row& row : list.rows)
-	{
-		const std::string key = SeList::NoteKey(row.note);
+	Stems stems;
+	const std::map<int, std::string> theirSlots = SharedSlots(theirs);
 
-		if (!key.empty())
-			out[FileIndex::Key(row.stem)] = key;
+	for (const auto& slot : SharedSlots(ours))
+	{
+		const auto found = theirSlots.find(slot.first);
+
+		if (found == theirSlots.end() || slot.second.find(kMenuSound) != std::string::npos)
+			continue;
+
+		stems[slot.second] = found->second;
 	}
+
+	return stems;
 }
 
-void PairGroup(VoiceMap::Reader& ours, VoiceMap::Reader& theirs, const Group& group, int chara,
-	const std::string& tag, const SeList::File& ourList, std::vector<VoiceMap::Copy>& out)
+void AddEffects(VoiceMap::Reader& ours, VoiceMap::Reader& theirs, const std::string& folder,
+	const Stems& stems, std::vector<VoiceMap::Copy>& out)
 {
-	const std::string ourFolder = OurFolder(group, chara, tag);
-	const std::string theirFolder = TheirFolder(theirs, group, tag);
+	const std::map<std::string, std::string> ourFiles = FilesByStem(ours, folder);
+	const std::map<std::string, std::string> theirFiles = FilesByStem(theirs, folder);
 
-	if (theirFolder.empty())
-		return;
-
-	std::vector<std::string> ourFiles;
-	std::vector<std::string> theirFiles;
-
-	if (!ours.List(ourFolder, ourFiles) || ourFiles.empty())
-		return;
-
-	if (!theirs.List(theirFolder, theirFiles) || theirFiles.empty())
-		return;
-
-	SeList::File theirList;
-	std::map<std::string, std::string> ourNotes;
-
-	if (group.notes)
+	for (const auto& stem : stems)
 	{
-		ListFor(theirs, tag, theirList);
-		MapOurNotes(ourList, ourNotes);
-	}
+		const auto mine = ourFiles.find(stem.first);
+		const auto other = theirFiles.find(stem.second);
 
-	std::map<std::string, std::string> notes;
-	std::map<std::string, std::string> numbers;
-	MapSource(theirFiles, theirList, notes, numbers);
-
-	std::map<std::string, std::string> picked;
-	std::map<std::string, bool> spent;
-
-	for (const std::string& file : ourFiles)
-	{
-		const auto ourNote = ourNotes.find(FileIndex::Key(WithoutExtension(file)));
-
-		if (ourNote == ourNotes.end())
+		if (mine == ourFiles.end() || other == theirFiles.end())
 			continue;
 
-		const auto found = notes.find(ourNote->second);
+		std::vector<uint8_t> newer;
+		std::vector<uint8_t> older;
 
-		if (found == notes.end())
+		if (!ours.Read(folder, mine->second, newer) || !theirs.Read(folder, other->second, older))
 			continue;
 
-		picked[file] = found->second;
-		spent[FileIndex::Key(found->second)] = true;
-	}
-
-	for (const std::string& file : ourFiles)
-	{
-		if (picked.find(file) != picked.end())
-			continue;
-
-		const auto found = numbers.find(SeList::Number(WithoutExtension(file)));
-
-		if (found == numbers.end() || spent.find(FileIndex::Key(found->second)) != spent.end())
-			continue;
-
-		picked[file] = found->second;
-	}
-
-	for (const std::string& file : ourFiles)
-	{
-		const auto found = picked.find(file);
-
-		if (found == picked.end())
+		if (newer == older)
 			continue;
 
 		VoiceMap::Copy copy;
-		copy.sourceFolder = theirFolder;
-		copy.sourceFile = found->second;
-		copy.target = Combine(ourFolder, file);
+		copy.sourceFolder = folder;
+		copy.sourceFile = other->second;
+		copy.target = Combine(folder, mine->second);
 
 		out.push_back(copy);
 	}
@@ -367,7 +404,7 @@ std::string VoiceMap::TagOf(Reader& ours, int chara)
 {
 	std::vector<std::string> files;
 
-	if (!ours.List(Combine("se\\battle_se", CharaFolder(chara)), files) || files.empty())
+	if (!ours.List(Combine(kVoices, CharaFolder(chara)), files) || files.empty())
 		return std::string();
 
 	const std::string stem = WithoutExtension(files.front());
@@ -387,9 +424,37 @@ void VoiceMap::Build(Reader& ours, Reader& theirs, int chara, const std::string&
 	if (tag.empty())
 		return;
 
-	SeList::File ourList;
-	ListFor(ours, CharaFolder(chara), ourList);
+	const std::string ourFolder = Combine(kVoices, CharaFolder(chara));
+	const std::string theirFolder = TheirFolder(theirs, tag);
 
-	for (const Group& group : kGroups)
-		PairGroup(ours, theirs, group, chara, tag, ourList, out);
+	std::vector<std::string> ourFiles;
+	std::vector<std::string> theirFiles;
+
+	if (theirFolder.empty() || !ours.List(ourFolder, ourFiles) || !theirs.List(theirFolder, theirFiles))
+		return;
+
+	const std::vector<int> found = VoicePairing::Match(
+		LinesOf(ourFiles, TextsFor(ours, CharaFolder(chara))),
+		LinesOf(theirFiles, TextsFor(theirs, tag)));
+
+	for (size_t i = 0; i < ourFiles.size(); ++i)
+	{
+		if (found[i] < 0)
+			continue;
+
+		Copy copy;
+		copy.sourceFolder = theirFolder;
+		copy.sourceFile = theirFiles[found[i]];
+		copy.target = Combine(ourFolder, ourFiles[i]);
+
+		out.push_back(copy);
+	}
+}
+
+void VoiceMap::BuildEffects(Reader& ours, Reader& theirs, std::vector<Copy>& out)
+{
+	out.clear();
+
+	AddEffects(ours, theirs, kVoices, SameNames(ours, kVoices), out);
+	AddEffects(ours, theirs, kSharedEffects, SameSlots(ours, theirs), out);
 }

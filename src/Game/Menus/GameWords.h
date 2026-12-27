@@ -4,7 +4,7 @@
 
 namespace GameWords
 {
-	using LookUpFn = const char*(*)(const char* text, const char** next);
+	using LookUpFn = const char*(*)(const char* text, size_t* length);
 
 	constexpr int kMaxDepth = 4;
 
@@ -12,17 +12,17 @@ namespace GameWords
 	{
 		while (*text != '\0' && used + 1 < size)
 		{
-			const char* next = nullptr;
-			const char* const word = *text == '<' && depth < kMaxDepth ? lookUp(text, &next) : nullptr;
+			size_t length = 0;
+			const char* const word = *text == '<' && depth < kMaxDepth ? lookUp(text, &length) : nullptr;
 
-			if (word == nullptr || next == nullptr || next <= text)
+			if (word == nullptr || length == 0)
 			{
 				out[used++] = *text++;
 				continue;
 			}
 
 			used = ExpandInto(word, lookUp, out, used, size, depth + 1);
-			text = next;
+			text += length;
 		}
 
 		return used;

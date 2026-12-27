@@ -57,6 +57,7 @@ volatile LONG g_changed = 0;
 volatile LONG g_revision = 0;
 volatile LONG g_wantScan = 0;
 volatile LONG g_busy = 0;
+volatile LONG g_leftBehind = 0;
 
 char g_status[192] = "not scanned yet";
 
@@ -220,6 +221,12 @@ bool CacheIsFresh(const std::string& source, const std::string& cache)
 	return CompareFileTime(&cacheInfo.ftLastWriteTime, &sourceInfo.ftLastWriteTime) >= 0;
 }
 
+void ScanForLeftBehind()
+{
+	if (InterlockedExchange(&g_leftBehind, 0) != 0)
+		SoundPacks::RequestScan();
+}
+
 DWORD WINAPI Worker(void* parameter)
 {
 	std::vector<Conversion>* const jobs = static_cast<std::vector<Conversion>*>(parameter);
@@ -262,6 +269,7 @@ DWORD WINAPI Worker(void* parameter)
 	InterlockedIncrement(&g_revision);
 	InterlockedExchange(&g_changed, 1);
 	InterlockedExchange(&g_busy, 0);
+	ScanForLeftBehind();
 	return 0;
 }
 
@@ -271,7 +279,14 @@ void StartWorker(std::vector<Conversion>& jobs)
 		return;
 
 	if (InterlockedCompareExchange(&g_busy, 1, 0) != 0)
+	{
+		InterlockedExchange(&g_leftBehind, 1);
+
+		if (g_busy == 0)
+			ScanForLeftBehind();
+
 		return;
+	}
 
 	std::vector<Conversion>* const owned = new std::vector<Conversion>(jobs);
 	const HANDLE thread = CreateThread(nullptr, 0, &Worker, owned, 0, nullptr);

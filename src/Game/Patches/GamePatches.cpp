@@ -10,6 +10,8 @@
 #include "Game/Engine/GameOffsets.h"
 #include "Game/Engine/GameState.h"
 #include "Game/Engine/OnlineState.h"
+#include "Game/Menus/EnergyLabel.h"
+#include "Game/Menus/OldBarPieces.h"
 #include "Game/Patches/InstalledBuild.h"
 #include "Game/Patches/PatchDigestCache.h"
 #include "Game/Patches/PatchRoster.h"
@@ -23,6 +25,7 @@ namespace {
 
 constexpr long kLoggedReads = 600;
 constexpr long kLoggedMisses = 100;
+constexpr const char* kBarArt = "grpdat\\cockpit\\gauge_00.dds";
 
 SRWLOCK g_lock = SRWLOCK_INIT;
 std::string g_prefix;
@@ -46,15 +49,36 @@ char g_status[256] = "not loaded";
 
 FileIndex g_look;
 
+const std::string* FindVisual(const GamePatches::Patch& patch, const std::string& key);
+
+bool ShowsOldBars()
+{
+	if (BalanceRules::ActiveRuleset() == BalanceRules::Ruleset::Uni2)
+		return PatchLibrary::Visuals().uni1Hud && g_look.Find(kBarArt) != nullptr;
+
+	const GamePatches::Patch* const active = PatchLibrary::Get(g_active);
+
+	return active != nullptr && FindVisual(*active, kBarArt) != nullptr;
+}
+
+void PlaceBars()
+{
+	const bool oldFrame = ShowsOldBars();
+
+	EnergyLabel::SetOldFrame(oldFrame);
+	OldBarPieces::SetOldFrame(oldFrame);
+}
+
 void IndexLook()
 {
 	FileIndex look;
+	const PatchVisuals::Choice& choice = PatchLibrary::Visuals();
 
-	for (int i = 0; i < PatchLibrary::Count() && PatchLibrary::Visuals().DressesUni2(); ++i)
+	for (int i = 0; i < PatchLibrary::Count() && choice.DressesUni2(); ++i)
 	{
 		const GamePatches::Patch* const patch = PatchLibrary::Get(i);
 
-		if (patch == nullptr || !patch->present || patch->ruleset != BalanceRules::Ruleset::Clr)
+		if (patch == nullptr || !patch->present || patch->ruleset != choice.uni1Version)
 			continue;
 
 		PatchLibrary::EnsureIndexed(i);
@@ -66,6 +90,7 @@ void IndexLook()
 	AcquireSRWLockExclusive(&g_lock);
 	g_look.Swap(look);
 	ReleaseSRWLockExclusive(&g_lock);
+	PlaceBars();
 }
 
 const std::string* FindVisual(const GamePatches::Patch& patch, const std::string& key)
@@ -132,6 +157,7 @@ bool ApplyPatch(int index)
 
 	Take(index, prefix);
 	BalanceRules::SetProfile(patch->ruleset, patch->version);
+	PlaceBars();
 
 	sprintf_s(g_status, "using %s: %d file(s), %d of %d characters", patch->name.c_str(),
 		patch->coverage.files, patch->coverage.characters, patch->coverage.charactersWanted);
@@ -145,6 +171,7 @@ void ApplyInstalled()
 	DataSearchPath::Release();
 	BalanceRules::Release();
 	Take(-1, std::string());
+	PlaceBars();
 
 	strncpy_s(g_status, "using the installed game", _TRUNCATE);
 	LOG("GamePatches: %s", g_status);

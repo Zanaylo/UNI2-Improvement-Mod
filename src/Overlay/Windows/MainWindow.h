@@ -1,6 +1,7 @@
 ﻿#pragma once
 
 #include "Overlay/Framework/IWindow.h"
+#include "Overlay/Panels/SoundEffectsImport.h"
 
 struct IDirect3DTexture9;
 
@@ -49,6 +50,7 @@ private:
 	void DrawPalettesSection();
 	void DrawMiscSection();
 
+	SoundEffectsImport m_soundEffectsImport;
 	IDirect3DTexture9* m_logo = nullptr;
 	bool m_logoTried = false;
 };
