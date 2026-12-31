@@ -10,6 +10,8 @@ $ErrorActionPreference = "Stop"
 $root = Split-Path -Parent $PSScriptRoot
 $export = Join-Path $root "export"
 
+. (Join-Path $PSScriptRoot "export_folder.ps1")
+
 function Get-ModVersion {
     $info = Join-Path $root "src\Core\info.h"
     $line = Select-String -Path $info -Pattern '#define\s+UNI2_IM_VERSION\s+"([^"]+)"'
@@ -82,9 +84,8 @@ foreach ($file in @($dll, $loader, $updater)) {
     if (-not (Test-Path $file)) { throw "missing $file" }
 }
 
-if (Test-Path $stage) { Remove-Item $stage -Recurse -Force }
+Clear-ExportFolder -Folder $export -Version $version
 New-Item -ItemType Directory -Force $stage | Out-Null
-if (Test-Path $zip) { Remove-Item $zip -Force }
 
 Copy-Item $dll $stage
 Copy-Item $loader $stage

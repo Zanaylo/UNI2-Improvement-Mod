@@ -42,6 +42,7 @@
 #include "Training/Dummy/PlayerControl.h"
 #include "Training/FrameStepper.h"
 #include "Training/Meter/FrameMeter.h"
+#include "Training/Meter/LateDefenceNotice.h"
 #include "Training/QuickTraining.h"
 #include "Training/SaveStates/TakeoverSaveStates.h"
 #include "Training/SaveStates/TakeoverSlots.h"
@@ -409,6 +410,22 @@ void DrawChargeMeterToggle()
 	}
 }
 
+void DrawLateDefenceToggle()
+{
+	if (!Shows(TrainingItems::Item_LateDefence))
+		return;
+
+	bool visible = LateDefenceNotice::IsVisible();
+	if (ImGui::Checkbox(TrLabel("Late block and tech"), &visible))
+		LateDefenceNotice::SetVisible(visible);
+
+	if (ImGui::IsItemHovered())
+	{
+		ImGui::SetTooltip(Tr("Shows how many frames late you blocked or teched a throw, next to the game's "
+			"messages like RECOVER.\nTraining and replays only, never online.\nDefault: off."));
+	}
+}
+
 void DrawReloadMeterToggle()
 {
 	if (!Shows(TrainingItems::Item_ReloadMeter))
@@ -558,6 +575,7 @@ void DrawHitboxControls()
 	DrawProrationToggle();
 	DrawChargeMeterToggle();
 	DrawReloadMeterToggle();
+	DrawLateDefenceToggle();
 	DrawHideHudToggle();
 	DrawHideCharactersToggle();
 	DrawHideEffectsToggle();

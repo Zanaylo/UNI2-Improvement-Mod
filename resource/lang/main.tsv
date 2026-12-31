@@ -1244,7 +1244,6 @@ Windows moves background apps to the slow cores and limits their timer. This kee
 Windows takes the 1 ms timer away from the game while it is in the background, so after an alt-tab the engine can sleep 15.6 ms instead of 1. This keeps the 1 ms timer and asks for it again when you come back.	Mantém o timer de 1 ms quando o jogo vai para segundo plano e o pede de novo quando você volta. Sem isso, depois de um alt-tab o jogo pode dormir 15,6 ms em vez de 1.	Mantiene el temporizador de 1 ms cuando el juego pasa a segundo plano y lo vuelve a pedir cuando regresas. Sin esto, después de un alt-tab el juego puede dormir 15,6 ms en vez de 1.
 With that Windows compatibility option ticked for the game, exclusive fullscreen can drop to 30 fps. This unticks it for you when the game starts. Default: on.	Desmarca no jogo a opção de compatibilidade do Windows \"Desabilitar otimizações de tela inteira\" quando ele inicia. Marcada, ela pode derrubar a tela cheia exclusiva para 30 fps. Padrão: ligado.	Desmarca en el juego la opción de compatibilidad de Windows \"Deshabilitar optimizaciones de pantalla completa\" cuando inicia. Marcada, puede bajar la pantalla completa exclusiva a 30 fps. Predeterminado: activado.
 Write network events to the log	Gravar eventos de rede no log	Escribir eventos de red en el log
-Writes the sound that plays now to a file of your own, exactly as the game keeps it.	Salva o som que está tocando agora num arquivo seu, exatamente como o jogo guarda.	Guarda el sonido que suena ahora en un archivo tuyo, tal como lo guarda el juego.
 from	origem	origen
 meaning	significado	significado
 ms	ms	ms
@@ -1352,7 +1351,7 @@ Pick a mod or add-on in the list to see its details.	Escolha um mod ou add-on na
 Reload Lua	Recarregar Lua	Recargar Lua
 Restart the game to apply this add-on.	Reinicie o jogo para aplicar este add-on.	Reinicia el juego para aplicar este add-on.
 Settings	Configurações	Configuración
-The game's own colour slots from Customize.	Os slots de cor do próprio jogo em Customize.	Los slots de color propios del juego en Customize.
+The game's colour slots from Customize.	Os slots de cor do próprio jogo em Customize.	Los slots de color propios del juego en Customize.
 The old palette list, kept for older files.	Lista antiga de paletas, mantida para arquivos antigos.	Lista anterior de paletas, conservada para archivos antiguos.
 The palette each player wears, the editor and the library.	Paleta de cada jogador, editor e biblioteca.	Paleta de cada jugador, editor y biblioteca.
 Turn off	Desligar	Desactivar
@@ -1398,7 +1397,7 @@ Search character	Pesquisar personagem	Buscar personaje
 Sound effects	Efeitos sonoros	Efectos de sonido
 The last replay needs %s. Watch loads it for you and plays.	O último replay precisa da versão %s. Assistir carrega e reproduz automaticamente.	La última repetición necesita %s. Ver la carga y la reproduce automáticamente.
 Voices	Vozes	Voces
-Voices lists only this character's own voice lines. Sound effects lists the shared battle and hit effects this character uses. Existing voice packs keep working the same way.	Vozes mostra apenas as falas do próprio personagem. Efeitos sonoros mostra os efeitos compartilhados de luta e golpe usados por ele. Pacotes de voz existentes continuam funcionando normalmente.	Voces muestra solo las líneas de voz del personaje. Efectos de sonido muestra los efectos compartidos de combate y golpe que usa. Los paquetes de voz existentes siguen funcionando igual.
+Voices lists only this character's voice lines. Sound effects lists the shared battle and hit effects this character uses. Existing voice packs keep working the same way.	Vozes mostra apenas as falas do próprio personagem. Efeitos sonoros mostra os efeitos compartilhados de luta e golpe usados por ele. Pacotes de voz existentes continuam funcionando normalmente.	Voces muestra solo las líneas de voz del personaje. Efectos de sonido muestra los efectos compartidos de combate y golpe que usa. Los paquetes de voz existentes siguen funcionando igual.
 WIN	VITÓRIA	VICTORIA
 vs	vs	vs
 Alternate character art for character select, versus, battle gauge and menus.	Arte alternativa dos personagens para seleção, versus, barra de vida e menus.	Arte alternativo de personajes para selección, versus, barra de vida y menús.
@@ -1542,7 +1541,7 @@ Your screen runs at %d Hz. Predicted frames need more than 60 Hz.	Sua tela está
 Starting.	Iniciando.	Iniciando.
 Not running yet: %s	Ainda não está rodando: %s	Todavía no funciona: %s
 %.0f predicted frames a second on a %d Hz screen.	%.0f frames previstos por segundo numa tela de %d Hz.	%.0f frames predichos por segundo en una pantalla de %d Hz.
-Steam's FPS counter still only shows on the game's own frames, so it can flicker.	O contador de FPS da Steam ainda só aparece nos frames do próprio jogo, então pode piscar.	El contador de FPS de Steam todavía solo aparece en los frames del propio juego, así que puede parpadear.
+Steam's FPS counter still only shows on the game's frames, so it can flicker.	O contador de FPS da Steam ainda só aparece nos frames do próprio jogo, então pode piscar.	El contador de FPS de Steam todavía solo aparece en los frames del propio juego, así que puede parpadear.
 Predicted frames	Frames previstos	Frames predichos
 Predict frames above 60 Hz	Prever frames acima de 60 Hz	Predecir frames por encima de 60 Hz
 The game makes 60 frames a second. On a faster screen this fills the refreshes in between with the last frame moved ahead: characters, effects and camera. The game and your inputs do not change. Needs Direct3D 11 or Direct3D 12. Game default: off.	O jogo gera 60 frames por segundo. Numa tela mais rápida, preenche as atualizações intermediárias com o último frame adiantado: personagens, efeitos e câmera. O jogo e seus inputs não mudam. Precisa do Direct3D 11 ou Direct3D 12. Padrão do jogo: desligado.	El juego genera 60 frames por segundo. En una pantalla más rápida, llena las actualizaciones intermedias con el último frame adelantado: personajes, efectos y cámara. El juego y tus inputs no cambian. Necesita Direct3D 11 o Direct3D 12. Predeterminado del juego: desactivado.
@@ -1685,8 +1684,35 @@ UNI1 HUD	HUD do UNI1	HUD de UNI1
 UNI2 shows UNI1's hit sparks, shields and special move effects. Only you see it. Applies from the next match. Default: off.	O UNI2 mostra os efeitos de impacto, escudo e golpes especiais do UNI1. Só você vê. Vale a partir da próxima partida. Padrão: desligado.	UNI2 muestra los efectos de impacto, escudo y movimientos especiales de UNI1. Solo tú lo ves. Se aplica desde la próxima partida. Predeterminado: desactivado.
 UNI2 shows UNI1's health bars and gauges. Only you see it. Applies from the next match. Default: off.	O UNI2 mostra as barras de vida e os medidores do UNI1. Só você vê. Vale a partir da próxima partida. Padrão: desligado.	UNI2 muestra las barras de vida y los medidores de UNI1. Solo tú lo ves. Se aplica desde la próxima partida. Predeterminado: desactivado.
 UNI1 version	Versão do UNI1	Versión de UNI1
-The UNI1 version whose effects and HUD UNI2 shows. Characters that version did not have keep UNI2's. Applies from the next match. Default: UNI1 [cl-r].	A versão do UNI1 de onde vêm os efeitos e o HUD. Personagens que não existiam nela mantêm os do UNI2. Vale a partir da próxima partida. Padrão: UNI1 [cl-r].	La versión de UNI1 de donde salen los efectos y el HUD. Los personajes que no existían en ella mantienen los de UNI2. Se aplica desde la próxima partida. Predeterminado: UNI1 [cl-r].
+Arcade	Arcade	Arcade
+Arcade not fixed	Arcade não corrigido	Arcade sin corregir
+The UNI1 version whose effects and HUD UNI2 shows. Characters that version did not have keep UNI2's. Arcade not fixed keeps the wrong pictures of the first conversion. Applies from the next match. Default: UNI1 [cl-r].	A versão do UNI1 de onde vêm os efeitos e o HUD. Personagens que não existiam nela mantêm os do UNI2. Arcade não corrigido mantém as imagens erradas da primeira conversão. Vale a partir da próxima partida. Padrão: UNI1 [cl-r].	La versión de UNI1 de donde salen los efectos y el HUD. Los personajes que no existían en ella mantienen los de UNI2. Arcade sin corregir mantiene las imágenes erróneas de la primera conversión. Se aplica desde la próxima partida. Predeterminado: UNI1 [cl-r].
 Gordeau's voice from the Wagner fight	Voz do Gordeau na luta contra o Wagner	Voz de Gordeau en la pelea contra Wagner
 Gordeau has a second set of battle lines, normally heard only against Wagner. Turn this on to hear it against everyone. Only you hear it. Applies from the next match. Default: off.	O Gordeau tem um segundo conjunto de falas de luta, que normalmente só toca contra o Wagner. Ligue para ouvir contra todos. Só você ouve. Vale a partir da próxima partida. Padrão: desligado.	Gordeau tiene un segundo conjunto de frases de combate que normalmente solo suena contra Wagner. Actívalo para oírlo contra todos. Solo tú lo oyes. Se aplica desde la próxima partida. Predeterminado: desactivado.
 The other player is choosing a character	O outro jogador está escolhendo um personagem	El otro jugador está eligiendo un personaje
 Leave the room	Sair da sala	Salir de la sala
+Extra input delay	Atraso extra dos comandos	Retraso extra de los controles
+Your keyboard and controller reach the game this much later, to match the lag of another setup. One frame is 16.7 ms. Works offline and online, and only for you.\nDouble-click to type a value.\nGame default: 0 ms.	O teclado e o controle chegam ao jogo com esse atraso, para igualar o de outro aparelho. Um frame são 16,7 ms. Funciona offline e online, e só para você.\nClique duas vezes para digitar um valor.\nPadrão do jogo: 0 ms.	El teclado y el control llegan al juego con este retraso, para igualar el de otro equipo. Un frame son 16,7 ms. Funciona offline y online, y solo para ti.\nHaz doble clic para escribir un valor.\nValor del juego: 0 ms.
+Late block and tech	Defesa e tech atrasados	Bloqueo y tech tardíos
+Shows how many frames late you blocked or teched a throw, next to the game's messages like RECOVER.\nTraining and replays only, never online.\nDefault: off.	Mostra com quantos frames de atraso você defendeu ou fez o tech de um agarrão, junto das mensagens do jogo, como RECOVER.\nSó no treino e nos replays, nunca online.\nPadrão: desligado.	Muestra con cuántos frames de retraso bloqueaste o hiciste tech a un agarre, junto a los mensajes del juego, como RECOVER.\nSolo en el entrenamiento y en las repeticiones, nunca online.\nPredeterminado: desactivado.
+Patch not loaded	Patch não carregado	Patch no cargado
+The mod could not set up the older game's rules in this version of UNI2.	O mod não conseguiu aplicar as regras do jogo antigo nesta versão do UNI2.	El mod no pudo aplicar las reglas del juego antiguo en esta versión de UNI2.
+Older game's rules	Regras do jogo antigo	Reglas del juego antiguo
+Offline training only. Closing this window puts the patch's rules back.	Só no treino offline. Ao fechar esta janela, as regras do patch voltam.	Solo en el entrenamiento offline. Al cerrar esta ventana, vuelven las reglas del patch.
+Frame advance ends early	Avanço de frame termina antes	El avance de frame termina antes
+Command reader	Leitura de comandos	Lectura de comandos
+A separate window for each command step	Uma janela para cada etapa do comando	Una ventana para cada paso del comando
+Guaranteed damage	Dano garantido	Daño garantizado
+Least damage of a hit	Dano mínimo por golpe	Daño mínimo por golpe
+Meter from the attack	Medidor ganho pelo golpe	Medidor ganado por el golpe
+Repeated moves	Golpes repetidos	Golpes repetidos
+Damage by hits and time	Dano por hits e tempo	Daño por hits y tiempo
+Hitstun by hits	Hitstun por hits	Hitstun por hits
+%s and %s did not exist in %s - using UNI2 fallback data	%s e %s não existiam em %s - usando os dados do UNI2	%s y %s no existían en %s - usando los datos de UNI2
+%s did not exist in %s - using UNI2 fallback data	%s não existia em %s - usando os dados do UNI2	%s no existía en %s - usando los datos de UNI2
+Sides when on the same spot	Lados quando estão no mesmo ponto	Lados cuando están en el mismo punto
+Hits on the same frame	Golpes no mesmo frame	Golpes en el mismo frame
+Tie against a broken GRD	Empate contra GRD quebrado	Empate contra GRD roto
+One character at a time	Um personagem por vez	Un personaje por vez
+Hit counter past 99	Contador acima de 99 hits	Contador por encima de 99 hits
+Stage width	Largura do palco	Ancho del escenario

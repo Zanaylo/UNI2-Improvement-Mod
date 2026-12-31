@@ -11,9 +11,11 @@
 #include "Game/Engine/GameState.h"
 #include "Game/Replays/CompactReplay.h"
 #include "Game/Replays/ReplayArchive.h"
+#include "Game/Replays/ReplayEngines.h"
 #include "Game/Replays/ReplayNames.h"
 #include "Game/Replays/ReplayPatchPlan.h"
 #include "Game/Replays/ReplayRecord.h"
+#include "Game/Replays/ReplayTime.h"
 #include "Game/Lobby/KnownNames.h"
 #include "Game/Lobby/SteamNames.h"
 #include "Game/Tables/CharaTables.h"
@@ -376,13 +378,6 @@ bool WriteSlot(int slot, const void* in, size_t bytes)
 	return true;
 }
 
-uint64_t TimeKey(const SYSTEMTIME& time)
-{
-	return (static_cast<uint64_t>(time.wYear) << 48) | (static_cast<uint64_t>(time.wMonth) << 40) |
-		(static_cast<uint64_t>(time.wDay) << 32) | (static_cast<uint64_t>(time.wHour) << 24) |
-		(static_cast<uint64_t>(time.wMinute) << 16) | (static_cast<uint64_t>(time.wSecond) << 8);
-}
-
 size_t PlayerBlock(int player)
 {
 	return ReplayRecord::PlayerBlock(player);
@@ -608,7 +603,7 @@ void RefreshStats()
 
 		++g_used;
 
-		const uint64_t key = TimeKey(info.time);
+		const uint64_t key = ReplayTime::Key(info.time);
 		if (key > newest)
 		{
 			newest = key;
@@ -882,6 +877,8 @@ std::string ReplayFiles::WriteRecordFile(const std::vector<uint8_t>& record, con
 	if (!packed)
 		payload = record;
 
+	ReplayEngineTag::Append(payload, ReplayEngines::At(info.time));
+
 	if (!EnsureFolder())
 	{
 		sprintf_s(g_status, "the Replays folder could not be created");
@@ -977,7 +974,7 @@ int ReplayFiles::FindFreeSlot()
 		if (info.locked)
 			continue;
 
-		const uint64_t key = TimeKey(info.time);
+		const uint64_t key = ReplayTime::Key(info.time);
 		if (key < oldestKey)
 		{
 			oldestKey = key;
@@ -1153,7 +1150,7 @@ bool ReplayFiles::Import(const std::string& path, std::string& outError)
 	Info info;
 	ReadInfo(slot, info);
 
-	g_seen[slot] = TimeKey(info.time);
+	g_seen[slot] = ReplayTime::Key(info.time);
 
 	const bool persisted = WriteRepData();
 
@@ -1242,6 +1239,35 @@ std::string Matchup(const std::vector<uint8_t>& record, const std::string names[
 
 namespace {
 
+ReplayEngineTag::Tag TagOfFile(const std::string& path)
+{
+	std::vector<uint8_t> bytes;
+	ReplayEngineTag::Tag tag;
+
+	if (ReadWholeFile(path, bytes))
+		ReplayEngineTag::Read(bytes.data(), bytes.size(), tag);
+
+	return tag;
+}
+
+bool MatchPatchToTag(const ReplayEngineTag::Tag& tag, std::string& outError)
+{
+	if (GamePatches::OnReplayStarting(tag.patch))
+		return true;
+
+	outError = "this replay was recorded on '" + tag.patch + "', which is not on this game's patch list";
+	LOG("replay files: %s", outError.c_str());
+	return false;
+}
+
+const char* EngineWarning(const ReplayEngineTag::Tag& tag, int wanted)
+{
+	if (tag.patch.empty() || wanted < 0 || tag.engine == ReplayEngines::EngineOf(wanted))
+		return "";
+
+	return " (recorded on another version of the mod's engine rules, it may play out differently)";
+}
+
 void MatchPatchToRecord(const std::vector<uint8_t>& record)
 {
 	if (record.size() < kOffTime + sizeof(SYSTEMTIME))
@@ -1291,9 +1317,9 @@ bool LoadPatchFirst(const std::string& path, int wanted, std::string& outError)
 	return true;
 }
 
-void Play(std::vector<uint8_t>& record, const std::string names[2])
+void Play(std::vector<uint8_t>& record, const std::string names[2], const char* warning)
 {
-	_snprintf_s(g_status, _TRUNCATE, "playing %s", Matchup(record, names).c_str());
+	_snprintf_s(g_status, _TRUNCATE, "playing %s%s", Matchup(record, names).c_str(), warning);
 
 	RememberNames(record, names);
 	g_playbackRecord.swap(record);
@@ -1321,7 +1347,12 @@ bool Launch(const std::string& path, bool patchAlreadyLoaded, std::string& outEr
 	if (!BuildRecord(record, outError))
 		return false;
 
-	MatchPatchToRecord(record);
+	const ReplayEngineTag::Tag tag = TagOfFile(path);
+
+	if (tag.patch.empty())
+		MatchPatchToRecord(record);
+	else if (!MatchPatchToTag(tag, outError))
+		return false;
 
 	const int wanted = GamePatches::ReplayWanted();
 
@@ -1338,7 +1369,7 @@ bool Launch(const std::string& path, bool patchAlreadyLoaded, std::string& outEr
 	case ReplayPatchPlan::Move::Refuse:
 		return RefusePatch(wanted, patchAlreadyLoaded, outError);
 	default:
-		Play(record, names);
+		Play(record, names, EngineWarning(tag, wanted));
 		return true;
 	}
 }
@@ -1658,6 +1689,8 @@ void ReplayFiles::Update()
 
 	countdown = 60;
 
+	ReplayEngines::Observe();
+
 	if (NetLink::InSession() || GameState::IsInMatch())
 		return;
 
@@ -1677,7 +1710,7 @@ void ReplayFiles::Update()
 		if (!ReadSlotAt(slot, kOffTailTime, &time, sizeof(time)))
 			continue;
 
-		const uint64_t live = time.wYear != 0 ? TimeKey(time) : 0;
+		const uint64_t live = time.wYear != 0 ? ReplayTime::Key(time) : 0;
 
 		if (live == g_seen[slot])
 			continue;

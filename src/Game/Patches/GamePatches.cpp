@@ -3,7 +3,6 @@
 #include "Core/Config/interfaces.h"
 #include "Core/logger.h"
 #include "Core/utils.h"
-#include "Game/Battle/BalanceRules.h"
 #include "Game/Battle/BattleDataReload.h"
 #include "Game/Audio/BgmControl.h"
 #include "Game/Files/DataSearchPath.h"
@@ -17,6 +16,7 @@
 #include "Game/Patches/PatchRoster.h"
 #include "Game/Replays/ReplayState.h"
 #include "Game/Battle/ScriptReload.h"
+#include "Game/Rulesets/EngineProfile.h"
 
 #include <cstdio>
 #include <cstring>
@@ -53,7 +53,7 @@ const std::string* FindVisual(const GamePatches::Patch& patch, const std::string
 
 bool ShowsOldBars()
 {
-	if (BalanceRules::ActiveRuleset() == BalanceRules::Ruleset::Uni2)
+	if (EngineProfile::Active() == Ruleset::Uni2)
 		return PatchLibrary::Visuals().uni1Hud && g_look.Find(kBarArt) != nullptr;
 
 	const GamePatches::Patch* const active = PatchLibrary::Get(g_active);
@@ -78,7 +78,7 @@ void IndexLook()
 	{
 		const GamePatches::Patch* const patch = PatchLibrary::Get(i);
 
-		if (patch == nullptr || !patch->present || patch->ruleset != choice.uni1Version)
+		if (patch == nullptr || !patch->present || patch->ruleset != choice.uni1Source.version)
 			continue;
 
 		PatchLibrary::EnsureIndexed(i);
@@ -143,6 +143,13 @@ bool ApplyPatch(int index)
 	if (patch == nullptr || !patch->present || patch->coverage.files == 0)
 		return false;
 
+	if (!EngineProfile::Apply(patch->ruleset, patch->version))
+	{
+		strncpy_s(g_status, "this game version does not accept the older engine rules", _TRUNCATE);
+		LOG("GamePatches: %s", g_status);
+		return false;
+	}
+
 	if (!DataSearchPath::Point(patch->prefix))
 	{
 		strncpy_s(g_status, "the game's data path could not be changed", _TRUNCATE);
@@ -156,7 +163,6 @@ bool ApplyPatch(int index)
 		prefix.push_back('\\');
 
 	Take(index, prefix);
-	BalanceRules::SetProfile(patch->ruleset, patch->version);
 	PlaceBars();
 
 	sprintf_s(g_status, "using %s: %d file(s), %d of %d characters", patch->name.c_str(),
@@ -169,7 +175,7 @@ bool ApplyPatch(int index)
 void ApplyInstalled()
 {
 	DataSearchPath::Release();
-	BalanceRules::Release();
+	EngineProfile::Release();
 	Take(-1, std::string());
 	PlaceBars();
 
@@ -294,6 +300,21 @@ int Desired()
 {
 	g_reason = "picked at startup";
 	return PatchLibrary::IndexOfId(g_bootId.c_str());
+}
+
+void HoldForReplay(int wanted)
+{
+	g_replay = wanted;
+	g_replayHeld = true;
+	g_sawPlayback = false;
+
+	if (GamePatches::TablesAgreeWith(wanted))
+		return;
+
+	const GamePatches::Patch* const patch = PatchLibrary::Get(wanted);
+
+	LOG("GamePatches: this replay was recorded on %s, and the game started on something else",
+		patch != nullptr ? patch->name.c_str() : "another build");
 }
 
 void ReleaseReplayHold()
@@ -451,19 +472,23 @@ void GamePatches::SetVisuals(const PatchVisuals::Choice& choice)
 bool GamePatches::FindUni1Look(const char* path, std::string& out)
 {
 	if (path == nullptr || !g_loaded || !PatchLibrary::Visuals().DressesUni2() ||
-		BalanceRules::ActiveRuleset() != BalanceRules::Ruleset::Uni2)
+		EngineProfile::Active() != Ruleset::Uni2)
 	{
 		return false;
 	}
 
 	const std::string key = PatchVisuals::GameKey(FileIndex::Key(path, strlen(path)));
 	const std::string wanted = PatchVisuals::Uni1Look(key, PatchLibrary::Visuals());
+	const std::string unfixed = PatchVisuals::UnfixedUni1Look(key, PatchLibrary::Visuals());
 
 	if (wanted.empty())
 		return false;
 
 	AcquireSRWLockShared(&g_lock);
-	const std::string* const found = g_look.Find(wanted);
+	const std::string* found = unfixed.empty() ? nullptr : g_look.Find(unfixed);
+
+	if (found == nullptr)
+		found = g_look.Find(wanted);
 
 	if (found != nullptr)
 		out = *found;
@@ -640,17 +665,25 @@ void GamePatches::OnReplayStarting(const SYSTEMTIME& when)
 		return;
 	}
 
-	g_replay = wanted;
-	g_replayHeld = true;
-	g_sawPlayback = false;
+	HoldForReplay(wanted);
+}
 
-	if (TablesAgreeWith(wanted))
-		return;
+bool GamePatches::OnReplayStarting(const std::string& patchId)
+{
+	if (!IsAuto())
+		return true;
 
+	if (!g_loaded)
+		Load();
+
+	const int wanted = PatchLibrary::IndexOfId(patchId.c_str());
 	const Patch* const patch = PatchLibrary::Get(wanted);
 
-	LOG("GamePatches: this replay was recorded on %s, and the game started on something else",
-		patch != nullptr ? patch->name.c_str() : "another build");
+	if (patch == nullptr || !patch->present)
+		return false;
+
+	HoldForReplay(wanted);
+	return true;
 }
 
 void GamePatches::ApplyRemembered()
@@ -707,7 +740,7 @@ bool GamePatches::Import(const std::string& folder, const std::string& name, cha
 
 bool GamePatches::AdoptImport(std::unique_ptr<PatchLibrary::Patch> patch,
 	const std::string& note, const SYSTEMTIME& released, char* status, int statusSize,
-	BalanceRules::Ruleset ruleset, bool isolated)
+	Ruleset ruleset, bool isolated)
 {
 	if (!g_loaded)
 		Load();

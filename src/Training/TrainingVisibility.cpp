@@ -15,6 +15,7 @@
 #include "Training/CharacterDraw.h"
 #include "Training/CutInDraw.h"
 #include "Training/FrameStepper.h"
+#include "Training/Meter/LateDefenceNotice.h"
 
 namespace {
 
@@ -37,6 +38,7 @@ const Toggle kToggles[] = {
 	{ TrainingItems::Item_Proration, [] { return ProrationHud::IsVisible(); }, [] { ProrationHud::SetVisible(false); } },
 	{ TrainingItems::Item_ChargeMeter, [] { return ChargeMeterHud::IsVisible(); }, [] { ChargeMeterHud::SetVisible(false); } },
 	{ TrainingItems::Item_ReloadMeter, [] { return ReloadMeterHud::IsVisible(); }, [] { ReloadMeterHud::SetVisible(false); } },
+	{ TrainingItems::Item_LateDefence, [] { return LateDefenceNotice::IsVisible(); }, [] { LateDefenceNotice::SetVisible(false); } },
 	{ TrainingItems::Item_HideHud, [] { return BattleCockpit::IsHidden(); }, [] { BattleCockpit::SetHidden(false); } },
 	{ TrainingItems::Item_HideCharacters,
 		[] { return CharacterDraw::IsHidden() || CharacterDraw::EffectsHidden() || CutInDraw::IsHidden() ||

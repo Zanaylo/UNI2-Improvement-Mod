@@ -10,6 +10,7 @@
 #include "Game/Menus/MenuInput.h"
 #include "Game/Menus/MenuKeys.h"
 #include "Game/Patches/GamePatches.h"
+#include "Game/Rulesets/EngineProfile.h"
 #include "Hooks/GameHook.h"
 
 #include <Windows.h>
@@ -131,7 +132,7 @@ void __fastcall HookedInput(void* self, void* unused)
 	const int key = MenuKeys::KeyboardKey(GameOffsets::kMenuKeyShortcut);
 	const bool keyPressed = g_key.Pressed(key != MenuKeys::kUnbound && (GetKeyState(key) & 0x8000) != 0);
 
-	if (BossPick::PickedRuleset() != BalanceRules::Ruleset::Arcade || !TakesInput())
+	if (BossPick::PickedRuleset() != Ruleset::Arcade || !TakesInput())
 		return;
 
 	for (int player = 0; player < BossRules::kSides; ++player)
@@ -148,14 +149,14 @@ bool BossPick::Install()
 	return g_inputHook.InstallRva(GameOffsets::kFnCharaSelectInput, &HookedInput);
 }
 
-BalanceRules::Ruleset BossPick::PickedRuleset()
+Ruleset BossPick::PickedRuleset()
 {
 	if (!GameState::IsNetworkSelection())
-		return BalanceRules::ActiveRuleset();
+		return EngineProfile::Active();
 
 	const GamePatches::Patch* const chosen = GamePatches::Get(GamePatches::ChosenIndex());
 
-	return chosen != nullptr ? chosen->ruleset : BalanceRules::Ruleset::Uni2;
+	return chosen != nullptr ? chosen->ruleset : Ruleset::Uni2;
 }
 
 bool BossPick::IsOffered(int side)

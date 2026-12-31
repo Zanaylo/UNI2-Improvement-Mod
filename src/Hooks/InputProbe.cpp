@@ -2,6 +2,7 @@
 
 #include "Core/logger.h"
 #include "Hooks/GameHook.h"
+#include "Hooks/InputLatency.h"
 
 #include <MinHook.h>
 
@@ -43,7 +44,7 @@ long g_keyStateCalls = 0;
 long g_keyMessages = 0;
 long g_rawMessages = 0;
 
-volatile DWORD g_samplerThread = 0;
+thread_local bool g_isSampler = false;
 
 constexpr DWORD kJoystick2StateSize = 0x110;
 constexpr int kMaxPads = 8;
@@ -64,6 +65,7 @@ void RememberPad(IDirectInputDevice8A* device)
 	if (count >= kMaxPads)
 		return;
 
+	device->AddRef();
 	g_pads[count] = device;
 	InterlockedExchange(&g_padCount, count + 1);
 
@@ -94,16 +96,21 @@ const char* DeviceName(REFGUID guid)
 
 HRESULT STDMETHODCALLTYPE HookedGetDeviceState(IDirectInputDevice8A* device, DWORD size, LPVOID data)
 {
-	if (GetCurrentThreadId() != g_samplerThread)
-	{
-		++g_stateCalls;
-		g_stateBytes = static_cast<long>(size);
+	if (g_isSampler)
+		return g_getDeviceStateHook.Original()(device, size, data);
 
-		if (size == kJoystick2StateSize)
-			RememberPad(device);
-	}
+	++g_stateCalls;
+	g_stateBytes = static_cast<long>(size);
 
-	return g_getDeviceStateHook.Original()(device, size, data);
+	if (size == kJoystick2StateSize)
+		RememberPad(device);
+
+	const HRESULT result = g_getDeviceStateHook.Original()(device, size, data);
+
+	if (SUCCEEDED(result) && data != nullptr)
+		InputLatency::ApplyPad(device, data, size);
+
+	return result;
 }
 
 HRESULT STDMETHODCALLTYPE HookedGetDeviceData(IDirectInputDevice8A* device, DWORD objectSize,
@@ -207,7 +214,7 @@ GameHook<RegisterRawInputDevices_t> g_registerRawInputDevicesHook("RegisterRawIn
 
 SHORT WINAPI HookedGetAsyncKeyState(int key)
 {
-	if (GetCurrentThreadId() != g_samplerThread)
+	if (!g_isSampler)
 		++g_asyncCalls;
 
 	return g_getAsyncKeyStateHook.Original()(key);
@@ -258,9 +265,9 @@ void InputProbe::CountKeyState()
 	++g_keyStateCalls;
 }
 
-void InputProbe::SetSamplerThread(unsigned long threadId)
+void InputProbe::MarkSamplerThread()
 {
-	g_samplerThread = static_cast<DWORD>(threadId);
+	g_isSampler = true;
 }
 
 void InputProbe::CountWindowMessage(unsigned int message)

@@ -4,8 +4,8 @@
 #include "Core/Config/interfaces.h"
 #include "Core/Text/Language.h"
 #include "Core/Text/TrKey.h"
-#include "Game/Battle/BalanceRules.h"
 #include "Game/Patches/GamePatches.h"
+#include "Game/Rulesets/Ruleset.h"
 #include "Overlay/Hud/PaletteNameRule.h"
 #include "Overlay/Widgets/ComboNav.h"
 #include "Overlay/Widgets/UiScale.h"
@@ -21,8 +21,16 @@ namespace {
 constexpr float kPaletteNamesWidth = 150.0f;
 constexpr float kUni1VersionWidth = 150.0f;
 
-constexpr BalanceRules::Ruleset kUni1Versions[] = { BalanceRules::Ruleset::Clr, BalanceRules::Ruleset::St,
-	BalanceRules::Ruleset::Uniel, BalanceRules::Ruleset::Arcade };
+constexpr PatchVisuals::Uni1Source kUni1Sources[] = { { Ruleset::Clr, false }, { Ruleset::St, false },
+	{ Ruleset::Uniel, false }, { Ruleset::Arcade, false }, { Ruleset::Arcade, true } };
+
+const char* Uni1SourceText(const PatchVisuals::Uni1Source& source)
+{
+	if (source.unfixed)
+		return Tr("Arcade not fixed");
+
+	return source.version == Ruleset::Arcade ? Tr("Arcade") : Rulesets::DisplayName(source.version);
+}
 
 const char* PaletteNamesText(int mode)
 {
@@ -113,19 +121,19 @@ void DrawUni2Look()
 	GamePatches::SetVisuals(choice);
 }
 
-bool DrawUni1Version(BalanceRules::Ruleset& version)
+bool DrawUni1Version(PatchVisuals::Uni1Source& source)
 {
-	const int count = static_cast<int>(std::size(kUni1Versions));
-	const int current = static_cast<int>(std::find(kUni1Versions, kUni1Versions + count, version) - kUni1Versions);
+	const int count = static_cast<int>(std::size(kUni1Sources));
+	const int current = static_cast<int>(std::find(kUni1Sources, kUni1Sources + count, source) - kUni1Sources);
 	int picked = current;
 
 	Ui::SetItemWidth(kUni1VersionWidth);
 
-	if (ImGui::BeginCombo(TrLabel("UNI1 version"), BalanceRules::RulesetDisplayName(version)))
+	if (ImGui::BeginCombo(TrLabel("UNI1 version"), Uni1SourceText(source)))
 	{
 		for (int i = 0; i < count; ++i)
 		{
-			if (ImGui::Selectable(BalanceRules::RulesetDisplayName(kUni1Versions[i]), i == current))
+			if (ImGui::Selectable(Uni1SourceText(kUni1Sources[i]), i == current))
 				picked = i;
 
 			ComboNav::KeepSelectedInView(i == current);
@@ -138,12 +146,12 @@ bool DrawUni1Version(BalanceRules::Ruleset& version)
 		picked = ComboNav::WheelTarget(current, count);
 
 	UiText::Help("The UNI1 version whose effects and HUD UNI2 shows. Characters that version did not have keep UNI2's. "
-		"Applies from the next match. Default: UNI1 [cl-r].");
+		"Arcade not fixed keeps the wrong pictures of the first conversion. Applies from the next match. Default: UNI1 [cl-r].");
 
 	if (picked == current)
 		return false;
 
-	version = kUni1Versions[picked];
+	source = kUni1Sources[picked];
 	return true;
 }
 
@@ -169,7 +177,7 @@ void PatchOptions::DrawUni1Look()
 
 	changed |= Toggle(TrKey("UNI1 HUD"), TrKey("UNI2 shows UNI1's health bars and gauges. Only you see it. Applies from "
 		"the next match. Default: off."), choice.uni1Hud);
-	changed |= DrawUni1Version(choice.uni1Version);
+	changed |= DrawUni1Version(choice.uni1Source);
 
 	if (changed)
 		GamePatches::SetVisuals(choice);

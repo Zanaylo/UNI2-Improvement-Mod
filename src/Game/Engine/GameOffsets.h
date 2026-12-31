@@ -7,6 +7,7 @@ namespace GameOffsets
 {
 	constexpr uintptr_t kCharaStackBase = 0x5f2a94;
 	constexpr uintptr_t kCharaStackTop = 0x5f2a98;
+	constexpr uintptr_t kCharaStackEntry = 0x8;
 
 	constexpr uintptr_t kPlayerDataVTable = 0x55369c;
 	constexpr uintptr_t kPlayerDataSize = 0xbc0;
@@ -62,6 +63,8 @@ namespace GameOffsets
 	constexpr uintptr_t kPlayerDataPattern = 0x1c;
 	constexpr uintptr_t kPlayerDataFrameIndex = 0x20;
 	constexpr uintptr_t kPlayerDataFrameFlag = 0x24;
+	constexpr uint16_t kPatternGuardStand = 17;
+	constexpr uint16_t kPatternGuardAir = 19;
 	constexpr uintptr_t kPlayerDataFrameUpdate = 0x30;
 	constexpr uintptr_t kPlayerDataMvCountFrame = 0x684;
 	constexpr uintptr_t kPlayerDataMvFlagA = 0x67c;
@@ -97,6 +100,7 @@ namespace GameOffsets
 	constexpr uint32_t kMoveCode7StdAssault = 0x1;
 	constexpr uint32_t kMoveCode7AirAssault = 0x2;
 	constexpr uint32_t kMoveCode7AssaultLimitAirAtk = 0x800 | 0x1000;
+	constexpr uint32_t kMoveCode7Untechable = 0x400 | 0x4000;
 
 	constexpr uintptr_t kPlayerDataCommand = 0x698;
 
@@ -126,6 +130,12 @@ namespace GameOffsets
 	constexpr uintptr_t kPlayerDataInReaction = 0x220;
 
 	constexpr uintptr_t kPlayerDataUkemiTime = 0x218;
+
+	constexpr uintptr_t kPlayerDataPendingHits = 0x308;
+	constexpr uintptr_t kPlayerDataPendingHitSource = 0x30c;
+	constexpr uintptr_t kPlayerDataPendingHitAttack = 0x310;
+	constexpr uintptr_t kCharaGuardFlag = 0x48c;
+	constexpr uintptr_t kCharaGuardFlagTime = 0x498;
 	constexpr uint16_t kUkemiNone = 0xffff;
 
 	constexpr uintptr_t kPlayerDataTechWindow = 0x21c;
@@ -409,6 +419,8 @@ namespace GameOffsets
 	constexpr uintptr_t kCharaStatusTable = 0x868;
 	constexpr uintptr_t kStatusAttackRate = 0x8;
 	constexpr uintptr_t kStatusHealthRatio = 0x24;
+	constexpr uintptr_t kStatusGaugeLimit = 0x54;
+	constexpr uintptr_t kCharaGaugeLimit = 0xbc;
 	constexpr uintptr_t kFnFighterParameters = 0x1cd270;
 	constexpr uintptr_t kStatusAttackRateTime = 0xe4;
 	constexpr uintptr_t kStatusAttackRateMoveCount = 0xfc;
@@ -840,6 +852,10 @@ namespace GameOffsets
 
 	constexpr uintptr_t kFnBattleLogic = 0x1437d0;
 	constexpr uintptr_t kFnEntityUpdate = 0x140800;
+	constexpr uintptr_t kFnSetAttackNotice = 0x14fcc0;
+	constexpr uintptr_t kAttackNotices = 0x859730;
+	constexpr uintptr_t kAttackNoticesStride = 0x1d4;
+	constexpr int kAttackNoticeText = 16;
 	constexpr uintptr_t kBattleUpdateReturnSite = 0x141f25;
 
 	constexpr uintptr_t kFnPlayerDataDestructor = 0x14a080;
@@ -1012,8 +1028,61 @@ namespace GameOffsets
 
 	constexpr uintptr_t kFnMinGuaranteedDamage = 0x12e9a0;
 	constexpr uintptr_t kSiteFrameAdvanceExit = 0x141300;
-	constexpr uintptr_t kSiteCommandTableWindow = 0x4a4225;
-	constexpr uintptr_t kSiteCommandScriptWindow = 0x49744f;
+	constexpr uintptr_t kSiteSecondCommandPass = 0x143c72;
+	constexpr uintptr_t kFnFinishTurn = 0x16fbd0;
+	constexpr uintptr_t kSiteCycleTieFirst = 0x179f49;
+	constexpr uintptr_t kSiteCycleTieSecond = 0x179f67;
+	constexpr uintptr_t kSiteCounterStop = 0x139249;
+	constexpr uintptr_t kFnBounceOnWall = 0x13ed20;
+	constexpr uintptr_t kSiteWallTouch = 0x13ee1e;
+	constexpr uintptr_t kFnCheckKnockout = 0x18c270;
+	constexpr uintptr_t kRoundResultPhase = 0x87a610;
+	constexpr uintptr_t kRoundResultHeld = 0x87a65c;
+	constexpr uintptr_t kSiteRecoverForward = 0x131676;
+	constexpr uintptr_t kSiteRecoverBack = 0x13168a;
+	constexpr uintptr_t kSiteSpeedCapStop = 0x144a57;
+	constexpr uintptr_t kSiteJumpLength = 0x16b075;
+	constexpr uintptr_t kFnCameraWalls = 0x1372e0;
+	constexpr uintptr_t kFnCheckVectorFlag = 0x130a20;
+	constexpr uintptr_t kFnIsVectorAirborne = 0x260b0;
+	constexpr uintptr_t kFnReadHeldButton = 0x131a10;
+	constexpr uintptr_t kFnSetMoveByName = 0x140a10;
+	constexpr uint32_t kVectorBouncesOnWall = 0x1;
+	constexpr int kFirstEffectObject = 0xf0;
+	constexpr uint8_t kExistIgnoresWalls = 0x2;
+	constexpr size_t kCharaHeld = 0x78;
+	constexpr size_t kCharaRecoverSeen = 0x20e;
+	constexpr uint8_t kRecoverSeenBits = 0x3;
+	constexpr size_t kCharaWallRecoverAllowed = 0x212;
+	constexpr size_t kCharaHitVector = 0x234;
+	constexpr size_t kCharaStickDirection = 0x417;
+	constexpr size_t kCharaWallsOff = 0x648;
+	constexpr size_t kCharaMethodSetMoveArguments = 0x18 / sizeof(void*);
+	constexpr size_t kParamKnockedOut = 0x904;
+	constexpr uint8_t kControlledByDummy = 1;
+	constexpr uintptr_t kDummySettings = 0x8748d0;
+	constexpr size_t kDummySettingsStride = 0x58;
+	constexpr size_t kDummyWallRecover = 0x90;
+	constexpr uintptr_t kSiteRetreatLoss = 0x48de2c;
+	constexpr uintptr_t kSitePushGrd = 0x48de98;
+	constexpr uintptr_t kSiteSameSpotPush = 0x15aa48;
+	constexpr uintptr_t kSiteSameSpotFacing = 0x141f84;
+	constexpr uintptr_t kSiteSharedGuard = 0x162ece;
+	constexpr uintptr_t kSiteSharedDamage = 0x1637e6;
+	constexpr uintptr_t kFnCanAct = 0x142580;
+	constexpr uintptr_t kFnReadCommands = 0x142a00;
+	constexpr uintptr_t kFnCommitMove = 0x142cb0;
+	constexpr size_t kCharaLastAttacker = 0x3d8;
+	constexpr uintptr_t kFnMatchCommand = 0x26a00;
+	constexpr uintptr_t kInputRingEntries = 0x4;
+	constexpr uintptr_t kCommandCells = 0x4;
+	constexpr uintptr_t kCommandCellsEnd = 0x8;
+	constexpr uintptr_t kRotationCommands = 0x5a5aa0;
+	constexpr uintptr_t kRotationSetStride = 0x180;
+	constexpr uintptr_t kRotationStride = 0x30;
+	constexpr uintptr_t kSiteLeastDamage = 0x12ed4a;
+	constexpr uintptr_t kSiteStageWidthAtLoad = 0x11b7df;
+	constexpr uintptr_t kSiteStageWidth[3] = { 0x2411ed, 0x2434b2, 0x43847d };
 	constexpr uintptr_t kCharaHoseiMin = 0x21e;
 	constexpr uintptr_t kCharaHoseiBaseMin = 0x21f;
 
@@ -1048,14 +1117,41 @@ namespace GameOffsets
 	constexpr size_t kAttackReactions = 0x6;
 	constexpr size_t kAttackReactionStride = 0x8;
 	constexpr size_t kAttackFlags = 0x38;
+	constexpr size_t kAttackCorrection = 0x2c;
+	constexpr size_t kAttackCorrectionKind = 0x2d;
+	constexpr uint8_t kAttackCorrectionMultiplies = 1;
+	constexpr size_t kAttackStarter = 0x2e;
+	constexpr size_t kAttackDamage = 0x3c;
+	constexpr size_t kAttackMeter = 0x40;
+	constexpr size_t kAttackHeaderBytes = 0x48;
 	constexpr size_t kParamUsedAttacks = 0x8d4;
+
+	constexpr uintptr_t kFnGainMeter = 0x139420;
+	constexpr size_t kHitDamageDealt = 0x4c;
+	constexpr int kCharaMethodStatus = 9;
+	constexpr size_t kStatusSwingMeter = 0x44;
+	constexpr size_t kStatusMeterByAction = 0x108;
+	constexpr size_t kStatusMeterActionStride = 0x14;
+	constexpr int kStatusMeterActions = 32;
+
+	constexpr uintptr_t kSiteHitCounterLimit = 0x156d32;
+	constexpr uintptr_t kFnCorrectHit = 0x1591e0;
+	constexpr uintptr_t kFnBoundCorrectCalc = 0x495970;
+	constexpr size_t kCharaHitWeight = 0x2e8;
+	constexpr size_t kCharaComboValue = 0x2ea;
 
 	constexpr uintptr_t kFnCorrectDamage = 0x12ef80;
 	constexpr size_t kDamageAttacker = 0x4;
+	constexpr size_t kDamageRaw = 0xc;
+	constexpr size_t kDamageMinimumPercent = 0x10;
+	constexpr size_t kDamageRepeatPercent = 0x14;
 	constexpr size_t kDamageFlags = 0x34;
 
 	constexpr uintptr_t kFnCockpitDrawPiece = 0x176cf0;
+	constexpr uintptr_t kFnCockpitDrawColoredPiece = 0x176c90;
 	constexpr uintptr_t kFnCockpitDrawEnergyPiece = 0x176700;
+	constexpr uintptr_t kFnBulletGaugeDraw = 0x177ec0;
+	constexpr uintptr_t kBulletGaugeOffsetY = 0x14;
 	constexpr uintptr_t kSiteEnergyLabels = 0x175dec;
 	constexpr size_t kEnergyLabelLeftAt = 0xf;
 	constexpr size_t kEnergyLabelRightAt = 0x40;
@@ -1518,6 +1614,7 @@ namespace GameOffsets
 	constexpr uintptr_t kTrainingMenuOpenFlag = 0x8748a8;
 	constexpr uintptr_t kBattlePauseUiFlag = 0x654c9c;
 	constexpr uintptr_t kRollbackResimFlag = 0x87d424;
+	constexpr int kResimulatingFrame = 2;
 	constexpr uintptr_t kRoomExtraMenuOpenCmd = 0xcc795c;
 	constexpr uintptr_t kStartButtonSwapped = 0x150e2c8;
 	constexpr uintptr_t kPadConfigFn1Button = 0x28;

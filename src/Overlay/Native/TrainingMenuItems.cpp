@@ -21,6 +21,7 @@
 #include "Overlay/Native/OptionScreen.h"
 #include "Overlay/Windows/HitboxOverlay.h"
 #include "Training/CharacterDraw.h"
+#include "Training/Meter/LateDefenceNotice.h"
 
 #include <Windows.h>
 
@@ -35,6 +36,7 @@ constexpr int kShowChoiceCount = static_cast<int>(sizeof(kShowChoices) / sizeof(
 
 constexpr int kItemIdHudOpacity = 0x1008;
 constexpr int kItemIdCharacters = 0x1007;
+constexpr int kItemIdLateDefence = 0x100B;
 constexpr int kRowBattleSpeed = 0x4c;
 constexpr int kRowSpecialTraining = 0x2a;
 constexpr int kRowMissionMode = 9;
@@ -101,6 +103,9 @@ constexpr Binding kBindings[] = {
 	{ 0x100A, "Reload Meter",
 		"Show Eltnum's active reload frame, early/late offset, hit rate and average.",
 		&ReloadMeterHud::IsVisible, &ReloadMeterHud::SetVisible, nullptr },
+	{ kItemIdLateDefence, "Late Block and Tech",
+		"Show how many frames late you blocked or teched a throw, in the game's messages.",
+		&LateDefenceNotice::IsVisible, &LateDefenceNotice::SetVisible, nullptr },
 	{ kItemIdCharacters, "Characters and Effects",
 		"Hide the characters, their shadows and the effects, so only the stage is drawn.",
 		[]() { return !(CharacterDraw::IsHidden() && CharacterDraw::EffectsHidden()); },
@@ -108,8 +113,9 @@ constexpr Binding kBindings[] = {
 };
 
 constexpr int kBindingCount = static_cast<int>(sizeof(kBindings) / sizeof(kBindings[0]));
-constexpr int kOnlineBindingCount = kBindingCount - 1;
-static_assert(kBindings[kOnlineBindingCount].id == kItemIdCharacters, "the offline-only row has to stay last");
+constexpr int kOnlineBindingCount = kBindingCount - 2;
+static_assert(kBindings[kOnlineBindingCount].id == kItemIdLateDefence &&
+	kBindings[kOnlineBindingCount + 1].id == kItemIdCharacters, "the offline-only rows have to stay last");
 
 std::atomic<int> g_shown[kBindingCount];
 RequestSlot<int, kNoRequest> g_requested[kBindingCount];

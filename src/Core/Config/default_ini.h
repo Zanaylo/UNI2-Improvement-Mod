@@ -35,6 +35,7 @@ const char* const kDefaultIniLines[] = {
 	"KeyboardSeat = 0",
 	"KeyboardSeatRouteSides = 1",
 	"BackgroundKeyboard = 0",
+	"ExtraInputDelayMs = 0",
 	"",
 	"[Replays]",
 	"AutoExport = 1",

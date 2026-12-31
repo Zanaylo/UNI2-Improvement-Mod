@@ -24,6 +24,7 @@ namespace TrainingItems
 		Item_TrainingSetups,
 		Item_ChargeMeter,
 		Item_ReloadMeter,
+		Item_LateDefence,
 		Item_COUNT
 	};
 

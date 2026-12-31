@@ -2,7 +2,7 @@
 
 #include <cstdint>
 
-namespace ArcadeDamageRule
+namespace DamageScaleRule
 {
 	constexpr uint32_t kTimed = 0x1;
 	constexpr uint32_t kChip = 0x2;
@@ -36,14 +36,21 @@ namespace ArcadeDamageRule
 		return kLastPercent;
 	}
 
-	inline int Scale(int damage, const Hit& hit)
+	inline int ScaleByHits(int damage, const Hit& hit)
 	{
 		if ((hit.flags & kChip) != 0)
 			return damage;
 
 		const int left = kHitSteps - hit.hitsBefore;
-		const int scaled = damage * (left < 1 ? 1 : left) / kHitSteps;
 
-		return (hit.flags & kTimed) != 0 ? scaled * TimePercent(hit.comboFrames) / kPercent : scaled;
+		return damage * (left < 1 ? 1 : left) / kHitSteps;
+	}
+
+	inline int ScaleByTime(int damage, const Hit& hit)
+	{
+		if ((hit.flags & (kChip | kTimed)) != kTimed)
+			return damage;
+
+		return damage * TimePercent(hit.comboFrames) / kPercent;
 	}
 }

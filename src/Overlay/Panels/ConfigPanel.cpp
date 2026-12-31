@@ -26,6 +26,7 @@
 #include "Overlay/Panels/ModulesPanel.h"
 #include "Overlay/Panels/PalettesPanel.h"
 #include "Overlay/Panels/ProfilesPanel.h"
+#include "Overlay/Widgets/InputLatencySlider.h"
 #include "Overlay/Widgets/LanguageCombo.h"
 #include "Overlay/Widgets/StageCameraBinds.h"
 #include "Overlay/Widgets/UiText.h"
@@ -362,6 +363,8 @@ void DrawConfigGeneralTab()
 	if (ImGui::IsItemHovered())
 		ImGui::SetTooltip(Tr("The game ignores the mouse, so clicking the overlay never affects it.\n"
 			"Saved as soon as it changes."));
+
+	InputLatencySlider::Draw();
 
 	int shake = ScreenShake::GetIntensity();
 

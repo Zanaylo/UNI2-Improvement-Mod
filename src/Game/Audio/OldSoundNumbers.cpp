@@ -3,8 +3,8 @@
 #include "Core/logger.h"
 #include "Core/utils.h"
 #include "Game/Audio/OldSoundNumbersRule.h"
-#include "Game/Battle/BalanceRules.h"
 #include "Game/Engine/GameOffsets.h"
+#include "Game/Rulesets/EngineProfile.h"
 #include "Game/Subtitles/SubtitleWatch.h"
 #include "Hooks/GameHook.h"
 
@@ -127,12 +127,12 @@ bool OldSoundNumbers::Install()
 
 int OldSoundNumbers::Now(const char* group, int index)
 {
-	return OldSoundNumbersRule::Now(BalanceRules::ActiveRuleset() != BalanceRules::Ruleset::Uni2, group, index);
+	return OldSoundNumbersRule::Now(EngineProfile::Active() != Ruleset::Uni2, group, index);
 }
 
 void OldSoundNumbers::NoteSilent(const void* manager, const char* group, int index)
 {
-	if (group == nullptr || g_count >= kNoteLimit || BalanceRules::ActiveRuleset() == BalanceRules::Ruleset::Uni2 ||
+	if (group == nullptr || g_count >= kNoteLimit || EngineProfile::Active() == Ruleset::Uni2 ||
 		AlreadyNoted(group, index) ||
 		!IsSilent(static_cast<uint32_t>(reinterpret_cast<uintptr_t>(manager)), group, index))
 	{
@@ -144,5 +144,5 @@ void OldSoundNumbers::NoteSilent(const void* manager, const char* group, int ind
 	++g_count;
 
 	LOG("OldSoundNumbers: nothing to play for %s %d in %s", group, index,
-		BalanceRules::RulesetShortName(BalanceRules::ActiveRuleset()));
+		Rulesets::ShortName(EngineProfile::Active()));
 }

@@ -179,4 +179,12 @@ namespace PlayerState
 	}
 
 	bool Read(void* playerData, State& out);
+
+	struct Readiness
+	{
+		bool canAct;
+		bool airborne;
+	};
+
+	bool ReadReadiness(void* playerData, Readiness& out);
 }

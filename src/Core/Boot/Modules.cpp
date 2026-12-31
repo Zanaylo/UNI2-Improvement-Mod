@@ -44,7 +44,6 @@
 #include "Game/Audio/UserMusic.h"
 #include "Game/Audio/VoiceImport.h"
 #include "Game/Audio/WinVoiceWatch.h"
-#include "Game/Battle/BalanceRules.h"
 #include "Game/Battle/BossStatus.h"
 #include "Game/Battle/CharaTint.h"
 #include "Game/Battle/GameRestart.h"
@@ -130,6 +129,8 @@
 #include "Overlay/Hud/CharaSwitchHud.h"
 #include "Overlay/Hud/MatchLabelsHud.h"
 #include "Game/Menus/BossPick.h"
+#include "Game/Rulesets/EngineProfile.h"
+#include "Game/Rulesets/RosterWarning.h"
 #include "Overlay/Hud/PeerMenuHud.h"
 #include "Overlay/Hud/ProrationHud.h"
 #include "Overlay/Hud/ReloadMeterHud.h"
@@ -250,7 +251,6 @@ const NamedStep kGameHooks[] = {
 	{ "game hooks: keyboard seat", [] { KeyboardSeat::Initialize(); } },
 	{ "game hooks: replay files", [] { ReplayFiles::Initialize(); }, FeatureCatalog::Id_Replays },
 	{ "game hooks: replay rescue", [] { ReplayRescue::Initialize(); }, FeatureCatalog::Id_Replays },
-	{ "game hooks: balance rules", [] { BalanceRules::Install(); } },
 	{ "game hooks: boss status", [] { BossStatus::Install(); BossPick::Install(); }, FeatureCatalog::Id_GamePatches },
 	{ "game hooks: screen shake", [] { ScreenShake::Install(); } },
 	{ "game hooks: training menu", [] { if (!Features::IsStreamerModeFrozen()) TrainingMenuItems::Install(); } },
@@ -333,7 +333,8 @@ const Task kFrame[] = {
 	[] { ModFiles::OnFrame(); },
 	[] { if (Loaded(FeatureCatalog::Id_GamePatches)) PatchPacks::OnFrame(); },
 	[] { UpdateInstall::OnFrame(); },
-	[] { BalanceRules::OnFrame(); },
+	[] { EngineProfile::OnFrame(); },
+	[] { RosterWarning::OnFrame(); },
 	[] { GameRestart::OnFrame(); },
 	[] { if (Loaded(FeatureCatalog::Id_Training)) FrameStepper::Update(); },
 	[] { if (Loaded(FeatureCatalog::Id_Training)) TrainingSetups::Tick(); },

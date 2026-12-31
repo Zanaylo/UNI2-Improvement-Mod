@@ -32,6 +32,7 @@
 #include "Network/OnlineTrainingBattle.h"
 #include "Game/Engine/SceneWatch.h"
 #include "Game/Stages/StageCamera.h"
+#include "Hooks/InputLatency.h"
 #include "Hooks/InputProbe.h"
 #include "Core/Boot/LifecycleWatchdog.h"
 #include "Overlay/Framework/DropRouter.h"
@@ -261,6 +262,7 @@ void WindowManager::Shutdown()
 	StageCamera::SetActive(false);
 
 	InputLagMeter::Shutdown();
+	InputLatency::Shutdown();
 	FrameMeter::ShutdownTrace();
 	ProcessTuning::Shutdown();
 

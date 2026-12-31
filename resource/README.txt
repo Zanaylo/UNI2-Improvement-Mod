@@ -53,7 +53,7 @@ LANGUAGE
 --------
 
 The mod speaks English, Portuguese and Spanish. On the first start it follows
-the language Windows shows its own menus in, and English for anything else.
+the language Windows shows its menus in, and English for anything else.
 To pick one yourself, open the mod (F1), go to Config and choose it under
 Language, or set
 

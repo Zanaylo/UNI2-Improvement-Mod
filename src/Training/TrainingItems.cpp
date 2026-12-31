@@ -23,6 +23,7 @@ const char* const kNames[TrainingItems::Item_COUNT] = {
 	"Training setups",
 	"Charge meter",
 	"Eltnum reload meter",
+	"Late block and tech",
 };
 
 bool Known(TrainingItems::Item item)

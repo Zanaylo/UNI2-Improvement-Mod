@@ -5,6 +5,7 @@
 #include "Core/Input/KeyboardCapture.h"
 #include "Core/logger.h"
 #include "Hooks/GameHook.h"
+#include "Hooks/InputLatency.h"
 #include "Hooks/InputProbe.h"
 
 #include <cstring>
@@ -75,6 +76,7 @@ BOOL WINAPI HookedGetKeyboardState(PBYTE keyState)
 
 	BackgroundKeyboard::Fill(keyState);
 	InjectedKeys::Merge(keyState);
+	InputLatency::ApplyKeyboard(keyState);
 
 	if (KeyboardCapture::HoldsKeyboard())
 	{

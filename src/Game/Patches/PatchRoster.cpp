@@ -20,13 +20,13 @@ constexpr Arrival kArrivals[] = {
 
 }
 
-bool PatchRoster::Has(BalanceRules::Ruleset ruleset, int version, int character)
+bool PatchRoster::Has(Ruleset ruleset, int version, int character)
 {
 	if (character < 0 || character == CharaSlots::kRandom)
 		return true;
 
-	if (ruleset != BalanceRules::Ruleset::Uni2)
-		return BalanceRules::RulesetHasCharacter(ruleset, character);
+	if (ruleset != Ruleset::Uni2)
+		return Rulesets::HasCharacter(ruleset, character);
 
 	if (version <= 0)
 		return true;

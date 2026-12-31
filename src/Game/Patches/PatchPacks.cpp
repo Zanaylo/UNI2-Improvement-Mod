@@ -4,12 +4,12 @@
 #include "Core/logger.h"
 #include "Core/utils.h"
 #include "Game/Patches/BundledPack.h"
-#include "Game/Battle/BalanceRules.h"
 #include "Game/Files/DataArchive.h"
 #include "Game/Patches/GamePatches.h"
 #include "Game/Patches/PatchDelta.h"
 #include "Game/Engine/GameState.h"
 #include "Game/Patches/PatchLibrary.h"
+#include "Game/Rulesets/Ruleset.h"
 #include "Web/Job.h"
 
 #include <Windows.h>
@@ -471,7 +471,7 @@ struct Entry
 	std::string name;
 	std::string note;
 	SYSTEMTIME released;
-	BalanceRules::Ruleset ruleset = BalanceRules::Ruleset::Uni2;
+	Ruleset ruleset = Ruleset::Uni2;
 	bool isolated = false;
 };
 
@@ -480,7 +480,7 @@ struct Prepared
 	std::unique_ptr<PatchLibrary::Patch> patch;
 	std::string note;
 	SYSTEMTIME released;
-	BalanceRules::Ruleset ruleset = BalanceRules::Ruleset::Uni2;
+	Ruleset ruleset = Ruleset::Uni2;
 	bool isolated = false;
 };
 
@@ -508,9 +508,9 @@ void ReadManifest(const std::vector<uint8_t>& blob, std::vector<Entry>& out)
 		entry.name = ini.Read(section, "Name");
 		entry.note = ini.Read(section, "Note");
 		entry.released = ParseDate(ini.Read(section, "Released"));
-		entry.ruleset = BalanceRules::ParseRuleset(ini.Read(section, "Ruleset", "uni2").c_str());
+		entry.ruleset = Rulesets::Parse(ini.Read(section, "Ruleset", "uni2").c_str());
 		entry.isolated = ini.Number(section, "Isolated") != 0 ||
-			entry.ruleset != BalanceRules::Ruleset::Uni2;
+			entry.ruleset != Ruleset::Uni2;
 
 		if (entry.folder.empty() || entry.name.empty())
 			continue;
@@ -680,6 +680,18 @@ bool Busy()
 	return g_install.IsRunning();
 }
 
+bool CarriesActivePatch(const Pack& pack)
+{
+	const GamePatches::Patch* const active = GamePatches::Get(GamePatches::ActiveIndex());
+
+	if (active == nullptr || active->source.empty())
+		return false;
+
+	const std::string folder = active->source.substr(active->source.find_last_of("\\/") + 1);
+
+	return !folder.empty() && _strnicmp(pack.id.c_str(), folder.c_str(), folder.size()) == 0;
+}
+
 void StartMissing()
 {
 	EnsureList();
@@ -692,12 +704,16 @@ void StartMissing()
 
 		for (size_t i = 0; i < g_packs.size(); ++i)
 		{
-			if (g_packs[i].installed)
+			const bool active = CarriesActivePatch(g_packs[i]);
+
+			if (g_packs[i].installed || (index >= 0 && !active))
 				continue;
 
 			wanted = g_packs[i];
 			index = static_cast<int>(i);
-			break;
+
+			if (active)
+				break;
 		}
 	}
 

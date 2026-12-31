@@ -1,6 +1,6 @@
 #pragma once
 
-#include "Game/Battle/BalanceRules.h"
+#include "Game/Rulesets/Ruleset.h"
 #include "Palette/ColourSlots.h"
 
 #include <cstddef>
@@ -18,10 +18,10 @@ namespace PaletteNameRule
 		Mode_COUNT
 	};
 
-	inline bool Shows(int mode, BalanceRules::Ruleset ruleset)
+	inline bool Shows(int mode, Ruleset ruleset)
 	{
 		if (mode == Mode_Uni1)
-			return ruleset != BalanceRules::Ruleset::Uni2;
+			return ruleset != Ruleset::Uni2;
 
 		return mode == Mode_Always;
 	}

@@ -62,6 +62,39 @@ IMAGE_THUNK_DATA* FindSlot(HMODULE module, const IMAGE_IMPORT_DESCRIPTOR* dll, c
 	return nullptr;
 }
 
+IMAGE_THUNK_DATA* FindOrdinalSlot(HMODULE module, const IMAGE_IMPORT_DESCRIPTOR* dll, WORD ordinal)
+{
+	if (dll->OriginalFirstThunk == 0)
+		return nullptr;
+
+	const IMAGE_THUNK_DATA* name = At<const IMAGE_THUNK_DATA>(module, dll->OriginalFirstThunk);
+	IMAGE_THUNK_DATA* slot = At<IMAGE_THUNK_DATA>(module, dll->FirstThunk);
+
+	for (; name->u1.AddressOfData != 0; ++name, ++slot)
+	{
+		if (IMAGE_SNAP_BY_ORDINAL(name->u1.Ordinal) && IMAGE_ORDINAL(name->u1.Ordinal) == ordinal)
+			return slot;
+	}
+
+	return nullptr;
+}
+
+bool Swap(IMAGE_THUNK_DATA* slot, void* replacement, void** outOriginal)
+{
+	if (slot == nullptr)
+		return false;
+
+	DWORD oldProtect = 0;
+	if (!VirtualProtect(&slot->u1.Function, sizeof(slot->u1.Function), PAGE_READWRITE, &oldProtect))
+		return false;
+
+	*outOriginal = reinterpret_cast<void*>(slot->u1.Function);
+	slot->u1.Function = reinterpret_cast<ULONG_PTR>(replacement);
+
+	VirtualProtect(&slot->u1.Function, sizeof(slot->u1.Function), oldProtect, &oldProtect);
+	return true;
+}
+
 bool NameInDll(HMODULE module, const IMAGE_IMPORT_DESCRIPTOR* dll, uintptr_t slotAddress, char* out, size_t size)
 {
 	if (dll->OriginalFirstThunk == 0)
@@ -117,17 +150,18 @@ bool ImportPatch::Replace(HMODULE module, const char* dllName, const char* funct
 	if (dll == nullptr)
 		return false;
 
-	IMAGE_THUNK_DATA* const slot = FindSlot(module, dll, functionName);
-	if (slot == nullptr)
+	return Swap(FindSlot(module, dll, functionName), replacement, outOriginal);
+}
+
+bool ImportPatch::ReplaceOrdinal(HMODULE module, const char* dllName, WORD ordinal, void* replacement,
+	void** outOriginal)
+{
+	if (module == nullptr)
 		return false;
 
-	DWORD oldProtect = 0;
-	if (!VirtualProtect(&slot->u1.Function, sizeof(slot->u1.Function), PAGE_READWRITE, &oldProtect))
+	const IMAGE_IMPORT_DESCRIPTOR* const dll = FindDll(module, dllName);
+	if (dll == nullptr)
 		return false;
 
-	*outOriginal = reinterpret_cast<void*>(slot->u1.Function);
-	slot->u1.Function = reinterpret_cast<ULONG_PTR>(replacement);
-
-	VirtualProtect(&slot->u1.Function, sizeof(slot->u1.Function), oldProtect, &oldProtect);
-	return true;
+	return Swap(FindOrdinalSlot(module, dll, ordinal), replacement, outOriginal);
 }

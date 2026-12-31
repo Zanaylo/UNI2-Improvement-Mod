@@ -256,7 +256,7 @@ void Measure(PatchLibrary::Patch& patch)
 	coverage.shared = 0;
 	coverage.characters = 0;
 	const int installedCharacters = CharaTables::GetCharaCount();
-	coverage.charactersWanted = BalanceRules::ExpectedRosterCount(patch.ruleset, installedCharacters);
+	coverage.charactersWanted = Rulesets::RosterCount(patch.ruleset, installedCharacters);
 
 	for (const char* wanted : kSharedFiles)
 	{
@@ -424,7 +424,7 @@ void WritePatch(int index)
 	char version[16] = {};
 	sprintf_s(version, "%d", patch.version);
 	WriteText(section, "Version", version);
-	WriteText(section, "Ruleset", BalanceRules::RulesetName(patch.ruleset));
+	WriteText(section, "Ruleset", Rulesets::Name(patch.ruleset));
 	WriteText(section, "Isolated", patch.isolated ? "1" : "0");
 }
 
@@ -465,12 +465,12 @@ bool LooksLikeData(const std::string& folder)
 	return FolderExists(Combine(folder, "chr000")) || FolderExists(Combine(folder, "_csel"));
 }
 
-BalanceRules::Ruleset DetectLegacyRuleset(const std::string& source)
+Ruleset DetectLegacyRuleset(const std::string& source)
 {
 	if (!FileExists(Combine(source, "script\\btl_LegacyCompat_Init.txt")))
-		return BalanceRules::Ruleset::Uni2;
+		return Ruleset::Uni2;
 
-	return BalanceRules::LegacyRuleset(FolderExists(Combine(source, "data\\chr015")),
+	return Rulesets::FromRoster(FolderExists(Combine(source, "data\\chr015")),
 		FolderExists(Combine(source, "data\\chr016")),
 		FolderExists(Combine(source, "data\\chr018")));
 }
@@ -491,15 +491,15 @@ void LoadPatch(int index)
 	patch->source = ReadText(section, "Source", prefix.c_str());
 	patch->released = ParseDate(ReadText(section, "Released", "2000-01-01"));
 	patch->version = ReadNumber(section, "Version");
-	patch->ruleset = BalanceRules::ParseRuleset(ReadText(section, "Ruleset", "uni2").c_str());
+	patch->ruleset = Rulesets::Parse(ReadText(section, "Ruleset", "uni2").c_str());
 
-	if (patch->ruleset == BalanceRules::Ruleset::Uni2)
+	if (patch->ruleset == Ruleset::Uni2)
 		patch->ruleset = DetectLegacyRuleset(patch->source);
 
 	patch->isolated = ReadNumber(section, "Isolated") != 0 ||
-		patch->ruleset != BalanceRules::Ruleset::Uni2;
+		patch->ruleset != Ruleset::Uni2;
 
-	if (patch->ruleset != BalanceRules::Ruleset::Uni2)
+	if (patch->ruleset != Ruleset::Uni2)
 		patch->version = 0;
 	else if (patch->version == 0)
 		patch->version = PatchLibrary::VersionOf(patch->name);
@@ -535,7 +535,7 @@ void PatchLibrary::Load()
 	g_visuals.oldHud = ReadFlag("OldHud", true);
 	g_visuals.uni1Effects = ReadFlag("Uni1EffectsInUni2", false);
 	g_visuals.uni1Hud = ReadFlag("Uni1HudInUni2", false);
-	g_visuals.uni1Version = PatchVisuals::Uni1Version(BalanceRules::ParseRuleset(ReadText("Patches", "Uni1LookInUni2", "").c_str()));
+	g_visuals.uni1Source = PatchVisuals::ParseUni1Source(ReadText("Patches", "Uni1LookInUni2", ""));
 
 	Summarise();
 }
@@ -609,8 +609,8 @@ std::unique_ptr<PatchLibrary::Patch> PatchLibrary::Prepare(const std::string& fo
 	patch->source = folder;
 	patch->prefix = Combine(Root(), id);
 	patch->ruleset = DetectLegacyRuleset(folder);
-	patch->isolated = patch->ruleset != BalanceRules::Ruleset::Uni2;
-	patch->version = patch->ruleset == BalanceRules::Ruleset::Uni2 ? VersionOf(name) : 0;
+	patch->isolated = patch->ruleset != Ruleset::Uni2;
+	patch->version = patch->ruleset == Ruleset::Uni2 ? VersionOf(name) : 0;
 	GetSystemTime(&patch->released);
 
 	Probe(*patch);
@@ -632,7 +632,7 @@ std::unique_ptr<PatchLibrary::Patch> PatchLibrary::Prepare(const std::string& fo
 
 bool PatchLibrary::Adopt(std::unique_ptr<Patch> patch, const std::string& note,
 	const SYSTEMTIME& released, char* status, int statusSize,
-	BalanceRules::Ruleset ruleset, bool isolated)
+	Ruleset ruleset, bool isolated)
 {
 	if (patch == nullptr)
 		return false;
@@ -652,9 +652,9 @@ bool PatchLibrary::Adopt(std::unique_ptr<Patch> patch, const std::string& note,
 
 	patch->note = note;
 	patch->ruleset = ruleset;
-	patch->isolated = isolated || ruleset != BalanceRules::Ruleset::Uni2;
+	patch->isolated = isolated || ruleset != Ruleset::Uni2;
 
-	if (patch->ruleset != BalanceRules::Ruleset::Uni2)
+	if (patch->ruleset != Ruleset::Uni2)
 		patch->version = 0;
 
 	if (patch->indexed)
@@ -684,7 +684,7 @@ bool PatchLibrary::Add(const std::string& folder, const std::string& name, char*
 
 	SYSTEMTIME none = {};
 
-	const BalanceRules::Ruleset ruleset = patch->ruleset;
+	const Ruleset ruleset = patch->ruleset;
 	const bool isolated = patch->isolated;
 
 	if (!Adopt(std::move(patch), std::string(), none, status, statusSize, ruleset, isolated))
@@ -846,7 +846,7 @@ void PatchLibrary::SetVisuals(const PatchVisuals::Choice& choice)
 	WriteFlag("OldHud", choice.oldHud);
 	WriteFlag("Uni1EffectsInUni2", choice.uni1Effects);
 	WriteFlag("Uni1HudInUni2", choice.uni1Hud);
-	WriteText("Patches", "Uni1LookInUni2", BalanceRules::RulesetName(choice.uni1Version));
+	WriteText("Patches", "Uni1LookInUni2", PatchVisuals::Uni1SourceName(choice.uni1Source));
 }
 
 bool PatchLibrary::ReloadsTables()

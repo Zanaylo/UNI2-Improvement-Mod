@@ -3,6 +3,7 @@
 #include "Core/info.h"
 #include "Game/Patches/GamePatches.h"
 #include "Game/Patches/PatchDigestCache.h"
+#include "Game/Rulesets/EngineProfileTable.h"
 #include "Network/ModChannel.h"
 #include "Network/ModPresence.h"
 #include "Network/NetLink.h"
@@ -157,9 +158,9 @@ size_t NameLength(const char* id)
 
 void NamePatch(const GamePatches::Patch& patch, char* out, int size)
 {
-	if (patch.ruleset != BalanceRules::Ruleset::Uni2)
+	if (patch.ruleset != Ruleset::Uni2)
 	{
-		strncpy_s(out, size, BalanceRules::RulesetName(patch.ruleset), _TRUNCATE);
+		strncpy_s(out, size, Rulesets::Name(patch.ruleset), _TRUNCATE);
 		return;
 	}
 
@@ -288,7 +289,7 @@ void ModHandshake::DescribeData(int patchIndex, char* out, int size)
 	uint32_t digest = 0;
 
 	if (PatchDigestCache::Get(patchIndex, digest))
-		sprintf_s(out, size, "%s-%08x", name, digest);
+		sprintf_s(out, size, "%s-%08x", name, digest ^ EngineProfileTable::Fingerprint(patch->ruleset));
 	else
 		sprintf_s(out, size, "%s%s", name, kPendingMark);
 }

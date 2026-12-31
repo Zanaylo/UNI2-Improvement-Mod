@@ -1,4 +1,4 @@
-#include "Game/Battle/BalanceRules.h"
+#include "Game/Rulesets/Ruleset.h"
 
 #include <cstring>
 
@@ -6,7 +6,7 @@ namespace {
 
 struct Legacy
 {
-	BalanceRules::Ruleset ruleset;
+	Ruleset ruleset;
 	const char* name;
 	const char* displayName;
 	const char* shortName;
@@ -14,10 +14,10 @@ struct Legacy
 };
 
 constexpr Legacy kLegacy[] = {
-	{ BalanceRules::Ruleset::Clr, "clr", "UNI1 [cl-r]", "UNICLR", 21 },
-	{ BalanceRules::Ruleset::St, "st", "UNI1 [st]", "UNIST", 20 },
-	{ BalanceRules::Ruleset::Uniel, "uniel", "UNIEL", "UNIEL", 16 },
-	{ BalanceRules::Ruleset::Arcade, "arcade", "UNIB (Arcade)", "UNIB", 15 },
+	{ Ruleset::Clr, "clr", "UNI1 [cl-r]", "UNICLR", 21 },
+	{ Ruleset::St, "st", "UNI1 [st]", "UNIST", 20 },
+	{ Ruleset::Uniel, "uniel", "UNIEL", "UNIEL", 16 },
+	{ Ruleset::Arcade, "arcade", "UNIB (Arcade)", "UNIB", 15 },
 };
 
 constexpr int kLastArcade = 11;
@@ -29,7 +29,7 @@ constexpr int kLondrekia = 18;
 constexpr int kMika = 21;
 constexpr int kPhonon = 24;
 
-const Legacy* Find(BalanceRules::Ruleset ruleset)
+const Legacy* Find(Ruleset ruleset)
 {
 	for (const Legacy& legacy : kLegacy)
 	{
@@ -42,7 +42,7 @@ const Legacy* Find(BalanceRules::Ruleset ruleset)
 
 }
 
-BalanceRules::Ruleset BalanceRules::ParseRuleset(const char* text)
+Ruleset Rulesets::Parse(const char* text)
 {
 	if (text == nullptr)
 		return Ruleset::Uni2;
@@ -56,7 +56,7 @@ BalanceRules::Ruleset BalanceRules::ParseRuleset(const char* text)
 	return Ruleset::Uni2;
 }
 
-BalanceRules::Ruleset BalanceRules::LegacyRuleset(bool hasChaos, bool hasWagner, bool hasLondrekia)
+Ruleset Rulesets::FromRoster(bool hasChaos, bool hasWagner, bool hasLondrekia)
 {
 	if (hasLondrekia)
 		return Ruleset::Clr;
@@ -67,25 +67,25 @@ BalanceRules::Ruleset BalanceRules::LegacyRuleset(bool hasChaos, bool hasWagner,
 	return hasChaos ? Ruleset::Uniel : Ruleset::Arcade;
 }
 
-const char* BalanceRules::RulesetName(Ruleset ruleset)
+const char* Rulesets::Name(Ruleset ruleset)
 {
 	const Legacy* const legacy = Find(ruleset);
 	return legacy != nullptr ? legacy->name : "uni2";
 }
 
-const char* BalanceRules::RulesetDisplayName(Ruleset ruleset)
+const char* Rulesets::DisplayName(Ruleset ruleset)
 {
 	const Legacy* const legacy = Find(ruleset);
 	return legacy != nullptr ? legacy->displayName : "UNI2";
 }
 
-const char* BalanceRules::RulesetShortName(Ruleset ruleset)
+const char* Rulesets::ShortName(Ruleset ruleset)
 {
 	const Legacy* const legacy = Find(ruleset);
 	return legacy != nullptr ? legacy->shortName : "UNI2";
 }
 
-bool BalanceRules::RulesetHasCharacter(Ruleset ruleset, int charaId)
+bool Rulesets::HasCharacter(Ruleset ruleset, int charaId)
 {
 	if (charaId < 0)
 		return false;
@@ -105,7 +105,7 @@ bool BalanceRules::RulesetHasCharacter(Ruleset ruleset, int charaId)
 	}
 }
 
-int BalanceRules::ExpectedRosterCount(Ruleset ruleset, int installedCount)
+int Rulesets::RosterCount(Ruleset ruleset, int installedCount)
 {
 	const Legacy* const legacy = Find(ruleset);
 	return legacy != nullptr ? legacy->rosterCount : installedCount;

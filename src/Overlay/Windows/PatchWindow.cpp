@@ -1,9 +1,9 @@
 #include "Overlay/Windows/PatchWindow.h"
 
-#include "Game/Battle/BalanceRules.h"
 #include "Game/Patches/GamePatches.h"
 #include "Game/Battle/GameRestart.h"
 #include "Game/Engine/SceneWatch.h"
+#include "Game/Rulesets/Ruleset.h"
 #include "Network/OnlineContext.h"
 #include "Network/OnlinePatch.h"
 #include "Overlay/Widgets/UiScale.h"
@@ -182,33 +182,19 @@ void PatchWindow::DrawCoverage(const GamePatches::Patch& patch)
 	UiText::Muted("%d file(s), %d of %d characters.", coverage.files, coverage.characters,
 		coverage.charactersWanted);
 
-	if (patch.ruleset != BalanceRules::Ruleset::Uni2)
-		UiText::Muted("Characters added after %s fall back to UNI2 data.", BalanceRules::RulesetDisplayName(patch.ruleset));
+	if (patch.ruleset != Ruleset::Uni2)
+		UiText::Muted("Characters added after %s fall back to UNI2 data.", Rulesets::DisplayName(patch.ruleset));
 	else if (coverage.characters < coverage.charactersWanted)
 		UiText::Warn("Missing characters use data from a newer version.");
 }
 
 void PatchWindow::DrawEngine(const GamePatches::Patch* patch)
 {
-	if (BalanceRules::Count() == 0 || patch == nullptr)
+	if (patch == nullptr)
 		return;
 
-	if (patch->ruleset == BalanceRules::Ruleset::Uni2 && patch->version == 0)
-	{
+	if (patch->ruleset == Ruleset::Uni2 && patch->version == 0)
 		UiText::Warn("The name has no version number, so engine values stay as they are.");
-		return;
-	}
-
-	for (int i = 0; i < BalanceRules::Count(); ++i)
-	{
-		const BalanceRules::Rule* const rule = BalanceRules::Get(i);
-
-		if (BalanceRules::IsActive(i))
-			UiText::Good("%s: on", rule->name);
-		else
-			UiText::Muted("%s: off, the game adds it in %d.%02d", rule->name, rule->since / 100,
-				rule->since % 100);
-	}
 }
 
 void PatchWindow::DrawInstalledRow()

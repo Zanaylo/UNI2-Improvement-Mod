@@ -1,6 +1,6 @@
 #pragma once
 
-#include "Game/Battle/BalanceRules.h"
+#include "Game/Rulesets/Ruleset.h"
 
 #include <cstdint>
 
@@ -43,12 +43,20 @@ namespace BossRules
 	// Commented out in the arcade chr010_sc_0.txt, marked as the boss values.
 	constexpr Status kBossHilda = { 115, { 10100, 6500, 0, 0, 0 }, { 75, 25, 0, 0 } };
 
-	inline bool HasBoss(BalanceRules::Ruleset ruleset, int character)
+	constexpr int32_t kGaugeLimit = 20000;
+	constexpr int32_t kArcadeHildaGaugeLimit = 40000;
+
+	inline int32_t GaugeLimit(Ruleset ruleset, int character)
 	{
-		return ruleset == BalanceRules::Ruleset::Arcade && character == kHilda;
+		return ruleset == Ruleset::Arcade && character == kHilda ? kArcadeHildaGaugeLimit : kGaugeLimit;
 	}
 
-	inline bool IsBoss(BalanceRules::Ruleset ruleset, int character, uint32_t extra)
+	inline bool HasBoss(Ruleset ruleset, int character)
+	{
+		return ruleset == Ruleset::Arcade && character == kHilda;
+	}
+
+	inline bool IsBoss(Ruleset ruleset, int character, uint32_t extra)
 	{
 		return HasBoss(ruleset, character) && (extra & kFlag) != 0;
 	}
@@ -58,9 +66,9 @@ namespace BossRules
 		return extra ^ kFlag;
 	}
 
-	inline uint32_t Outgoing(BalanceRules::Ruleset ruleset, uint32_t extra)
+	inline uint32_t Outgoing(Ruleset ruleset, uint32_t extra)
 	{
-		return ruleset == BalanceRules::Ruleset::Arcade ? extra : extra & ~kFlag;
+		return ruleset == Ruleset::Arcade ? extra : extra & ~kFlag;
 	}
 
 	class KeyPress

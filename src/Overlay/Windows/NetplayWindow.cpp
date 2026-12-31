@@ -33,6 +33,7 @@
 #include "Network/Steam/SteamWatch.h"
 #include "Network/Spectate/SpectateHost.h"
 #include "Network/Spectate/SpectateViewer.h"
+#include "Overlay/Widgets/InputLatencySlider.h"
 #include "Overlay/Widgets/UiScale.h"
 #include "Overlay/Widgets/UiText.h"
 #include "Core/Text/Language.h"
@@ -506,6 +507,8 @@ void NetplayWindow::DrawInputDelay()
 
 	if (!canChange)
 		UiText::Muted("Can't change during a match.");
+
+	InputLatencySlider::Draw();
 }
 
 bool NetplayWindow::DrawNetcodeOptions()

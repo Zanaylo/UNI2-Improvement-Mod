@@ -19,6 +19,7 @@
 #include "Training/Dummy/DummyRecorder.h"
 #include "Training/Meter/FrameMeter.h"
 #include "Training/Meter/GrdWatch.h"
+#include "Training/Meter/LateDefenceNotice.h"
 #include "Training/Meter/ReloadMeter.h"
 #include "Training/Meter/StateRecorder.h"
 #include "Training/Dummy/PlayerControl.h"
@@ -151,6 +152,12 @@ void RunGameUpdate(void* outputByte, void* unused)
 		SpikeWatch::Add(SpikeReport::Cost_GameUpdate, Profiler::Now() - began);
 }
 
+void AdvanceGame(void* outputByte, void* unused)
+{
+	RunGameUpdate(outputByte, unused);
+	LateDefenceNotice::SampleFromGameThread();
+}
+
 void __fastcall HookedFrameUpdate(void* outputByte, void* unused)
 {
 	ThreadRole::Mark(ThreadRole::Role_Game);
@@ -228,11 +235,14 @@ void __fastcall HookedFrameUpdate(void* outputByte, void* unused)
 			++g_suppressedFrames;
 		}
 
-		RunGameUpdate(outputByte, unused);
-
 		if (advancing)
 		{
+			AdvanceGame(outputByte, unused);
 			SampleObservers();
+		}
+		else
+		{
+			RunGameUpdate(outputByte, unused);
 		}
 
 		Profiler::EndTickFrame();
@@ -276,10 +286,10 @@ void __fastcall HookedFrameUpdate(void* outputByte, void* unused)
 	PlayerControl::OnFrameUpdate();
 	KeyboardSeat::OnFrameUpdate();
 
-	RunGameUpdate(outputByte, unused);
+	AdvanceGame(outputByte, unused);
 
 	for (int extra = 0; extra < FrameStepper::kMostCatchUpUpdates && g_catchUp != nullptr && g_catchUp(); ++extra)
-		RunGameUpdate(outputByte, unused);
+		AdvanceGame(outputByte, unused);
 
 	const bool showingHeldFrame = g_holding && g_resumeCountdown > 0;
 

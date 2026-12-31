@@ -1,10 +1,10 @@
 #include "Game/Engine/PlayerState.h"
 
 #include "Core/utils.h"
-#include "Game/Battle/BalanceRules.h"
 #include "Game/Engine/GameOffsets.h"
 #include "Game/Engine/HitboxData.h"
 #include "Game/Engine/MemoryMap.h"
+#include "Game/Rulesets/EngineProfile.h"
 
 #include <cstring>
 
@@ -232,6 +232,33 @@ bool HasActiveProjectile(void* playerData, uint32_t ownedObjects)
 
 }
 
+bool PlayerState::ReadReadiness(void* playerData, Readiness& out)
+{
+	uint32_t context = 0;
+	uint32_t reaction = 0;
+
+	if (playerData == nullptr || !ReadAt(playerData, GameOffsets::kCharaFrameObject, context) ||
+		!ReadAt(playerData, GameOffsets::kPlayerDataInReaction, reaction))
+	{
+		return false;
+	}
+
+	ContextSnapshot snapshot = {};
+	ReadContextAndRecord(context, snapshot);
+
+	State state = {};
+	state.stance = snapshot.stance;
+	state.inReaction = reaction != 0;
+	ApplyCancelFree(playerData, snapshot, state);
+	ReadAt(playerData, GameOffsets::kPlayerDataStunTimer, state.stunTimer);
+	ReadAt(playerData, GameOffsets::kPlayerDataPosStateValue, state.stanceOverride);
+	ReadAt(playerData, GameOffsets::kPlayerDataPosStateTime, state.stanceOverrideTime);
+
+	out.canAct = CanActByFrame(state);
+	out.airborne = IsAirborne(state);
+	return true;
+}
+
 bool PlayerState::Read(void* playerData, State& out)
 {
 	if (playerData == nullptr)
@@ -356,7 +383,7 @@ bool PlayerState::Read(void* playerData, State& out)
 		reaction != 0;
 
 	// The arcade's neutral never calls SetMoveableFlag, so the flag reads 0 on a character standing free.
-	if (BalanceRules::ActiveRuleset() == BalanceRules::Ruleset::Arcade)
+	if (EngineProfile::Active() == Ruleset::Arcade)
 		out.actionable = CanActByFrame(out);
 
 	if (!ReadAt(playerData, GameOffsets::kPlayerDataTechWindow, out.techWindow))

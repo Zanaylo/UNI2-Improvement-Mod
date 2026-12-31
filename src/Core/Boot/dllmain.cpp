@@ -49,6 +49,7 @@
 #include "Game/Display/PotatoMode.h"
 #include "Hooks/GameHook.h"
 #include "Hooks/HookManager.h"
+#include "Hooks/InputLatency.h"
 #include "Hooks/InputProbe.h"
 #include "Hooks/hooks_input.h"
 #include "Game/Engine/SaveBackup.h"
@@ -340,6 +341,7 @@ void Stage_InputHooks()
 {
 	InputHooks::InstallHooks();
 	InputProbe::InstallApiProbes();
+	InputLatency::Install();
 }
 
 void FinishInitialization(const char* done)

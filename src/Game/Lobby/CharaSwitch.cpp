@@ -139,7 +139,7 @@ int NewestOfficial()
 	{
 		const GamePatches::Patch* const patch = GamePatches::Get(i);
 
-		if (patch != nullptr && patch->ruleset == BalanceRules::Ruleset::Uni2)
+		if (patch != nullptr && patch->ruleset == Ruleset::Uni2)
 			newest = (std::max)(newest, patch->version);
 	}
 
@@ -153,7 +153,7 @@ PatchInfo LoadedPatch()
 	if (patch == nullptr)
 		return {};
 
-	return { true, patch->ruleset == BalanceRules::Ruleset::Uni2, patch->version };
+	return { true, patch->ruleset == Ruleset::Uni2, patch->version };
 }
 
 bool Offers(const Menu& menu)

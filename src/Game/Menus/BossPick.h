@@ -1,6 +1,6 @@
 #pragma once
 
-#include "Game/Battle/BalanceRules.h"
+#include "Game/Rulesets/Ruleset.h"
 
 namespace BossPick
 {
@@ -11,5 +11,5 @@ namespace BossPick
 	bool IsSelectionOver();
 	bool IsOn(int side);
 
-	BalanceRules::Ruleset PickedRuleset();
+	Ruleset PickedRuleset();
 }

@@ -3,6 +3,7 @@
 
 #include "Core/Config/interfaces.h"
 #include "Core/Config/Settings.h"
+#include "Core/Text/Language.h"
 #include "Core/info.h"
 #include "Core/logger.h"
 #include "Core/utils.h"
@@ -16,6 +17,7 @@
 #include "Hooks/HookManager.h"
 #include "Game/Engine/MemoryMap.h"
 #include "Game/Engine/MemoryScanner.h"
+#include "Game/Rulesets/EngineProfile.h"
 #include "Palette/EffectPaint.h"
 #include "Palette/PaletteOwnerProbe.h"
 #include "Training/Dummy/DummyRecorder.h"
@@ -213,11 +215,32 @@ void DrawCodeSignatures()
 	ImGui::TreePop();
 }
 
+void DrawEngineRules()
+{
+	if (!ImGui::CollapsingHeader(TrLabel("Older game's rules")))
+		return;
+
+	ImGui::TextDisabled("%s", Tr("Offline training only. Closing this window puts the patch's rules back."));
+	ImGui::BeginDisabled(!EngineProfile::CanOverride());
+
+	for (int i = 0; i < EngineProfileTable::kRules; ++i)
+	{
+		const EngineRule rule = static_cast<EngineRule>(i);
+		bool on = EngineProfile::IsOn(rule);
+
+		if (ImGui::Checkbox(TrLabel(EngineProfile::RuleName(rule)), &on))
+			EngineProfile::Override(rule, on);
+	}
+
+	ImGui::EndDisabled();
+}
+
 }
 
 void DebugWindow::Draw()
 {
 	DrawSummary();
+	DrawEngineRules();
 
 	if (!MemoryMap::IsValid())
 	{
@@ -248,6 +271,7 @@ void DebugWindow::Draw()
 void DebugWindow::OnClosed()
 {
 	m_captureRemaining = 0;
+	EngineProfile::Restore();
 
 	if (StateRecorder::IsRecording())
 		StateRecorder::Stop();

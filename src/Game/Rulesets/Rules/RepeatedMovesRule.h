@@ -2,7 +2,7 @@
 
 #include <cstdint>
 
-namespace OldRepeatHitsRule
+namespace RepeatedMovesRule
 {
 	constexpr uint32_t kCounterFlag = 0x10;
 	constexpr uint32_t kRepeatFlag = 0x4000;

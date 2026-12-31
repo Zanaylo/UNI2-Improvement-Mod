@@ -12,6 +12,7 @@
 #include "Game/Engine/MemoryMap.h"
 #include "Game/Engine/PlayerHealth.h"
 #include "Game/Engine/PlayerState.h"
+#include "Game/Rulesets/EngineProfile.h"
 #include "Overlay/Framework/WindowManager.h"
 #include "Overlay/Hud/FrameMeterHud.h"
 #include "Training/FrameStepper.h"
@@ -19,7 +20,6 @@
 #include "Training/Meter/MovementKind.h"
 #include "Training/Meter/SuperFlash.h"
 #include "Training/StopTime.h"
-#include "Game/Battle/BalanceRules.h"
 #include "Training/Combo/ComboRunner.h"
 
 #include <cstdio>
@@ -500,7 +500,7 @@ FrameMeter::State Movement(Tracked& tracked, const PlayerState::State& state)
 	if ((state.moveCodeEx[2] & GameOffsets::kMoveCode2FromAssault) != 0)
 		return FrameMeter::State::None;
 
-	const FrameMeter::State kind = GetMovementKind(BalanceRules::ActiveRuleset(),
+	const FrameMeter::State kind = GetMovementKind(EngineProfile::Active(),
 		state.command, state.pattern);
 
 	if (kind == FrameMeter::State::Backdash && state.cancelFree)
@@ -514,7 +514,7 @@ FrameMeter::State Movement(Tracked& tracked, const PlayerState::State& state)
 		return kind;
 	}
 
-	if (IsUnmarkedMove(BalanceRules::ActiveRuleset(), state))
+	if (IsUnmarkedMove(EngineProfile::Active(), state))
 		return FrameMeter::State::None;
 
 	if (state.running != 0)
@@ -1585,7 +1585,7 @@ void FrameMeter::SampleFromGameThread()
 		frozen += states[p].hitstop > 0 ? 1 : 0;
 	}
 
-	const bool legacyScripts = BalanceRules::ActiveRuleset() != BalanceRules::Ruleset::Uni2;
+	const bool legacyScripts = EngineProfile::Active() != Ruleset::Uni2;
 	g_flash.Update(states, valid, g_trackedCount,
 		{ legacyScripts, legacyScripts && StopTime::IsGameStopQueued() });
 

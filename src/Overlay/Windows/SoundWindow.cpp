@@ -457,7 +457,7 @@ void SoundWindow::DrawCategoryBar()
 	}
 
 	ImGui::SameLine();
-	UiText::Help("Voices lists only this character's own voice lines. Sound effects lists the "
+	UiText::Help("Voices lists only this character's voice lines. Sound effects lists the "
 		"shared battle and hit effects this character uses. Existing voice packs keep working the "
 		"same way.");
 }

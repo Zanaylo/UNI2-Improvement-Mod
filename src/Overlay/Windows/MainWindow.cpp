@@ -468,7 +468,7 @@ void MainWindow::DrawPalettesSection()
 		if (card)
 		{
 			LauncherTitle("Native Palette", WindowType_NativePalette);
-			Description("The game's own colour slots from Customize.");
+			Description("The game's colour slots from Customize.");
 		}
 	}
 

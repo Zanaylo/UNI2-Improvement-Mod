@@ -13,6 +13,7 @@
 #include "Core/logger.h"
 #include "Game/Display/MovieWindow.h"
 #include "Game/Engine/SceneWatch.h"
+#include "Game/Rulesets/EngineProfile.h"
 
 #include <Windows.h>
 
@@ -156,6 +157,18 @@ std::string RunScene()
 	return text;
 }
 
+std::string RunEngineRule(const Words& words)
+{
+	const int index = words.size() == 3 ? atoi(words[1].c_str()) : -1;
+
+	if (index < 0 || index >= EngineProfileTable::kRules)
+		return "error engine <rule> <on|off>";
+
+	const EngineRule rule = static_cast<EngineRule>(index);
+	EngineProfile::Override(rule, words[2] == "on");
+	return std::string("ok ") + EngineProfile::RuleName(rule) + (EngineProfile::IsOn(rule) ? " on" : " off");
+}
+
 std::string Execute(const std::string& line)
 {
 	const Words words = Split(line, ' ');
@@ -176,6 +189,9 @@ std::string Execute(const std::string& line)
 
 	if (verb == "scene")
 		return RunScene();
+
+	if (verb == "engine")
+		return RunEngineRule(words);
 
 	if (verb == "window")
 		return std::string("ok ") + QuietWindow::StatusText() + "; " + MovieWindow::StatusText();

@@ -14,7 +14,7 @@ namespace InputProbe
 	void CountKeyState();
 	void CountWindowMessage(unsigned int message);
 
-	void SetSamplerThread(unsigned long threadId);
+	void MarkSamplerThread();
 
 	void OnFrame();
 

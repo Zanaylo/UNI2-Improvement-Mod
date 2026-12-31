@@ -93,6 +93,13 @@ void Advance()
 	if (g_phase == Phase_Holding)
 	{
 		SetKeys(g_current.keys, false);
+
+		if (g_current.gapFrames < 0)
+		{
+			StartNext();
+			return;
+		}
+
 		g_phase = Phase_Releasing;
 		g_framesLeft = g_current.gapFrames > 0 ? g_current.gapFrames : 1;
 		return;

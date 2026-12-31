@@ -20,7 +20,7 @@ const SectionRow kRows[] = {
 	{ PalettesPanel::Section_Palette, TrKey("Palette"),
 		TrKey("The palette each player wears, the editor and the library.") },
 	{ PalettesPanel::Section_Native, TrKey("Native Palette"),
-		TrKey("The game's own colour slots from Customize.") },
+		TrKey("The game's colour slots from Customize.") },
 	{ PalettesPanel::Section_PlayerCard, TrKey("Player Card"),
 		TrKey("Your title, plate and card layers.") },
 	{ PalettesPanel::Section_Legacy, TrKey("Palette (legacy)"),

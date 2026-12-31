@@ -3,7 +3,6 @@
 #include "Core/Config/interfaces.h"
 #include "Core/utils.h"
 #include "D3D9/Draw/SystemText.h"
-#include "Game/Battle/BalanceRules.h"
 #include "Game/Display/HudOpacity.h"
 #include "Game/Engine/GameDraw.h"
 #include "Game/Engine/GameOffsets.h"
@@ -15,6 +14,7 @@
 #include "Game/Menus/CockpitDraw.h"
 #include "Game/Menus/ColourIconEntries.h"
 #include "Game/Menus/ColourNameTable.h"
+#include "Game/Rulesets/EngineProfile.h"
 #include "Overlay/Hud/DrawLease.h"
 #include "Overlay/Hud/PaletteNameRule.h"
 #include "Overlay/Native/NativeDraw.h"
@@ -394,9 +394,9 @@ bool IsMenuOpen()
 		open != 0;
 }
 
-void DrawVersion(const NativeDraw::Frame& frame, BalanceRules::Ruleset ruleset)
+void DrawVersion(const NativeDraw::Frame& frame, Ruleset ruleset)
 {
-	const char* const name = BalanceRules::RulesetShortName(ruleset);
+	const char* const name = Rulesets::ShortName(ruleset);
 
 	Outlined(frame, name, NativeDraw::kCentre - NativeDraw::Width(frame, name, kVersionPixels) * 0.5f, kVersionCentreY,
 		kVersionPixels);
@@ -411,9 +411,9 @@ bool MatchLabelsHud::Install()
 
 void MatchLabelsHud::Render(IDirect3DDevice9* device)
 {
-	const BalanceRules::Ruleset ruleset = BalanceRules::ActiveRuleset();
+	const Ruleset ruleset = EngineProfile::Active();
 	const bool names = PaletteNameRule::Shows(g_modVals.paletteNames, ruleset);
-	const bool version = g_modVals.versionName && ruleset != BalanceRules::Ruleset::Uni2;
+	const bool version = g_modVals.versionName && ruleset != Ruleset::Uni2;
 	NativeDraw::Frame frame = {};
 
 	if (SceneWatch::Current() != GameOffsets::kSceneBattle || !GameState::IsInMatch())
@@ -446,5 +446,5 @@ void MatchLabelsHud::Render(IDirect3DDevice9* device)
 
 float MatchLabelsHud::PanelTop(float usual)
 {
-	return PaletteNameRule::Shows(g_modVals.paletteNames, BalanceRules::ActiveRuleset()) ? kTopBelowNames : usual;
+	return PaletteNameRule::Shows(g_modVals.paletteNames, EngineProfile::Active()) ? kTopBelowNames : usual;
 }

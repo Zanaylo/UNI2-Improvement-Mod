@@ -144,7 +144,7 @@ void DrawPredictionState()
 	UpdateRate();
 	Good("%.0f predicted frames a second on a %d Hz screen.", g_rate.perSecond, Presenter::RefreshRate());
 	if (!D3D9On12::IsNative())
-		Muted("Steam's FPS counter still only shows on the game's own frames, so it can flicker.");
+		Muted("Steam's FPS counter still only shows on the game's frames, so it can flicker.");
 }
 
 void DrawPredictedFrames()

@@ -8,6 +8,8 @@ constexpr const char* kHudFolder = "grpdat\\cockpit\\";
 constexpr const char* kEffectSuffix = ".pat";
 constexpr const char* kUni2EffectSuffix = "_uni2.pat";
 constexpr const char* kUni1EffectSuffix = "_uni1.pat";
+constexpr const char* kUnfixedUni1EffectSuffix = "_uni1_unfixed.pat";
+constexpr const char* kUnfixedArcadeName = "arcade-unfixed";
 constexpr const char* kEffectFolder = "data\\";
 constexpr const char* kModFolder = "uni2-im\\";
 
@@ -53,9 +55,19 @@ std::string PatchVisuals::Replacement(const std::string& key, const Choice& choi
 	return WithSuffix(key, kUni2EffectSuffix);
 }
 
-BalanceRules::Ruleset PatchVisuals::Uni1Version(BalanceRules::Ruleset saved)
+PatchVisuals::Uni1Source PatchVisuals::ParseUni1Source(const std::string& saved)
 {
-	return saved != BalanceRules::Ruleset::Uni2 ? saved : Choice().uni1Version;
+	if (saved == kUnfixedArcadeName)
+		return { Ruleset::Arcade, true };
+
+	const Ruleset version = Rulesets::Parse(saved.c_str());
+
+	return version != Ruleset::Uni2 ? Uni1Source{ version, false } : Uni1Source();
+}
+
+std::string PatchVisuals::Uni1SourceName(const Uni1Source& source)
+{
+	return source.unfixed ? kUnfixedArcadeName : Rulesets::Name(source.version);
 }
 
 std::string PatchVisuals::GameKey(const std::string& path)
@@ -75,4 +87,12 @@ std::string PatchVisuals::Uni1Look(const std::string& key, const Choice& choice)
 		return choice.uni1Hud ? key : std::string();
 
 	return choice.uni1Effects && IsEffect(key) ? WithSuffix(key, kUni1EffectSuffix) : std::string();
+}
+
+std::string PatchVisuals::UnfixedUni1Look(const std::string& key, const Choice& choice)
+{
+	if (!choice.uni1Source.unfixed || !choice.uni1Effects || IsHud(key) || !IsEffect(key))
+		return std::string();
+
+	return WithSuffix(key, kUnfixedUni1EffectSuffix);
 }

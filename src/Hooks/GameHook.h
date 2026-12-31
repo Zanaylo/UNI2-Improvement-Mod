@@ -57,6 +57,15 @@ public:
 		return IsLive() && HookManager::SetHookEnabled(m_target, enabled);
 	}
 
+	template <typename Handler>
+	bool SwitchRva(uintptr_t rva, Handler handler, bool enabled)
+	{
+		if (IsLive())
+			return SetEnabled(enabled);
+
+		return !enabled || InstallRva(rva, handler);
+	}
+
 	Fn Original() const
 	{
 		return m_original;

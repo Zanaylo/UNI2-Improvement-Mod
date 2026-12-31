@@ -6,6 +6,7 @@
 #include "Game/Engine/GameOffsets.h"
 #include "Game/Engine/GameState.h"
 #include "Game/Engine/MemoryMap.h"
+#include "Game/Rulesets/EngineProfile.h"
 #include "Hooks/GameHook.h"
 
 #include <cstring>
@@ -51,6 +52,19 @@ void Write(uint32_t record, const BossRules::Status& status)
 	memcpy(reinterpret_cast<void*>(record + GameOffsets::kStatusHealthRatio), status.ratio, sizeof(status.ratio));
 }
 
+void SettleGaugeLimit(void* fighter, uint32_t record, int side)
+{
+	const int32_t wanted = BossRules::GaugeLimit(EngineProfile::Active(), GameState::GetLoadedCharacter(side));
+	int32_t& status = *reinterpret_cast<int32_t*>(record + GameOffsets::kStatusGaugeLimit);
+
+	if (status == wanted)
+		return;
+
+	status = wanted;
+	*reinterpret_cast<int32_t*>(static_cast<uint8_t*>(fighter) + GameOffsets::kCharaGaugeLimit) = wanted;
+	LOG("BossStatus: player %d holds up to %d%% of gauge", side + 1, wanted / 100);
+}
+
 void Settle(void* fighter)
 {
 	const int side = MemoryMap::GetCharaSlotIndex(fighter);
@@ -63,6 +77,8 @@ void Settle(void* fighter)
 	{
 		return;
 	}
+
+	SettleGaugeLimit(fighter, record, side);
 
 	const bool boss = BossStatus::IsBoss(side);
 	const BossRules::Status wanted = g_keepers[side].Wanted(record, current, boss);
@@ -95,5 +111,5 @@ bool BossStatus::IsBoss(int side)
 	const uintptr_t field = RvaToAddress(GameOffsets::kBattleCharaExtra) + side * GameOffsets::kBattleCharaSlotStride;
 
 	return TryReadDword(reinterpret_cast<const void*>(field), extra) &&
-		BossRules::IsBoss(BalanceRules::ActiveRuleset(), GameState::GetLoadedCharacter(side), extra);
+		BossRules::IsBoss(EngineProfile::Active(), GameState::GetLoadedCharacter(side), extra);
 }

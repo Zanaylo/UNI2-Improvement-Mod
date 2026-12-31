@@ -370,7 +370,7 @@ void Tick()
 
 DWORD WINAPI SamplerThread(LPVOID)
 {
-	InputProbe::SetSamplerThread(GetCurrentThreadId());
+	InputProbe::MarkSamplerThread();
 
 	HANDLE timer = CreateWaitableTimerExW(nullptr, nullptr,
 		CREATE_WAITABLE_TIMER_MANUAL_RESET | CREATE_WAITABLE_TIMER_HIGH_RESOLUTION,
@@ -428,7 +428,6 @@ DWORD WINAPI SamplerThread(LPVOID)
 	if (timer != nullptr)
 		CloseHandle(timer);
 
-	InputProbe::SetSamplerThread(0);
 	return 0;
 }
 

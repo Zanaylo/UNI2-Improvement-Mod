@@ -1,8 +1,8 @@
 #pragma once
 
-#include "Game/Battle/BalanceRules.h"
 #include "Game/Engine/GameOffsets.h"
 #include "Game/Engine/PlayerState.h"
+#include "Game/Rulesets/Ruleset.h"
 #include "Training/Meter/FrameMeter.h"
 
 #include <cstdint>
@@ -70,19 +70,19 @@ namespace MovementKindDetail
 	}
 }
 
-inline FrameMeter::State GetMovementKind(BalanceRules::Ruleset ruleset, uint32_t command,
+inline FrameMeter::State GetMovementKind(Ruleset ruleset, uint32_t command,
 	uint16_t pattern)
 {
 	switch (ruleset)
 	{
-	case BalanceRules::Ruleset::Arcade: return MovementKindDetail::Arcade(command, pattern);
-	case BalanceRules::Ruleset::Uni2:   return MovementKindDetail::ByCommand(command);
+	case Ruleset::Arcade: return MovementKindDetail::Arcade(command, pattern);
+	case Ruleset::Uni2:   return MovementKindDetail::ByCommand(command);
 	default:                            return MovementKindDetail::Uni1(command);
 	}
 }
 
 // The arcade never writes MoveCode, which is how the other versions say a normal or special is out.
-inline bool IsUnmarkedMove(BalanceRules::Ruleset ruleset, const PlayerState::State& state)
+inline bool IsUnmarkedMove(Ruleset ruleset, const PlayerState::State& state)
 {
-	return ruleset == BalanceRules::Ruleset::Arcade && state.command != 0 && !state.cancelFree;
+	return ruleset == Ruleset::Arcade && state.command != 0 && !state.cancelFree;
 }

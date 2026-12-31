@@ -43,6 +43,7 @@ namespace GamePatches
 
 	int ForDate(const SYSTEMTIME& when);
 	void OnReplayStarting(const SYSTEMTIME& when);
+	bool OnReplayStarting(const std::string& patchId);
 
 	bool IsAuto();
 	void SetAuto(bool enabled);
@@ -68,7 +69,7 @@ namespace GamePatches
 
 	bool AdoptImport(std::unique_ptr<PatchLibrary::Patch> patch, const std::string& note,
 		const SYSTEMTIME& released, char* status, int statusSize,
-		BalanceRules::Ruleset ruleset = BalanceRules::Ruleset::Uni2, bool isolated = false);
+		Ruleset ruleset = Ruleset::Uni2, bool isolated = false);
 	void FinishImport();
 
 	void SetDate(int index, const SYSTEMTIME& released);

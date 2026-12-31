@@ -142,6 +142,12 @@
     <Filter Include="Game\Replays">
       <UniqueIdentifier>{c7dd8ce1-a588-91c7-4085-4a05dbfca5cf}</UniqueIdentifier>
     </Filter>
+    <Filter Include="Game\Rulesets">
+      <UniqueIdentifier>{b697ef1e-e307-839a-007a-d95044a9b548}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Game\Rulesets\Rules">
+      <UniqueIdentifier>{7d4f7d18-7843-8b05-8cec-a97516f3d419}</UniqueIdentifier>
+    </Filter>
     <Filter Include="Game\Stages">
       <UniqueIdentifier>{ae70ba32-4925-05de-f154-7d4e7a054194}</UniqueIdentifier>
     </Filter>
@@ -770,24 +776,6 @@
     </ClCompile>
     <ClCompile Include="src\Core\FileIndex.cpp">
       <Filter>Core</Filter>
-    </ClCompile>
-    <ClCompile Include="src\Game\Battle\OldFrameTiming.cpp">
-      <Filter>Game\Battle</Filter>
-    </ClCompile>
-    <ClCompile Include="src\Game\Battle\OldCommandWindow.cpp">
-      <Filter>Game\Battle</Filter>
-    </ClCompile>
-    <ClCompile Include="src\Game\Battle\ArcadeDamage.cpp">
-      <Filter>Game\Battle</Filter>
-    </ClCompile>
-    <ClCompile Include="src\Game\Battle\OldRepeatHits.cpp">
-      <Filter>Game\Battle</Filter>
-    </ClCompile>
-    <ClCompile Include="src\Game\Battle\BalanceRules.cpp">
-      <Filter>Game\Battle</Filter>
-    </ClCompile>
-    <ClCompile Include="src\Game\Battle\Rulesets.cpp">
-      <Filter>Game\Battle</Filter>
     </ClCompile>
     <ClCompile Include="src\Game\Battle\MatchBlock.cpp">
       <Filter>Game\Battle</Filter>
@@ -1422,6 +1410,12 @@
     <ClCompile Include="src\Game\Replays\ReplayPatchPlan.cpp">
       <Filter>Game\Replays</Filter>
     </ClCompile>
+    <ClCompile Include="src\Game\Replays\ReplayEngineTag.cpp">
+      <Filter>Game\Replays</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Game\Replays\ReplayEngines.cpp">
+      <Filter>Game\Replays</Filter>
+    </ClCompile>
     <ClCompile Include="src\Game\Replays\ReplayNames.cpp">
       <Filter>Game\Replays</Filter>
     </ClCompile>
@@ -1980,6 +1974,45 @@
     <ClCompile Include="src\Network\OnlineTrainingRoom.cpp">
       <Filter>Network</Filter>
     </ClCompile>
+    <ClCompile Include="src\Game\Rulesets\EngineProfile.cpp">
+      <Filter>Game\Rulesets</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Game\Rulesets\RosterWarning.cpp">
+      <Filter>Game\Rulesets</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Game\Rulesets\Ruleset.cpp">
+      <Filter>Game\Rulesets</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Game\Rulesets\Rules\CodeRules.cpp">
+      <Filter>Game\Rulesets\Rules</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Game\Rulesets\Rules\CommandReader.cpp">
+      <Filter>Game\Rulesets\Rules</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Game\Rulesets\Rules\DamageScale.cpp">
+      <Filter>Game\Rulesets\Rules</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Game\Rulesets\Rules\GuaranteedDamage.cpp">
+      <Filter>Game\Rulesets\Rules</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Game\Rulesets\Rules\HitDecay.cpp">
+      <Filter>Game\Rulesets\Rules</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Game\Rulesets\Rules\MeterGain.cpp">
+      <Filter>Game\Rulesets\Rules</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Game\Rulesets\Rules\RepeatedMoves.cpp">
+      <Filter>Game\Rulesets\Rules</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Game\Rulesets\Rules\TurnOrder.cpp">
+      <Filter>Game\Rulesets\Rules</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Game\Rulesets\Rules\WallRecover.cpp">
+      <Filter>Game\Rulesets\Rules</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Game\Rulesets\Rules\FirstKnockout.cpp">
+      <Filter>Game\Rulesets\Rules</Filter>
+    </ClCompile>
     <ClCompile Include="src\Game\Battle\BattleDataReload.cpp">
       <Filter>Game\Battle</Filter>
     </ClCompile>
@@ -2329,6 +2362,18 @@
       <Filter>Overlay\Hud</Filter>
     </ClCompile>
     <ClCompile Include="src\Training\Meter\GrdWatch.cpp">
+      <Filter>Training\Meter</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Overlay\Widgets\InputLatencySlider.cpp">
+      <Filter>Overlay\Widgets</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Hooks\InputLatency.cpp">
+      <Filter>Hooks</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Training\Meter\LateDefenceNotice.cpp">
+      <Filter>Training\Meter</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Training\Meter\LateDefence.cpp">
       <Filter>Training\Meter</Filter>
     </ClCompile>
     <ClCompile Include="src\Training\Meter\ChargeMeter.cpp">
@@ -3815,39 +3860,6 @@
     <ClInclude Include="src\Core\FileIndex.h">
       <Filter>Core</Filter>
     </ClInclude>
-    <ClInclude Include="src\Game\Battle\OldFrameTiming.h">
-      <Filter>Game\Battle</Filter>
-    </ClInclude>
-    <ClInclude Include="src\Game\Battle\CodeVariant.h">
-      <Filter>Game\Battle</Filter>
-    </ClInclude>
-    <ClInclude Include="src\Game\Battle\CodeVariantRule.h">
-      <Filter>Game\Battle</Filter>
-    </ClInclude>
-    <ClInclude Include="src\Game\Battle\OldCommandWindow.h">
-      <Filter>Game\Battle</Filter>
-    </ClInclude>
-    <ClInclude Include="src\Game\Battle\OldCommandWindowRule.h">
-      <Filter>Game\Battle</Filter>
-    </ClInclude>
-    <ClInclude Include="src\Game\Battle\ArcadeDamage.h">
-      <Filter>Game\Battle</Filter>
-    </ClInclude>
-    <ClInclude Include="src\Game\Battle\ArcadeDamageRule.h">
-      <Filter>Game\Battle</Filter>
-    </ClInclude>
-    <ClInclude Include="src\Game\Battle\OldRepeatHits.h">
-      <Filter>Game\Battle</Filter>
-    </ClInclude>
-    <ClInclude Include="src\Game\Battle\OldFrameTimingRule.h">
-      <Filter>Game\Battle</Filter>
-    </ClInclude>
-    <ClInclude Include="src\Game\Battle\OldRepeatHitsRule.h">
-      <Filter>Game\Battle</Filter>
-    </ClInclude>
-    <ClInclude Include="src\Game\Battle\BalanceRules.h">
-      <Filter>Game\Battle</Filter>
-    </ClInclude>
     <ClInclude Include="src\Game\Battle\MatchBlock.h">
       <Filter>Game\Battle</Filter>
     </ClInclude>
@@ -4502,6 +4514,15 @@
     <ClInclude Include="src\Game\Replays\ReplayPatchPlan.h">
       <Filter>Game\Replays</Filter>
     </ClInclude>
+    <ClInclude Include="src\Game\Replays\ReplayEngineTag.h">
+      <Filter>Game\Replays</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Game\Replays\ReplayEngines.h">
+      <Filter>Game\Replays</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Game\Replays\ReplayTime.h">
+      <Filter>Game\Replays</Filter>
+    </ClInclude>
     <ClInclude Include="src\Game\Replays\ReplayNames.h">
       <Filter>Game\Replays</Filter>
     </ClInclude>
@@ -5099,6 +5120,66 @@
     <ClInclude Include="src\Network\OnlineTrainingTimeline.h">
       <Filter>Network</Filter>
     </ClInclude>
+    <ClInclude Include="src\Game\Rulesets\EngineProfile.h">
+      <Filter>Game\Rulesets</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Game\Rulesets\EngineProfileTable.h">
+      <Filter>Game\Rulesets</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Game\Rulesets\RosterWarning.h">
+      <Filter>Game\Rulesets</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Game\Rulesets\Ruleset.h">
+      <Filter>Game\Rulesets</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Game\Rulesets\Rules\CodeRuleBytes.h">
+      <Filter>Game\Rulesets\Rules</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Game\Rulesets\Rules\CodeVariant.h">
+      <Filter>Game\Rulesets\Rules</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Game\Rulesets\Rules\CodeVariantRule.h">
+      <Filter>Game\Rulesets\Rules</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Game\Rulesets\Rules\CommandReaderRule.h">
+      <Filter>Game\Rulesets\Rules</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Game\Rulesets\Rules\DamageScaleRule.h">
+      <Filter>Game\Rulesets\Rules</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Game\Rulesets\Rules\EngineRules.h">
+      <Filter>Game\Rulesets\Rules</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Game\Rulesets\Rules\FieldAt.h">
+      <Filter>Game\Rulesets\Rules</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Game\Rulesets\Rules\GuaranteedDamageRule.h">
+      <Filter>Game\Rulesets\Rules</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Game\Rulesets\Rules\HitDecayRule.h">
+      <Filter>Game\Rulesets\Rules</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Game\Rulesets\Rules\MeterGainRule.h">
+      <Filter>Game\Rulesets\Rules</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Game\Rulesets\Rules\RepeatedMovesRule.h">
+      <Filter>Game\Rulesets\Rules</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Game\Rulesets\Rules\RegisterCall.h">
+      <Filter>Game\Rulesets\Rules</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Game\Rulesets\Rules\RoundEndRule.h">
+      <Filter>Game\Rulesets\Rules</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Game\Rulesets\Rules\KnockedOut.h">
+      <Filter>Game\Rulesets\Rules</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Game\Rulesets\Rules\EngineFunction.h">
+      <Filter>Game\Rulesets\Rules</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Game\Rulesets\Rules\WallRecoverRule.h">
+      <Filter>Game\Rulesets\Rules</Filter>
+    </ClInclude>
     <ClInclude Include="src\Game\Battle\BattleDataReload.h">
       <Filter>Game\Battle</Filter>
     </ClInclude>
@@ -5343,6 +5424,21 @@
       <Filter>Overlay\Hud</Filter>
     </ClInclude>
     <ClInclude Include="src\Training\Meter\GrdWatch.h">
+      <Filter>Training\Meter</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Core\Input\DelayLine.h">
+      <Filter>Core\Input</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Overlay\Widgets\InputLatencySlider.h">
+      <Filter>Overlay\Widgets</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Hooks\InputLatency.h">
+      <Filter>Hooks</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Training\Meter\LateDefenceNotice.h">
+      <Filter>Training\Meter</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Training\Meter\LateDefence.h">
       <Filter>Training\Meter</Filter>
     </ClInclude>
     <ClInclude Include="src\Training\Meter\ChargeMeter.h">

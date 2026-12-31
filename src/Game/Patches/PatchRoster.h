@@ -1,8 +1,8 @@
 #pragma once
 
-#include "Game/Battle/BalanceRules.h"
+#include "Game/Rulesets/Ruleset.h"
 
 namespace PatchRoster
 {
-	bool Has(BalanceRules::Ruleset ruleset, int version, int character);
+	bool Has(Ruleset ruleset, int version, int character);
 }

@@ -190,7 +190,7 @@ const char* RefusalText(Refusal why)
 	case Refusal::OutOfRange:
 		return "is past the game's last character slot";
 	case Refusal::OwnedByGame:
-		return "belongs to one of the game's own characters";
+		return "belongs to a character of the base game";
 	case Refusal::TakenHigher:
 		return "is already used by a pack higher in the list";
 	}
